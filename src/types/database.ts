@@ -72,6 +72,10 @@ export type Database = {
           id: string;
           chapter_id: string;
           src: string;
+          original_key: string | null;
+          display_key: string | null;
+          thumb_key: string | null;
+          file_size_bytes: number | null;
           alt: string;
           aspect_ratio: string;
           orientation: "landscape" | "portrait";
@@ -87,6 +91,10 @@ export type Database = {
           id?: string;
           chapter_id: string;
           src: string;
+          original_key?: string | null;
+          display_key?: string | null;
+          thumb_key?: string | null;
+          file_size_bytes?: number | null;
           alt?: string;
           aspect_ratio?: string;
           orientation?: "landscape" | "portrait";
@@ -101,6 +109,10 @@ export type Database = {
         Update: {
           chapter_id?: string;
           src?: string;
+          original_key?: string | null;
+          display_key?: string | null;
+          thumb_key?: string | null;
+          file_size_bytes?: number | null;
           alt?: string;
           aspect_ratio?: string;
           orientation?: "landscape" | "portrait";

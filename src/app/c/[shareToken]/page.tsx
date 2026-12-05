@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
+import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
@@ -63,7 +64,7 @@ async function SharedChapterContent({
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
   if (interactionError) throw new Error(`Unable to load interactions: ${interactionError.message}`);
 
-  const viewerChapter = toViewerChapter(
+  const viewerChapter = await toViewerChapter(
     chapterRow,
     photoRows ?? [],
     interactionRows ?? [],
@@ -93,25 +94,31 @@ async function SharedChapterContent({
   );
 }
 
-function toViewerChapter(
+async function toViewerChapter(
   chapter: ChapterRow,
   photos: PhotoRow[],
   interactions: InteractionRow[],
-): Chapter {
-  const viewerPhotos: Photo[] = photos.map((photo) => ({
-    id: photo.id,
-    src: photo.src,
-    alt: photo.alt,
-    aspectRatio: photo.aspect_ratio,
-    orientation: photo.orientation,
-    caption: photo.caption ?? "",
-    exif: {
-      camera: photo.camera ?? "Camera unavailable",
-      lens: photo.lens ?? "—",
-      aperture: photo.aperture ?? "—",
-      iso: photo.iso,
-    },
-  }));
+): Promise<Chapter> {
+  const viewerPhotos: Photo[] = await Promise.all(
+    photos.map(async (photo) => ({
+      id: photo.id,
+      src: photo.display_key ? await generateMediaUrl(photo.display_key) : photo.src,
+      thumbSrc: photo.thumb_key ? await generateMediaUrl(photo.thumb_key) : undefined,
+      downloadUrl: photo.original_key
+        ? `/api/photos/${photo.id}/download`
+        : photo.src,
+      alt: photo.alt,
+      aspectRatio: photo.aspect_ratio,
+      orientation: photo.orientation,
+      caption: photo.caption ?? "",
+      exif: {
+        camera: photo.camera ?? "Camera unavailable",
+        lens: photo.lens ?? "—",
+        aperture: photo.aperture ?? "—",
+        iso: photo.iso,
+      },
+    })),
+  );
 
   const guestNotes: GuestNote[] = interactions
     .filter((interaction) => interaction.kind === "note" && interaction.body)

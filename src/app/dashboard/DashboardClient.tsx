@@ -67,6 +67,7 @@ export default function DashboardClient({ chapters }: { chapters: ChapterRow[] }
                   )}
                   <div className="chapter-card-actions">
                     <Link href={`/c/${chapter.share_token}`}>Open chapter</Link>
+                    <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
                     <button type="button" onClick={() => copyLink(chapter.share_token)}>
                       {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
                     </button>

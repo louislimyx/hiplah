@@ -1,0 +1,231 @@
+import {
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import exifr from "exifr";
+import { NextResponse } from "next/server";
+import sharp from "sharp";
+import { deleteR2Objects, r2 } from "@/lib/r2";
+import { createClient } from "@/lib/supabase/server";
+
+const maxFileSize = 25 * 1024 * 1024;
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request." }, { status: 400 });
+  }
+  if (!isProcessInput(input)) {
+    return NextResponse.json({ error: "Invalid processing request." }, { status: 400 });
+  }
+  if (!isSafeOriginalKey(input.chapterId, input.originalKey)) {
+    return NextResponse.json({ error: "Invalid original object key." }, { status: 400 });
+  }
+
+  const { data: chapter } = await supabase
+    .from("chapters")
+    .select("id")
+    .eq("id", input.chapterId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+  if (!chapter) {
+    return NextResponse.json({ error: "Chapter not found." }, { status: 403 });
+  }
+
+  let derivativeKeys: string[] = [];
+  try {
+    const bucket = requiredEnvironmentVariable("R2_BUCKET_NAME");
+    const head = await r2.send(
+      new HeadObjectCommand({ Bucket: bucket, Key: input.originalKey }),
+    );
+    const originalSize = Number(head.ContentLength ?? 0);
+    if (!originalSize || originalSize > maxFileSize) {
+      return NextResponse.json(
+        { error: "The uploaded original is missing or exceeds 25 MB." },
+        { status: 413 },
+      );
+    }
+
+    const original = await r2.send(
+      new GetObjectCommand({ Bucket: bucket, Key: input.originalKey }),
+    );
+    if (!original.Body) {
+      return NextResponse.json({ error: "Uploaded original could not be read." }, { status: 422 });
+    }
+
+    const originalBuffer = Buffer.from(await original.Body.transformToByteArray());
+    if (originalBuffer.byteLength > maxFileSize) {
+      return NextResponse.json(
+        { error: "The uploaded original exceeds 25 MB." },
+        { status: 413 },
+      );
+    }
+
+    const exif = await exifr.parse(originalBuffer, {
+      ifd0: { pick: ["Make", "Model"] },
+      exif: { pick: ["LensModel", "FNumber", "ISO", "ISOSpeedRatings"] },
+      gps: false,
+      makerNote: false,
+      userComment: false,
+      xmp: false,
+      icc: false,
+      iptc: false,
+    });
+    const safeExif = readSafeExif(exif);
+
+    const normalized = await sharp(originalBuffer)
+      .rotate()
+      .toBuffer({ resolveWithObject: true });
+    const exactWidth = normalized.info.width;
+    const exactHeight = normalized.info.height;
+    const orientation = exactHeight > exactWidth ? "portrait" : "landscape";
+    const aspectRatio = `${reduceDimension(exactWidth, exactHeight)}`;
+    const imageId = input.originalKey.split("/").at(-1)!.split(".")[0];
+    const thumbKey = `chapters/${input.chapterId}/thumbs/${imageId}.webp`;
+    const displayKey = `chapters/${input.chapterId}/display/${imageId}.webp`;
+    derivativeKeys = [thumbKey, displayKey];
+
+    const [thumb, display] = await Promise.all([
+      sharp(normalized.data)
+        .resize({ width: 400, withoutEnlargement: true })
+        .webp({ quality: 80 })
+        .toBuffer(),
+      sharp(normalized.data)
+        .resize({ width: 2560, withoutEnlargement: true })
+        .webp({ quality: 84 })
+        .toBuffer(),
+    ]);
+
+    await Promise.all([
+      r2.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: thumbKey,
+          Body: thumb,
+          ContentType: "image/webp",
+        }),
+      ),
+      r2.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: displayKey,
+          Body: display,
+          ContentType: "image/webp",
+        }),
+      ),
+    ]);
+
+    const { data: lastPhoto, error: sortError } = await supabase
+      .from("photos")
+      .select("sort_order")
+      .eq("chapter_id", input.chapterId)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (sortError) throw new Error(`Unable to determine photo order: ${sortError.message}`);
+    const sortOrder = (lastPhoto?.sort_order ?? -1) + 1;
+
+    const { data: photo, error } = await supabase
+      .from("photos")
+      .insert({
+        chapter_id: input.chapterId,
+        src: displayKey,
+        original_key: input.originalKey,
+        display_key: displayKey,
+        thumb_key: thumbKey,
+        file_size_bytes: originalBuffer.byteLength,
+        aspect_ratio: aspectRatio,
+        orientation,
+        camera: safeExif.camera,
+        lens: safeExif.lens,
+        aperture: safeExif.aperture,
+        iso: safeExif.iso,
+        sort_order: sortOrder,
+      })
+      .select("*")
+      .single();
+
+    if (error) throw new Error(`Unable to save photo: ${error.message}`);
+    return NextResponse.json({ photo });
+  } catch (error) {
+    console.error("Photo processing failed", error);
+    if (derivativeKeys.length > 0) {
+      try {
+        await deleteR2Objects(derivativeKeys);
+      } catch (cleanupError) {
+        console.error("Derivative cleanup failed", cleanupError);
+      }
+    }
+    return NextResponse.json({ error: "Photo processing failed." }, { status: 500 });
+  }
+}
+
+function isProcessInput(
+  input: unknown,
+): input is { chapterId: string; originalKey: string } {
+  if (!input || typeof input !== "object") return false;
+  const value = input as Record<string, unknown>;
+  return (
+    typeof value.chapterId === "string" &&
+    typeof value.originalKey === "string"
+  );
+}
+
+function isSafeOriginalKey(chapterId: string, key: string) {
+  const prefix = `chapters/${chapterId}/originals/`;
+  const filename = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|png|webp)$/i.test(filename);
+}
+
+function readSafeExif(exif: unknown) {
+  const tags =
+    exif && typeof exif === "object"
+      ? (exif as Record<string, unknown>)
+      : {};
+  const make = safeText(tags.Make);
+  const model = safeText(tags.Model);
+  const isoValue = Array.isArray(tags.ISO)
+    ? tags.ISO[0]
+    : Array.isArray(tags.ISOSpeedRatings)
+      ? tags.ISOSpeedRatings[0]
+      : tags.ISO ?? tags.ISOSpeedRatings;
+  const isoNumber = Number(isoValue);
+  const apertureNumber = Number(tags.FNumber);
+
+  return {
+    camera: [make, model]
+      .filter((value, index, values) => value && values.indexOf(value) === index)
+      .join(" ") || null,
+    lens: safeText(tags.LensModel),
+    aperture: Number.isFinite(apertureNumber) ? `f/${apertureNumber}` : null,
+    iso: Number.isSafeInteger(isoNumber) && isoNumber > 0 ? isoNumber : null,
+  };
+}
+
+function safeText(value: unknown) {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const text = String(value).trim();
+  return text ? text.slice(0, 120) : null;
+}
+
+function reduceDimension(width: number, height: number) {
+  const greatestCommonDivisor = (a: number, b: number): number =>
+    b === 0 ? a : greatestCommonDivisor(b, a % b);
+  const divisor = greatestCommonDivisor(width, height);
+  return `${width / divisor} / ${height / divisor}`;
+}
+
+function requiredEnvironmentVariable(name: string) {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not configured.`);
+  return value;
+}

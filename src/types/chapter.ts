@@ -8,6 +8,8 @@ export interface ExifData {
 export interface Photo {
   id: string;
   src: string;
+  thumbSrc?: string;
+  downloadUrl?: string;
   alt: string;
   aspectRatio: string;
   orientation: "landscape" | "portrait";

@@ -7,12 +7,14 @@ hiplah is a widescreen-first, ad-free photo diary and album PWA designed for cur
 - **Framework:** Next.js (App Router) with TypeScript (`src/` directory)
 - **Styling:** Tailwind CSS
 - **Phase 1 Backend:** Supabase (PostgreSQL + Auth + RLS).
-- **Future Backend (DO NOT implement until explicitly requested):** Cloudflare R2 (3-tier WebP/HD pipeline), sharp worker, Resend, Stripe.
+- **Media Pipeline:** Cloudflare R2 direct uploads and a 3-tier original/display/thumb WebP pipeline powered by sharp.
+- **Future Backend (DO NOT implement until explicitly requested):** Resend, Stripe.
 
 ## Current Phase Guardrails (Phase 1 — Supabase Auth + Postgres)
 - **Supabase Auth and Postgres are wired:** Use Supabase for creator accounts, chapters, photos, and interactions.
 - **Keep the live demo:** Preserve typed local mock data (`src/data/mockChapter.ts`) and local images in `public/sample-photos/` for the `/` demo.
-- **Step 2 is deferred:** Do NOT add Cloudflare R2 uploads, sharp/transcoding, Stripe billing, paywalls, or upload forms until instructed.
+- **Step 2 is active:** Use pre-signed direct-to-R2 uploads, sharp for display/thumb WebP derivatives, and strip GPS/metadata from derivative files.
+- **Still deferred:** Do NOT add Stripe billing, paywalls, or premium download limits until instructed.
 - **Keep components modular:** Separate viewer stage, filmstrip scrubber, guest notes sidebar/drawer, and cinema lightbox so mock and Supabase-backed chapter data use the same viewer contract.
 
 ## Visual Identity & Design System

@@ -281,13 +281,13 @@ export default function ChapterViewer({
                 aria-label={`View photo ${index + 1}: ${photo.caption}`}
                 aria-current={index === activeIndex ? "true" : undefined}
               >
-                <Image src={photo.src} alt="" fill sizes="120px" unoptimized />
+                <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
                 <span>{String(index + 1).padStart(2, "0")}</span>
               </button>
             ))}
           </div>
 
-          <a className="download-button mobile-download" href={activePhoto.src} download={`${activePhoto.id}.jpg`}>
+          <a className="download-button mobile-download" href={activePhoto.downloadUrl ?? activePhoto.src} download={!activePhoto.downloadUrl}>
             <span>Download HD</span>
             <span aria-hidden="true">↓</span>
           </a>
@@ -346,7 +346,7 @@ export default function ChapterViewer({
             />
           )}
 
-          <a className="download-button" href={activePhoto.src} download={`${activePhoto.id}.jpg`}>
+          <a className="download-button" href={activePhoto.downloadUrl ?? activePhoto.src} download={!activePhoto.downloadUrl}>
             <span>Download HD</span>
             <span aria-hidden="true">↓</span>
           </a>
