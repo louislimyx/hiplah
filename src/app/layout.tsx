@@ -12,9 +12,23 @@ const playfair = Playfair_Display({
   subsets: ["latin"],
 });
 
+const description =
+  "Ad-free, widescreen photo chapters. Curate your trips in high definition and share them with a single link.";
+
 export const metadata: Metadata = {
   title: "hiplah — Your highlights, in widescreen",
-  description: "A quiet, widescreen photo chapter from Melbourne.",
+  description,
+  openGraph: {
+    title: "hiplah — Your highlights, in widescreen",
+    description,
+    type: "website",
+    siteName: "hiplah",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "hiplah — Your highlights, in widescreen",
+    description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

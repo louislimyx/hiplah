@@ -8,6 +8,7 @@ import type { Chapter, Photo } from "@/types/chapter";
 
 interface ChapterViewerProps {
   chapter: Chapter;
+  eyebrow?: string;
   interactionsEnabled?: boolean;
   isSignedIn?: boolean;
   sharePath?: string;
@@ -17,12 +18,9 @@ interface PhotoStageProps {
   photo: Photo;
   cinema?: boolean;
   index: number;
-  total: number;
-  metadataVisible: boolean;
   onPrevious: () => void;
   onNext: () => void;
   onToggleCinema: () => void;
-  onToggleMetadata: () => void;
   onTouchStart: (x: number, y: number) => void;
   onTouchEnd: (x: number, y: number) => void;
 }
@@ -31,12 +29,9 @@ function PhotoStage({
   photo,
   cinema = false,
   index,
-  total,
-  metadataVisible,
   onPrevious,
   onNext,
   onToggleCinema,
-  onToggleMetadata,
   onTouchStart,
   onTouchEnd,
 }: PhotoStageProps) {
@@ -52,6 +47,7 @@ function PhotoStage({
     >
       {photo.orientation === "portrait" && (
         <Image
+          key={`backdrop-${photo.id}`}
           className="photo-backdrop"
           src={photo.src}
           alt=""
@@ -63,6 +59,7 @@ function PhotoStage({
         />
       )}
       <Image
+        key={`photo-${photo.id}`}
         className="photo-main"
         src={photo.src}
         alt={photo.alt}
@@ -83,26 +80,13 @@ function PhotoStage({
         </>
       )}
 
-      <div className="photo-counter" aria-hidden="true">
-        {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
-      </div>
-
-      <div className={`metadata-overlay ${cinema ? "metadata-cinema" : ""}`} onClick={(event) => event.stopPropagation()}>
-        <button type="button" onClick={onToggleMetadata} aria-pressed={metadataVisible}>
-          {metadataVisible ? "Hide EXIF" : "Show EXIF"}
-        </button>
-        {metadataVisible && (
-          <span>
-            {photo.exif.lens} · {photo.exif.aperture} · ISO {photo.exif.iso ?? "—"} <b>HD</b>
-          </span>
-        )}
-      </div>
     </div>
   );
 }
 
 export default function ChapterViewer({
   chapter,
+  eyebrow = "A visual chapter",
   interactionsEnabled = false,
   isSignedIn = false,
   sharePath = "",
@@ -116,6 +100,8 @@ export default function ChapterViewer({
   const [guestName, setGuestName] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [interactionMessage, setInteractionMessage] = useState("");
+  const [shareCopied, setShareCopied] = useState(false);
+  const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
@@ -123,6 +109,12 @@ export default function ChapterViewer({
   const activePhoto = chapter.photos[activeIndex];
   const visibleNotes = chapter.guestNotes;
   const activeReactions = chapter.reactions.filter((reaction) => reaction.photoId === activePhoto.id);
+
+  useEffect(() => {
+    if (!shareCopied) return;
+    const timer = window.setTimeout(() => setShareCopied(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [shareCopied]);
 
   const showPrevious = useCallback(() => {
     setActiveIndex((current) => (current - 1 + chapter.photos.length) % chapter.photos.length);
@@ -233,24 +225,102 @@ export default function ChapterViewer({
     router.refresh();
   }
 
+  async function copyMagicLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+    } catch {
+      const textArea = document.createElement("textarea");
+      textArea.value = window.location.href;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand("copy");
+      textArea.remove();
+    }
+    setShareCopied(true);
+  }
+
   const stageProps = {
     photo: activePhoto,
     index: activeIndex,
-    total: chapter.photos.length,
-    metadataVisible,
     onPrevious: showPrevious,
     onNext: showNext,
     onToggleCinema: toggleCinema,
-    onToggleMetadata: () => setMetadataVisible((current) => !current),
     onTouchStart: handleTouchStart,
     onTouchEnd: handleTouchEnd,
   };
 
   return (
     <main id="chapter" className="chapter-shell">
+      <section className="viewer-main" aria-label="Chapter photos">
+        <PhotoStage {...stageProps} />
+        <div className="photo-caption-row">
+          <div className="photo-caption-copy">
+            <p>{activePhoto.caption}</p>
+            <span>{activePhoto.exif.camera}</span>
+          </div>
+          <div className="photo-tools">
+            <span className="photo-counter" aria-label={`Photo ${activeIndex + 1} of ${chapter.photos.length}`}>
+              {String(activeIndex + 1).padStart(2, "0")} / {String(chapter.photos.length).padStart(2, "0")}
+            </span>
+            <button
+              className="exif-toggle"
+              type="button"
+              onClick={() => setMetadataVisible((current) => !current)}
+              aria-pressed={metadataVisible}
+              aria-controls={metadataId}
+            >
+              EXIF
+            </button>
+            <a
+              className="download-pill"
+              href={activePhoto.downloadUrl ?? activePhoto.src}
+              download={!activePhoto.downloadUrl}
+              aria-label="Download high-definition photo"
+            >
+              <span aria-hidden="true">↓</span> HD
+            </a>
+            <button
+              className="share-inline-button"
+              type="button"
+              onClick={copyMagicLink}
+            >
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+              </svg>
+              {shareCopied ? "Copied" : "Share Magic Link"}
+            </button>
+          </div>
+        </div>
+        {metadataVisible && (
+          <div className="photo-exif-details" id={metadataId}>
+            {formatExifDetails(activePhoto)}
+          </div>
+        )}
+
+        <div ref={filmstripRef} className="filmstrip" aria-label="Photo filmstrip">
+          {chapter.photos.map((photo, index) => (
+            <button
+              className={`thumbnail ${index === activeIndex ? "thumbnail-active" : ""}`}
+              data-photo-id={photo.id}
+              type="button"
+              key={photo.id}
+              onClick={() => setActiveIndex(index)}
+              aria-label={`View photo ${index + 1}: ${photo.caption}`}
+              aria-current={index === activeIndex ? "true" : undefined}
+            >
+              <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
+              <span>{String(index + 1).padStart(2, "0")}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className={`toast ${shareCopied ? "toast-visible" : ""}`} role="status" aria-live="polite">
+        Magic link copied
+      </div>
+
       <section className="chapter-intro" aria-labelledby="chapter-title">
         <div>
-          <p className="chapter-kicker">A visual chapter</p>
+          <p className="chapter-kicker">{eyebrow}</p>
           <h1 id="chapter-title">{chapter.title}</h1>
         </div>
         <div className="chapter-summary">
@@ -262,38 +332,7 @@ export default function ChapterViewer({
         </div>
       </section>
 
-      <div className="viewer-grid">
-        <section className="viewer-main" aria-label="Chapter photos">
-          <PhotoStage {...stageProps} />
-          <div className="photo-caption-row">
-            <p>{activePhoto.caption}</p>
-            <span>{activePhoto.exif.camera}</span>
-          </div>
-
-          <div ref={filmstripRef} className="filmstrip" aria-label="Photo filmstrip">
-            {chapter.photos.map((photo, index) => (
-              <button
-                className={`thumbnail ${index === activeIndex ? "thumbnail-active" : ""}`}
-                data-photo-id={photo.id}
-                type="button"
-                key={photo.id}
-                onClick={() => setActiveIndex(index)}
-                aria-label={`View photo ${index + 1}: ${photo.caption}`}
-                aria-current={index === activeIndex ? "true" : undefined}
-              >
-                <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
-                <span>{String(index + 1).padStart(2, "0")}</span>
-              </button>
-            ))}
-          </div>
-
-          <a className="download-button mobile-download" href={activePhoto.downloadUrl ?? activePhoto.src} download={!activePhoto.downloadUrl}>
-            <span>Download HD</span>
-            <span aria-hidden="true">↓</span>
-          </a>
-        </section>
-
-        <aside className="notes-sidebar" aria-label="Guest notes and reactions">
+      <aside className="notes-sidebar" aria-label="Guest notes and reactions">
           <div className="reactions-block">
             <p className="sidebar-label">Reactions</p>
             <div className="reaction-list">
@@ -334,24 +373,18 @@ export default function ChapterViewer({
               </article>
             ))}
           </div>
-          {interactionsEnabled && (
-            <InteractionForm
-              guestName={guestName}
-              noteBody={noteBody}
-              signedIn={isSignedIn}
-              message={interactionMessage}
-              onGuestNameChange={setGuestName}
-              onNoteBodyChange={setNoteBody}
-              onSubmit={submitNote}
-            />
-          )}
-
-          <a className="download-button" href={activePhoto.downloadUrl ?? activePhoto.src} download={!activePhoto.downloadUrl}>
-            <span>Download HD</span>
-            <span aria-hidden="true">↓</span>
-          </a>
-        </aside>
-      </div>
+        {interactionsEnabled && (
+          <InteractionForm
+            guestName={guestName}
+            noteBody={noteBody}
+            signedIn={isSignedIn}
+            message={interactionMessage}
+            onGuestNameChange={setGuestName}
+            onNoteBodyChange={setNoteBody}
+            onSubmit={submitNote}
+          />
+        )}
+      </aside>
 
       <section className={`mobile-notes ${notesOpen ? "mobile-notes-open" : ""}`}>
         <button className="mobile-notes-toggle" type="button" onClick={() => setNotesOpen((current) => !current)} aria-expanded={notesOpen}>
@@ -455,4 +488,13 @@ function InteractionForm({
       {message && <p role="status">{message}</p>}
     </form>
   );
+}
+
+function formatExifDetails(photo: Photo) {
+  const { lens, aperture, iso } = photo.exif;
+  const aperturePart =
+    lens.toLowerCase().includes(aperture.toLowerCase()) ? null : aperture;
+  return [lens, aperturePart, `ISO ${iso ?? "—"}`]
+    .filter(Boolean)
+    .join(" · ");
 }
