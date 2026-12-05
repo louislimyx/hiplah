@@ -2,7 +2,7 @@ export interface ExifData {
   camera: string;
   lens: string;
   aperture: string;
-  iso: number;
+  iso: number | null;
 }
 
 export interface Photo {

@@ -1,11 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { addInteraction } from "@/app/actions/interactions";
 import type { Chapter, Photo } from "@/types/chapter";
 
 interface ChapterViewerProps {
   chapter: Chapter;
+  interactionsEnabled?: boolean;
+  isSignedIn?: boolean;
+  sharePath?: string;
 }
 
 interface PhotoStageProps {
@@ -53,6 +58,7 @@ function PhotoStage({
           fill
           sizes="100vw"
           priority={index === 0}
+          unoptimized
           aria-hidden="true"
         />
       )}
@@ -63,6 +69,7 @@ function PhotoStage({
         fill
         sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
         priority={index === 0}
+        unoptimized
       />
 
       {!cinema && (
@@ -86,7 +93,7 @@ function PhotoStage({
         </button>
         {metadataVisible && (
           <span>
-            {photo.exif.lens} · {photo.exif.aperture} · ISO {photo.exif.iso} <b>HD</b>
+            {photo.exif.lens} · {photo.exif.aperture} · ISO {photo.exif.iso ?? "—"} <b>HD</b>
           </span>
         )}
       </div>
@@ -94,12 +101,21 @@ function PhotoStage({
   );
 }
 
-export default function ChapterViewer({ chapter }: ChapterViewerProps) {
+export default function ChapterViewer({
+  chapter,
+  interactionsEnabled = false,
+  isSignedIn = false,
+  sharePath = "",
+}: ChapterViewerProps) {
+  const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
   const [metadataVisible, setMetadataVisible] = useState(true);
   const [cinema, setCinema] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [selectedReactions, setSelectedReactions] = useState<Set<string>>(new Set());
+  const [guestName, setGuestName] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [interactionMessage, setInteractionMessage] = useState("");
   const filmstripRef = useRef<HTMLDivElement>(null);
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
@@ -171,13 +187,50 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
     return () => landscapeQuery.removeEventListener("change", enterCinemaWhenLandscape);
   }, []);
 
-  function toggleReaction(reactionId: string) {
-    setSelectedReactions((current) => {
-      const next = new Set(current);
-      if (next.has(reactionId)) next.delete(reactionId);
-      else next.add(reactionId);
-      return next;
+  async function toggleReaction(reactionId: string) {
+    if (selectedReactions.has(reactionId)) return;
+    const reaction = activeReactions.find((item) => item.id === reactionId);
+    if (!reaction) return;
+
+    if (interactionsEnabled) {
+      const result = await addInteraction({
+        chapterId: chapter.id,
+        photoId: activePhoto.id,
+        kind: "reaction",
+        emoji: reaction.emoji,
+        guestName,
+        sharePath,
+      });
+      if (result.error) {
+        setInteractionMessage(result.error);
+        return;
+      }
+      router.refresh();
+    }
+    setSelectedReactions((current) => new Set(current).add(reactionId));
+  }
+
+  async function submitNote(formData: FormData) {
+    const body = String(formData.get("body") ?? "");
+    const name = String(formData.get("guestName") ?? "");
+    const result = await addInteraction({
+      chapterId: chapter.id,
+      photoId: activePhoto.id,
+      kind: "note",
+      body,
+      guestName: name,
+      sharePath,
     });
+
+    if (result.error) {
+      setInteractionMessage(result.error);
+      return;
+    }
+
+    setNoteBody("");
+    setGuestName(name);
+    setInteractionMessage("Your margin note was added.");
+    router.refresh();
   }
 
   const stageProps = {
@@ -204,7 +257,7 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
           <p>{chapter.subtitle}</p>
           <div className="chapter-meta">
             <span>{chapter.dateRange}</span>
-            <span>{chapter.location}</span>
+            {chapter.location && <span>{chapter.location}</span>}
           </div>
         </div>
       </section>
@@ -228,7 +281,7 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
                 aria-label={`View photo ${index + 1}: ${photo.caption}`}
                 aria-current={index === activeIndex ? "true" : undefined}
               >
-                <Image src={photo.src} alt="" fill sizes="120px" />
+                <Image src={photo.src} alt="" fill sizes="120px" unoptimized />
                 <span>{String(index + 1).padStart(2, "0")}</span>
               </button>
             ))}
@@ -281,6 +334,17 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
               </article>
             ))}
           </div>
+          {interactionsEnabled && (
+            <InteractionForm
+              guestName={guestName}
+              noteBody={noteBody}
+              signedIn={isSignedIn}
+              message={interactionMessage}
+              onGuestNameChange={setGuestName}
+              onNoteBodyChange={setNoteBody}
+              onSubmit={submitNote}
+            />
+          )}
 
           <a className="download-button" href={activePhoto.src} download={`${activePhoto.id}.jpg`}>
             <span>Download HD</span>
@@ -316,6 +380,17 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
                 <p>{note.body}</p>
               </article>
             ))}
+            {interactionsEnabled && (
+              <InteractionForm
+                guestName={guestName}
+                noteBody={noteBody}
+                signedIn={isSignedIn}
+                message={interactionMessage}
+                onGuestNameChange={setGuestName}
+                onNoteBodyChange={setNoteBody}
+                onSubmit={submitNote}
+              />
+            )}
           </div>
         )}
       </section>
@@ -328,5 +403,56 @@ export default function ChapterViewer({ chapter }: ChapterViewerProps) {
         </section>
       )}
     </main>
+  );
+}
+
+function InteractionForm({
+  guestName,
+  noteBody,
+  signedIn,
+  message,
+  onGuestNameChange,
+  onNoteBodyChange,
+  onSubmit,
+}: {
+  guestName: string;
+  noteBody: string;
+  signedIn: boolean;
+  message: string;
+  onGuestNameChange: (value: string) => void;
+  onNoteBodyChange: (value: string) => void;
+  onSubmit: (formData: FormData) => Promise<void>;
+}) {
+  const formId = useId();
+
+  return (
+    <form action={onSubmit} className="margin-note-form">
+      {!signedIn && (
+        <>
+          <label htmlFor={`${formId}-guest-name`}>Your name</label>
+          <input
+            id={`${formId}-guest-name`}
+            name="guestName"
+            value={guestName}
+            onChange={(event) => onGuestNameChange(event.target.value)}
+            placeholder="Guest name"
+            maxLength={60}
+            required
+          />
+        </>
+      )}
+      <label htmlFor={`${formId}-margin-note`}>Margin note</label>
+      <textarea
+        id={`${formId}-margin-note`}
+        name="body"
+        value={noteBody}
+        onChange={(event) => onNoteBodyChange(event.target.value)}
+        placeholder="Leave a thought in the margin"
+        maxLength={500}
+        required
+      />
+      <button type="submit">Add note</button>
+      {message && <p role="status">{message}</p>}
+    </form>
   );
 }

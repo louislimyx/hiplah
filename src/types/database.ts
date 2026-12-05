@@ -1,0 +1,186 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      users: {
+        Row: {
+          id: string;
+          email: string;
+          display_name: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          email: string;
+          display_name?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          email?: string;
+          display_name?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      chapters: {
+        Row: {
+          id: string;
+          owner_id: string;
+          title: string;
+          subtitle: string | null;
+          event_date: string | null;
+          visibility: "link_only" | "private";
+          share_token: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          title: string;
+          subtitle?: string | null;
+          event_date?: string | null;
+          visibility?: "link_only" | "private";
+          share_token?: string;
+          created_at?: string;
+        };
+        Update: {
+          owner_id?: string;
+          title?: string;
+          subtitle?: string | null;
+          event_date?: string | null;
+          visibility?: "link_only" | "private";
+          share_token?: string;
+          created_at?: string;
+        };
+        Relationships: [{
+          foreignKeyName: "chapters_owner_id_fkey";
+          columns: ["owner_id"];
+          isOneToOne: false;
+          referencedRelation: "users";
+          referencedColumns: ["id"];
+        }];
+      };
+      photos: {
+        Row: {
+          id: string;
+          chapter_id: string;
+          src: string;
+          alt: string;
+          aspect_ratio: string;
+          orientation: "landscape" | "portrait";
+          caption: string | null;
+          camera: string | null;
+          lens: string | null;
+          aperture: string | null;
+          iso: number | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          chapter_id: string;
+          src: string;
+          alt?: string;
+          aspect_ratio?: string;
+          orientation?: "landscape" | "portrait";
+          caption?: string | null;
+          camera?: string | null;
+          lens?: string | null;
+          aperture?: string | null;
+          iso?: number | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          chapter_id?: string;
+          src?: string;
+          alt?: string;
+          aspect_ratio?: string;
+          orientation?: "landscape" | "portrait";
+          caption?: string | null;
+          camera?: string | null;
+          lens?: string | null;
+          aperture?: string | null;
+          iso?: number | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [{
+          foreignKeyName: "photos_chapter_id_fkey";
+          columns: ["chapter_id"];
+          isOneToOne: false;
+          referencedRelation: "chapters";
+          referencedColumns: ["id"];
+        }];
+      };
+      interactions: {
+        Row: {
+          id: string;
+          chapter_id: string;
+          photo_id: string | null;
+          user_id: string | null;
+          guest_name: string | null;
+          kind: "note" | "reaction";
+          body: string | null;
+          emoji: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          chapter_id: string;
+          photo_id?: string | null;
+          user_id?: string | null;
+          guest_name?: string | null;
+          kind: "note" | "reaction";
+          body?: string | null;
+          emoji?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          chapter_id?: string;
+          photo_id?: string | null;
+          user_id?: string | null;
+          guest_name?: string | null;
+          kind?: "note" | "reaction";
+          body?: string | null;
+          emoji?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "interactions_chapter_id_fkey";
+            columns: ["chapter_id"];
+            isOneToOne: false;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "interactions_photo_id_fkey";
+            columns: ["photo_id"];
+            isOneToOne: false;
+            referencedRelation: "photos";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "interactions_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
