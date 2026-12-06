@@ -73,6 +73,20 @@ export const generateOriginalDownloadUrl = (
     `attachment; filename="${filename.replaceAll('"', "")}"`,
   );
 
+export async function getR2ObjectBuffer(key: string) {
+  const object = await r2.send(
+    new GetObjectCommand({
+      Bucket: bucketName(),
+      Key: key,
+    }),
+  );
+  if (!object.Body) {
+    throw new Error(`R2 object "${key}" could not be read.`);
+  }
+
+  return Buffer.from(await object.Body.transformToByteArray());
+}
+
 export async function deleteR2Objects(keys: string[]) {
   const objects = keys.filter(Boolean).map((Key) => ({ Key }));
   if (objects.length === 0) return;

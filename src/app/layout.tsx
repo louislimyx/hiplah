@@ -16,6 +16,9 @@ const description =
   "Ad-free, widescreen photo chapters. Curate your trips in high definition and share them with a single link.";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://hiplah.vercel.app",
+  ),
   title: "hiplah — Your highlights, in widescreen",
   description,
   openGraph: {

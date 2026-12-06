@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -13,6 +14,72 @@ type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
 type InteractionRow = Database["public"]["Tables"]["interactions"]["Row"];
 
 const reactionChoices = ["❤️", "✨", "😍"];
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shareToken: string }>;
+}): Promise<Metadata> {
+  const { shareToken } = await params;
+  const supabase = await createClient();
+  const { data: chapter, error: chapterError } = await supabase
+    .from("chapters")
+    .select("id, title, subtitle, visibility")
+    .eq("share_token", shareToken)
+    .maybeSingle();
+
+  if (chapterError) {
+    throw new Error(`Unable to load chapter metadata: ${chapterError.message}`);
+  }
+  if (!chapter || chapter.visibility !== "link_only") {
+    return {
+      title: "Private Chapter — hiplah",
+      description: "This chapter is private.",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const { data: photos, error: photoError } = await supabase
+    .from("photos")
+    .select("id")
+    .eq("chapter_id", chapter.id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(1);
+
+  if (photoError) {
+    throw new Error(`Unable to load chapter preview: ${photoError.message}`);
+  }
+
+  const description =
+    chapter.subtitle?.trim().slice(0, 160) ||
+    "View this HD photo chapter on hiplah.";
+  const imageUrl = photos && photos.length > 0
+    ? `/c/${shareToken}/og-image`
+    : undefined;
+
+  return {
+    title: `${chapter.title} — hiplah`,
+    description,
+    robots: { index: false, follow: false },
+    openGraph: {
+      title: chapter.title,
+      description,
+      type: "website",
+      url: `/c/${shareToken}`,
+      siteName: "hiplah",
+      images: imageUrl
+        ? [{ url: imageUrl, width: 1200, height: 630, alt: chapter.title }]
+        : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: chapter.title,
+      description,
+      images: imageUrl ? [imageUrl] : undefined,
+    },
+  };
+}
 
 export default function SharedChapterPage({
   params,
