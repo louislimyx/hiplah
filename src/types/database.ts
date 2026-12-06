@@ -189,6 +189,64 @@ export type Database = {
           },
         ];
       };
+      photo_reactions: {
+        Row: {
+          id: string;
+          photo_id: string;
+          emoji: "❤️" | "🔥" | "✨" | "👏";
+          visitor_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          photo_id: string;
+          emoji: "❤️" | "🔥" | "✨" | "👏";
+          visitor_id: string;
+          created_at?: string;
+        };
+        Update: {
+          photo_id?: string;
+          emoji?: "❤️" | "🔥" | "✨" | "👏";
+          visitor_id?: string;
+          created_at?: string;
+        };
+        Relationships: [{
+          foreignKeyName: "photo_reactions_photo_id_fkey";
+          columns: ["photo_id"];
+          isOneToOne: false;
+          referencedRelation: "photos";
+          referencedColumns: ["id"];
+        }];
+      };
+      photo_notes: {
+        Row: {
+          id: string;
+          photo_id: string;
+          author_name: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          photo_id: string;
+          author_name: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          photo_id?: string;
+          author_name?: string;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [{
+          foreignKeyName: "photo_notes_photo_id_fkey";
+          columns: ["photo_id"];
+          isOneToOne: false;
+          referencedRelation: "photos";
+          referencedColumns: ["id"];
+        }];
+      };
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

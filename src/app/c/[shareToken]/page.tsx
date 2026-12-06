@@ -6,14 +6,12 @@ import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
-import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
+import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
-type InteractionRow = Database["public"]["Tables"]["interactions"]["Row"];
-
-const reactionChoices = ["❤️", "✨", "😍"];
+const reactionChoices = ["❤️", "🔥", "✨", "👏"];
 
 export async function generateMetadata({
   params,
@@ -38,7 +36,6 @@ export async function generateMetadata({
       robots: { index: false, follow: false },
     };
   }
-
   const { data: photos, error: photoError } = await supabase
     .from("photos")
     .select("id")
@@ -113,31 +110,16 @@ async function SharedChapterContent({
   if (chapterError) throw new Error(`Unable to load chapter: ${chapterError.message}`);
   if (!chapterRow) notFound();
 
-  const [{ data: photoRows, error: photoError }, { data: interactionRows, error: interactionError }] =
-    await Promise.all([
-      supabase
-        .from("photos")
-        .select("*")
-        .eq("chapter_id", chapterRow.id)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("interactions")
-        .select("*")
-        .eq("chapter_id", chapterRow.id)
-        .order("created_at", { ascending: false }),
-    ]);
+  const { data: photoRows, error: photoError } = await supabase
+    .from("photos")
+    .select("*")
+    .eq("chapter_id", chapterRow.id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
-  if (interactionError) throw new Error(`Unable to load interactions: ${interactionError.message}`);
 
-  const viewerChapter = await toViewerChapter(
-    chapterRow,
-    photoRows ?? [],
-    interactionRows ?? [],
-  );
-  const sharePath = `/c/${shareToken}`;
-
+  const viewerChapter = await toViewerChapter(chapterRow, photoRows ?? []);
   return (
     <>
       <Header isSignedIn={Boolean(userData.user)} />
@@ -153,8 +135,8 @@ async function SharedChapterContent({
         <ChapterViewer
           chapter={viewerChapter}
           interactionsEnabled
-          isSignedIn={Boolean(userData.user)}
-          sharePath={sharePath}
+          isOwner={chapterRow.owner_id === userData.user?.id}
+          shareToken={shareToken}
         />
       )}
     </>
@@ -164,7 +146,6 @@ async function SharedChapterContent({
 async function toViewerChapter(
   chapter: ChapterRow,
   photos: PhotoRow[],
-  interactions: InteractionRow[],
 ): Promise<Chapter> {
   const viewerPhotos: Photo[] = await Promise.all(
     photos.map(async (photo) => ({
@@ -187,41 +168,13 @@ async function toViewerChapter(
     })),
   );
 
-  const guestNotes: GuestNote[] = interactions
-    .filter((interaction) => interaction.kind === "note" && interaction.body)
-    .map((interaction) => {
-      const author = interaction.guest_name ?? "Chapter member";
-      return {
-        id: interaction.id,
-        photoId: interaction.photo_id ?? "",
-        author,
-        initials: getInitials(author),
-        body: interaction.body!,
-        date: new Date(interaction.created_at).toLocaleDateString("en", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        }),
-      };
-    });
-
-  const reactionCounts = new Map<string, number>();
-  interactions.forEach((interaction) => {
-    if (interaction.kind !== "reaction" || !interaction.photo_id || !interaction.emoji) return;
-    const key = `${interaction.photo_id}:${interaction.emoji}`;
-    reactionCounts.set(key, (reactionCounts.get(key) ?? 0) + 1);
-  });
-
   const reactions: Reaction[] = viewerPhotos.flatMap((photo) => {
-    const existingEmojis = [...reactionCounts.keys()]
-      .filter((key) => key.startsWith(`${photo.id}:`))
-      .map((key) => key.slice(photo.id.length + 1));
-    const emojis = [...new Set([...reactionChoices, ...existingEmojis])];
-    return emojis.map((emoji) => ({
+    return reactionChoices.map((emoji) => ({
       id: `${photo.id}-${encodeURIComponent(emoji)}`,
       photoId: photo.id,
       emoji,
-      count: reactionCounts.get(`${photo.id}:${emoji}`) ?? 0,
+      count: 0,
+      reacted: false,
     }));
   });
 
@@ -238,16 +191,7 @@ async function toViewerChapter(
       : "UNDATED CHAPTER",
     location: "",
     photos: viewerPhotos,
-    guestNotes,
+    guestNotes: [],
     reactions,
   };
-}
-
-function getInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join("") || "G";
 }

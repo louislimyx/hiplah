@@ -31,6 +31,7 @@ export interface Reaction {
   photoId: string;
   emoji: string;
   count: number;
+  reacted?: boolean;
 }
 
 export interface Chapter {

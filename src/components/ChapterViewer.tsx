@@ -1,18 +1,30 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import { addInteraction } from "@/app/actions/interactions";
-import type { Chapter, Photo } from "@/types/chapter";
+import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
 interface ChapterViewerProps {
   chapter: Chapter;
   eyebrow?: string;
   interactionsEnabled?: boolean;
-  isSignedIn?: boolean;
-  sharePath?: string;
+  isOwner?: boolean;
+  shareToken?: string;
 }
+
+type LiveReaction = {
+  emoji: string;
+  count: number;
+  reacted: boolean;
+};
+
+type ApiNote = {
+  id: string;
+  photo_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
 
 interface PhotoStageProps {
   photo: Photo;
@@ -133,27 +145,79 @@ export default function ChapterViewer({
   chapter,
   eyebrow = "A visual chapter",
   interactionsEnabled = false,
-  isSignedIn = false,
-  sharePath = "",
+  isOwner = false,
+  shareToken = "",
 }: ChapterViewerProps) {
-  const router = useRouter();
   const [activeIndex, setActiveIndex] = useState(0);
   const [metadataVisible, setMetadataVisible] = useState(true);
   const [cinema, setCinema] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
-  const [selectedReactions, setSelectedReactions] = useState<Set<string>>(new Set());
+  const [reactionsByPhoto, setReactionsByPhoto] = useState<Record<string, LiveReaction[]>>(
+    () => groupInitialReactions(chapter.reactions),
+  );
+  const [notes, setNotes] = useState(chapter.guestNotes);
   const [guestName, setGuestName] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [interactionMessage, setInteractionMessage] = useState("");
+  const [interactionPending, setInteractionPending] = useState(false);
+  const [confirmingNoteId, setConfirmingNoteId] = useState<string | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
+  const visitorIdRef = useRef("");
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
 
   const activePhoto = chapter.photos[activeIndex];
-  const visibleNotes = chapter.guestNotes;
-  const activeReactions = chapter.reactions.filter((reaction) => reaction.photoId === activePhoto.id);
+  const visibleNotes = interactionsEnabled
+    ? notes.filter((note) => note.photoId === activePhoto.id)
+    : notes;
+  const activeReactions = reactionsByPhoto[activePhoto.id] ?? [];
+
+  useEffect(() => {
+    if (!interactionsEnabled || !shareToken) return;
+
+    let cancelled = false;
+    const storedVisitorId = window.localStorage.getItem("hiplah_visitor_id");
+    const nextVisitorId = storedVisitorId || window.crypto.randomUUID();
+    if (!storedVisitorId) {
+      window.localStorage.setItem("hiplah_visitor_id", nextVisitorId);
+    }
+    visitorIdRef.current = nextVisitorId;
+    const storedGuestName = window.localStorage.getItem("hiplah_guest_name") ?? "";
+    queueMicrotask(() => {
+      if (!cancelled) setGuestName(storedGuestName);
+    });
+
+    void fetch(
+      `/api/chapters/${encodeURIComponent(shareToken)}/interactions?visitorId=${encodeURIComponent(nextVisitorId)}`,
+    )
+      .then(async (response) => {
+        const payload = await readJson(response);
+        if (!response.ok) throw new Error(payload.error ?? "Unable to load interactions.");
+        if (cancelled) return;
+        setReactionsByPhoto(
+          isReactionMap(payload.reactions) ? payload.reactions : {},
+        );
+        setNotes(
+          Object.values(payload.notes ?? {}).flatMap((photoNotes) =>
+            photoNotes.map(toGuestNote),
+          ),
+        );
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setInteractionMessage(
+            error instanceof Error ? error.message : "Unable to load interactions.",
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [interactionsEnabled, shareToken]);
 
   useEffect(() => {
     if (!shareCopied) return;
@@ -161,11 +225,18 @@ export default function ChapterViewer({
     return () => window.clearTimeout(timer);
   }, [shareCopied]);
 
+  const changePhoto = useCallback((index: number) => {
+    setConfirmingNoteId(null);
+    setActiveIndex(index);
+  }, []);
+
   const showPrevious = useCallback(() => {
+    setConfirmingNoteId(null);
     setActiveIndex((current) => (current - 1 + chapter.photos.length) % chapter.photos.length);
   }, [chapter.photos.length]);
 
   const showNext = useCallback(() => {
+    setConfirmingNoteId(null);
     setActiveIndex((current) => (current + 1) % chapter.photos.length);
   }, [chapter.photos.length]);
 
@@ -203,6 +274,7 @@ export default function ChapterViewer({
         showNext();
       }
       if (event.key === "Escape" && cinema) setCinema(false);
+      if (event.key === "Escape") setConfirmingNoteId(null);
       if (event.key.toLowerCase() === "f") setCinema((current) => !current);
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -224,50 +296,122 @@ export default function ChapterViewer({
     return () => landscapeQuery.removeEventListener("change", enterCinemaWhenLandscape);
   }, []);
 
-  async function toggleReaction(reactionId: string) {
-    if (selectedReactions.has(reactionId)) return;
-    const reaction = activeReactions.find((item) => item.id === reactionId);
-    if (!reaction) return;
+  async function toggleReaction(emoji: string) {
+    const current = activeReactions.find((reaction) => reaction.emoji === emoji);
+    if (!current) return;
+    const previous = activeReactions;
+    const optimistic = previous.map((reaction) =>
+      reaction.emoji === emoji
+        ? {
+            ...reaction,
+            reacted: !reaction.reacted,
+            count: Math.max(0, reaction.count + (reaction.reacted ? -1 : 1)),
+          }
+        : reaction,
+    );
+    setReactionsByPhoto((state) => ({
+      ...state,
+      [activePhoto.id]: optimistic,
+    }));
+    setInteractionMessage("");
 
-    if (interactionsEnabled) {
-      const result = await addInteraction({
-        chapterId: chapter.id,
-        photoId: activePhoto.id,
-        kind: "reaction",
-        emoji: reaction.emoji,
-        guestName,
-        sharePath,
-      });
-      if (result.error) {
-        setInteractionMessage(result.error);
-        return;
-      }
-      router.refresh();
-    }
-    setSelectedReactions((current) => new Set(current).add(reactionId));
-  }
-
-  async function submitNote(formData: FormData) {
-    const body = String(formData.get("body") ?? "");
-    const name = String(formData.get("guestName") ?? "");
-    const result = await addInteraction({
-      chapterId: chapter.id,
-      photoId: activePhoto.id,
-      kind: "note",
-      body,
-      guestName: name,
-      sharePath,
-    });
-
-    if (result.error) {
-      setInteractionMessage(result.error);
+    if (!interactionsEnabled || !shareToken) return;
+    if (!visitorIdRef.current) {
+      setReactionsByPhoto((state) => ({ ...state, [activePhoto.id]: previous }));
+      setInteractionMessage("Interactions are still loading. Try again in a moment.");
       return;
     }
 
-    setNoteBody("");
-    setGuestName(name);
-    setInteractionMessage("Your margin note was added.");
-    router.refresh();
+    try {
+      const response = await fetch(
+        `/api/chapters/${encodeURIComponent(shareToken)}/reactions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            photoId: activePhoto.id,
+            emoji,
+            visitorId: visitorIdRef.current,
+          }),
+        },
+      );
+      const payload = await readJson(response);
+      if (!response.ok) throw new Error(payload.error ?? "Unable to update reaction.");
+      setReactionsByPhoto((state) => ({
+        ...state,
+        [activePhoto.id]: Array.isArray(payload.reactions)
+          ? payload.reactions
+          : previous,
+      }));
+    } catch (error) {
+      setReactionsByPhoto((state) => ({ ...state, [activePhoto.id]: previous }));
+      setInteractionMessage(
+        error instanceof Error ? error.message : "Unable to update reaction.",
+      );
+    }
+  }
+
+  async function submitNote(formData: FormData) {
+    if (!interactionsEnabled || !shareToken) return;
+    const body = String(formData.get("body") ?? "");
+    const authorName = String(formData.get("guestName") ?? "");
+    const website = String(formData.get("website") ?? "");
+    setInteractionPending(true);
+    setInteractionMessage("");
+
+    try {
+      const response = await fetch(
+        `/api/chapters/${encodeURIComponent(shareToken)}/notes`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            photoId: activePhoto.id,
+            authorName,
+            body,
+            website,
+          }),
+        },
+      );
+      const payload = await readJson(response);
+      if (!response.ok) throw new Error(payload.error ?? "Unable to add note.");
+      const createdNote = payload.note;
+      if (createdNote) {
+        setNotes((current) => [...current, toGuestNote(createdNote)]);
+      }
+      setNoteBody("");
+      setGuestName(authorName);
+      window.localStorage.setItem("hiplah_guest_name", authorName);
+    } catch (error) {
+      setInteractionMessage(
+        error instanceof Error ? error.message : "Unable to add note.",
+      );
+    } finally {
+      setInteractionPending(false);
+    }
+  }
+
+  async function deleteNote(noteId: string) {
+    if (!isOwner || !shareToken || deletingNoteId) return;
+    setDeletingNoteId(noteId);
+    setInteractionMessage("");
+
+    try {
+      const response = await fetch(
+        `/api/chapters/${encodeURIComponent(shareToken)}/notes/${encodeURIComponent(noteId)}`,
+        { method: "DELETE" },
+      );
+      const payload = await readJson(response);
+      if (!response.ok) throw new Error(payload.error ?? "Unable to delete note.");
+      setNotes((current) => current.filter((note) => note.id !== noteId));
+      setConfirmingNoteId(null);
+    } catch (error) {
+      setInteractionMessage(
+        error instanceof Error ? error.message : "Unable to delete note.",
+      );
+    } finally {
+      setDeletingNoteId(null);
+    }
   }
 
   async function copyMagicLink() {
@@ -358,18 +502,17 @@ export default function ChapterViewer({
                 <p className="sidebar-label">Reactions</p>
                 <div className="reaction-list">
                   {activeReactions.map((reaction) => {
-                    const selected = selectedReactions.has(reaction.id);
                     return (
                       <button
-                        className={`reaction-pill ${selected ? "reaction-selected" : ""}`}
+                        className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`}
                         type="button"
-                        key={reaction.id}
-                        onClick={() => toggleReaction(reaction.id)}
-                        aria-pressed={selected}
-                        aria-label={`${reaction.emoji} reaction, ${reaction.count + (selected ? 1 : 0)}`}
+                        key={reaction.emoji}
+                        onClick={() => toggleReaction(reaction.emoji)}
+                        aria-pressed={reaction.reacted}
+                        aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
                       >
                         <span aria-hidden="true">{reaction.emoji}</span>
-                        <span>{reaction.count + (selected ? 1 : 0)}</span>
+                        <span>{reaction.count}</span>
                       </button>
                     );
                   })}
@@ -386,27 +529,25 @@ export default function ChapterViewer({
             </div>
             <div className="guest-notes">
               {visibleNotes.map((note) => (
-                <article
-                  className={`guest-note ${note.photoId === activePhoto.id ? "guest-note-current" : ""}`}
+                <GuestNoteCard
                   key={note.id}
-                >
-                  <div className="note-author">
-                    <span className="note-avatar">{note.initials}</span>
-                    <div>
-                      <strong>{note.author}</strong>
-                      <time>{note.date}</time>
-                    </div>
-                  </div>
-                  <p>{note.body}</p>
-                </article>
+                  note={note}
+                  current={note.photoId === activePhoto.id}
+                  canDelete={isOwner}
+                  confirming={confirmingNoteId === note.id}
+                  deleting={deletingNoteId === note.id}
+                  onRequestDelete={setConfirmingNoteId}
+                  onCancelDelete={() => setConfirmingNoteId(null)}
+                  onConfirmDelete={deleteNote}
+                />
               ))}
             </div>
             {interactionsEnabled && (
               <InteractionForm
                 guestName={guestName}
                 noteBody={noteBody}
-                signedIn={isSignedIn}
                 message={interactionMessage}
+                pending={interactionPending}
                 onGuestNameChange={setGuestName}
                 onNoteBodyChange={setNoteBody}
                 onSubmit={submitNote}
@@ -460,7 +601,7 @@ export default function ChapterViewer({
               data-photo-id={photo.id}
               type="button"
               key={photo.id}
-              onClick={() => setActiveIndex(index)}
+              onClick={() => changePhoto(index)}
               aria-label={`View photo ${index + 1}: ${photo.caption}`}
               aria-current={index === activeIndex ? "true" : undefined}
             >
@@ -493,18 +634,17 @@ export default function ChapterViewer({
             <p className="sidebar-label">Reactions</p>
             <div className="reaction-list">
               {activeReactions.map((reaction) => {
-                const selected = selectedReactions.has(reaction.id);
                 return (
                   <button
-                    className={`reaction-pill ${selected ? "reaction-selected" : ""}`}
+                    className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`}
                     type="button"
-                    key={reaction.id}
-                    onClick={() => toggleReaction(reaction.id)}
-                    aria-pressed={selected}
-                    aria-label={`${reaction.emoji} reaction, ${reaction.count + (selected ? 1 : 0)}`}
+                    key={reaction.emoji}
+                    onClick={() => toggleReaction(reaction.emoji)}
+                    aria-pressed={reaction.reacted}
+                    aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
                   >
                     <span aria-hidden="true">{reaction.emoji}</span>
-                    <span>{reaction.count + (selected ? 1 : 0)}</span>
+                    <span>{reaction.count}</span>
                   </button>
                 );
               })}
@@ -517,24 +657,25 @@ export default function ChapterViewer({
           </div>
           <div className="guest-notes">
             {visibleNotes.map((note) => (
-              <article className={`guest-note ${note.photoId === activePhoto.id ? "guest-note-current" : ""}`} key={note.id}>
-                <div className="note-author">
-                  <span className="note-avatar">{note.initials}</span>
-                  <div>
-                    <strong>{note.author}</strong>
-                    <time>{note.date}</time>
-                  </div>
-                </div>
-                <p>{note.body}</p>
-              </article>
+              <GuestNoteCard
+                key={note.id}
+                note={note}
+                current={note.photoId === activePhoto.id}
+                canDelete={isOwner}
+                confirming={confirmingNoteId === note.id}
+                deleting={deletingNoteId === note.id}
+                onRequestDelete={setConfirmingNoteId}
+                onCancelDelete={() => setConfirmingNoteId(null)}
+                onConfirmDelete={deleteNote}
+              />
             ))}
           </div>
         {interactionsEnabled && (
           <InteractionForm
             guestName={guestName}
             noteBody={noteBody}
-            signedIn={isSignedIn}
             message={interactionMessage}
+            pending={interactionPending}
             onGuestNameChange={setGuestName}
             onNoteBodyChange={setNoteBody}
             onSubmit={submitNote}
@@ -551,30 +692,32 @@ export default function ChapterViewer({
           <div className="mobile-notes-content">
             <div className="reaction-list">
               {activeReactions.map((reaction) => {
-                const selected = selectedReactions.has(reaction.id);
                 return (
-                  <button className={`reaction-pill ${selected ? "reaction-selected" : ""}`} type="button" key={reaction.id} onClick={() => toggleReaction(reaction.id)} aria-pressed={selected}>
+                  <button className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`} type="button" key={reaction.emoji} onClick={() => toggleReaction(reaction.emoji)} aria-pressed={reaction.reacted}>
                     <span aria-hidden="true">{reaction.emoji}</span>
-                    <span>{reaction.count + (selected ? 1 : 0)}</span>
+                    <span>{reaction.count}</span>
                   </button>
                 );
               })}
             </div>
             {visibleNotes.map((note) => (
-              <article className="guest-note" key={note.id}>
-                <div className="note-author">
-                  <span className="note-avatar">{note.initials}</span>
-                  <div><strong>{note.author}</strong><time>{note.date}</time></div>
-                </div>
-                <p>{note.body}</p>
-              </article>
+              <GuestNoteCard
+                key={note.id}
+                note={note}
+                canDelete={isOwner}
+                confirming={confirmingNoteId === note.id}
+                deleting={deletingNoteId === note.id}
+                onRequestDelete={setConfirmingNoteId}
+                onCancelDelete={() => setConfirmingNoteId(null)}
+                onConfirmDelete={deleteNote}
+              />
             ))}
             {interactionsEnabled && (
               <InteractionForm
                 guestName={guestName}
                 noteBody={noteBody}
-                signedIn={isSignedIn}
                 message={interactionMessage}
+                pending={interactionPending}
                 onGuestNameChange={setGuestName}
                 onNoteBodyChange={setNoteBody}
                 onSubmit={submitNote}
@@ -598,16 +741,16 @@ export default function ChapterViewer({
 function InteractionForm({
   guestName,
   noteBody,
-  signedIn,
   message,
+  pending,
   onGuestNameChange,
   onNoteBodyChange,
   onSubmit,
 }: {
   guestName: string;
   noteBody: string;
-  signedIn: boolean;
   message: string;
+  pending: boolean;
   onGuestNameChange: (value: string) => void;
   onNoteBodyChange: (value: string) => void;
   onSubmit: (formData: FormData) => Promise<void>;
@@ -616,34 +759,147 @@ function InteractionForm({
 
   return (
     <form action={onSubmit} className="margin-note-form">
-      {!signedIn && (
-        <>
-          <label htmlFor={`${formId}-guest-name`}>Your name</label>
-          <input
-            id={`${formId}-guest-name`}
-            name="guestName"
-            value={guestName}
-            onChange={(event) => onGuestNameChange(event.target.value)}
-            placeholder="Guest name"
-            maxLength={60}
-            required
-          />
-        </>
-      )}
+      <label htmlFor={`${formId}-guest-name`}>Name</label>
+      <input
+        id={`${formId}-guest-name`}
+        name="guestName"
+        value={guestName}
+        onChange={(event) => onGuestNameChange(event.target.value)}
+        placeholder="Your name"
+        maxLength={40}
+        required
+      />
       <label htmlFor={`${formId}-margin-note`}>Margin note</label>
       <textarea
         id={`${formId}-margin-note`}
         name="body"
         value={noteBody}
         onChange={(event) => onNoteBodyChange(event.target.value)}
-        placeholder="Leave a thought in the margin"
-        maxLength={500}
+        placeholder="Add a margin note..."
+        maxLength={400}
         required
       />
-      <button type="submit">Add note</button>
+      <label className="honeypot-field" htmlFor={`${formId}-website`}>
+        Website
+        <input
+          id={`${formId}-website`}
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </label>
+      <button type="submit" disabled={pending}>
+        {pending ? "Adding..." : "Add note"}
+      </button>
       {message && <p role="status">{message}</p>}
     </form>
   );
+}
+
+function GuestNoteCard({
+  note,
+  current = false,
+  canDelete,
+  confirming,
+  deleting,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}: {
+  note: GuestNote;
+  current?: boolean;
+  canDelete: boolean;
+  confirming: boolean;
+  deleting: boolean;
+  onRequestDelete: (noteId: string) => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: (noteId: string) => Promise<void>;
+}) {
+  return (
+    <article className={`guest-note ${current ? "guest-note-current" : ""}`}>
+      <div className="note-author">
+        <span className="note-avatar">{note.initials}</span>
+        <div>
+          <strong>{note.author}</strong>
+          <time>{note.date}</time>
+        </div>
+        {canDelete && !confirming && (
+          <button
+            className="note-delete"
+            type="button"
+            onClick={() => onRequestDelete(note.id)}
+            aria-label={`Delete note by ${note.author}`}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        )}
+        {canDelete && confirming && (
+          <div className="note-delete-confirm">
+            <button
+              className="note-delete-confirm-action"
+              type="button"
+              disabled={deleting}
+              onClick={() => onConfirmDelete(note.id)}
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
+            <button type="button" disabled={deleting} onClick={onCancelDelete}>
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+      <p>{note.body}</p>
+    </article>
+  );
+}
+
+function groupInitialReactions(reactions: Reaction[]) {
+  return reactions.reduce<Record<string, LiveReaction[]>>((grouped, reaction) => {
+    (grouped[reaction.photoId] ??= []).push({
+      emoji: reaction.emoji,
+      count: reaction.count,
+      reacted: reaction.reacted ?? false,
+    });
+    return grouped;
+  }, {});
+}
+
+function toGuestNote(note: ApiNote): GuestNote {
+  const author = note.author_name;
+  return {
+    id: note.id,
+    photoId: note.photo_id,
+    author,
+    initials: author
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join("") || "G",
+    body: note.body,
+    date: new Date(note.created_at).toLocaleDateString("en", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+  };
+}
+
+async function readJson(response: Response) {
+  return (await response.json().catch(() => ({}))) as {
+    error?: string;
+    reactions?: LiveReaction[] | Record<string, LiveReaction[]>;
+    notes?: Record<string, ApiNote[]>;
+    note?: ApiNote;
+  };
+}
+
+function isReactionMap(
+  reactions: LiveReaction[] | Record<string, LiveReaction[]> | undefined,
+): reactions is Record<string, LiveReaction[]> {
+  return Boolean(reactions) && !Array.isArray(reactions);
 }
 
 function formatExifDetails(photo: Photo) {

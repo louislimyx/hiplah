@@ -77,7 +77,7 @@ export default function TermsPage() {
               your email account and devices secure, preserving the
               confidentiality of sign-in links, and all activity performed
               through your account. You must promptly notify us if you believe
-              an account or magic link has been compromised. A link-only chapter
+              an account or magic link has been compromised. A shareable chapter
               URL acts as a bearer link: anyone who has the URL may be able to
               view and interact with that chapter. You are solely responsible
               for deciding whom to share a chapter link with and for any access,

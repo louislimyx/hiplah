@@ -874,6 +874,108 @@ a:focus-visible,
   min-height: 38px;
 }
 
+.margin-note-form input {
+  height: 36px;
+}
+
+.margin-note-form textarea {
+  min-height: 64px;
+}
+
+.margin-note-form > button {
+  min-height: 34px;
+  margin-top: 2px;
+  border-color: rgba(232, 223, 200, 0.28);
+  background: rgba(232, 223, 200, 0.06);
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.margin-note-form > button:hover {
+  border-color: rgba(232, 223, 200, 0.5);
+  background: rgba(232, 223, 200, 0.1);
+}
+
+.margin-note-form > button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.honeypot-field {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.note-delete {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  place-items: center;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  opacity: 0;
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.note-delete:hover {
+  color: var(--accent);
+}
+
+.guest-note:hover .note-delete,
+.note-delete:focus-visible {
+  opacity: 1;
+}
+
+.note-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.note-delete-confirm button {
+  min-height: 24px;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.note-delete-confirm .note-delete-confirm-action {
+  padding-inline: 7px;
+  border: 1px solid rgba(188, 126, 92, 0.28);
+  border-radius: 999px;
+  background: rgba(188, 126, 92, 0.08);
+  color: #c99b7e;
+}
+
+.note-delete-confirm button:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.note-delete-confirm button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+@media (max-width: 1023px), (hover: none) {
+  .note-delete {
+    opacity: 1;
+  }
+}
+
 .empty-chapter-shell {
   display: grid;
   min-height: calc(100vh - 88px);

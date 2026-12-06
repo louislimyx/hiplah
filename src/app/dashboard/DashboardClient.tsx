@@ -81,7 +81,7 @@ export default function DashboardClient({ chapters }: { chapters: DashboardChapt
             <div className="form-field form-field-compact">
               <label htmlFor="visibility">Visibility</label>
               <select id="visibility" name="visibility" defaultValue="link_only">
-                <option value="link_only">Link only</option>
+                <option value="link_only">Shareable</option>
                 <option value="private">Private</option>
               </select>
             </div>
@@ -133,7 +133,7 @@ export default function DashboardClient({ chapters }: { chapters: DashboardChapt
                   {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
                   <div className="chapter-card-meta">
                     <span className="visibility-badge">
-                      {chapter.visibility === "link_only" ? "Link only" : "Private"}
+                      {chapter.visibility === "link_only" ? "Shareable" : "Private"}
                     </span>
                     {chapter.event_date ? (
                     <time dateTime={chapter.event_date}>
