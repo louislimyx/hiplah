@@ -1046,6 +1046,87 @@ a:focus-visible,
   line-height: 1.55;
 }
 
+.chapter-details-editor {
+  margin-bottom: 34px;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #181818;
+}
+
+.chapter-details-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.chapter-details-heading h2 {
+  margin: 5px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 25px;
+  font-weight: 400;
+}
+
+.chapter-details-heading > span {
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.chapter-details-editor form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(145px, 0.55fr) minmax(145px, 0.55fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.chapter-details-editor label {
+  color: var(--paper-muted);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.chapter-details-editor input,
+.chapter-details-editor select {
+  width: 100%;
+  height: 46px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background: #1a1a1a;
+  color: var(--paper);
+  font: inherit;
+  outline: 0;
+}
+
+.chapter-details-editor input:focus,
+.chapter-details-editor select:focus {
+  border-color: var(--accent);
+}
+
+.chapter-details-editor form > button {
+  min-height: 46px;
+  padding-inline: 17px;
+  border: 1px solid var(--accent);
+  background: var(--accent-bright);
+  color: #191813;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.chapter-details-editor form > button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.chapter-details-error {
+  margin: 11px 0 0;
+  color: #c68c84;
+  font-size: 10px;
+}
+
 .upload-dropzone {
   position: relative;
   display: grid;
@@ -1256,7 +1337,120 @@ a:focus-visible,
 }
 
 .builder-photo-actions .delete-photo {
+  min-width: 30px;
+  padding-inline: 0;
   color: #c68c84;
+  font-size: 14px;
+}
+
+.builder-photo-card {
+  transition: border-color 160ms ease, opacity 160ms ease;
+}
+
+.builder-photo-card[draggable="true"] {
+  cursor: grab;
+}
+
+.builder-photo-card-dragging {
+  border-color: rgba(232, 223, 200, 0.36);
+  cursor: grabbing;
+  opacity: 0.55;
+}
+
+.builder-cover-badge {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  z-index: 2;
+  padding: 5px 8px;
+  border: 1px solid rgba(232, 223, 200, 0.34);
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.84);
+  color: var(--accent);
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.builder-caption-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.builder-caption-label > span {
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.builder-photo-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.builder-photo-delete-error {
+  margin: 0;
+  color: #c68c84;
+  font-size: 9px;
+}
+
+.builder-photo-actions .builder-photo-delete-confirm button:first-child {
+  border-color: rgba(198, 140, 132, 0.32);
+  color: #c68c84;
+}
+
+.chapter-danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: 64px;
+  padding: 24px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.chapter-danger-zone h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.chapter-danger-zone p {
+  margin: 6px 0 0;
+  color: var(--paper-faint);
+  font-size: 10px;
+}
+
+.chapter-danger-zone button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  background: #181818;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.chapter-danger-zone .chapter-delete-trigger,
+.chapter-delete-confirm > button:first-child {
+  border-color: rgba(198, 140, 132, 0.3);
+  color: #c68c84;
+}
+
+.chapter-danger-zone button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.chapter-delete-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 .builder-empty {
@@ -1321,6 +1515,12 @@ a:focus-visible,
   .thumbnail { scroll-snap-align: center; }
   .dashboard-grid { grid-template-columns: 1fr; }
   .new-chapter-card { grid-row: 1; }
+  .chapter-details-editor form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .chapter-details-editor form > button {
+    grid-column: 1 / -1;
+  }
   .builder-photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1365,9 +1565,14 @@ a:focus-visible,
   .builder-header { min-height: 70px; }
   .builder-header .auth-brand { font-size: 24px; }
   .builder-title { padding: 42px 0 28px; }
+  .chapter-details-editor { padding: 18px; }
+  .chapter-details-editor form { grid-template-columns: 1fr; }
+  .chapter-details-editor form > button { grid-column: auto; }
   .upload-dropzone { min-height: 170px; padding: 20px; }
   .upload-queue-item { grid-template-columns: 1fr; gap: 13px; }
   .builder-photo-grid { grid-template-columns: 1fr; margin-top: 34px; }
+  .chapter-danger-zone { align-items: stretch; flex-direction: column; }
+  .chapter-delete-confirm { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

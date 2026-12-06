@@ -3,8 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { deletePhoto, movePhoto, updatePhotoCaption } from "@/app/actions/photos";
+import { useState, type FormEvent } from "react";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -20,6 +19,13 @@ type UploadStatus = {
   message?: string;
 };
 
+type ChapterDetails = {
+  title: string;
+  subtitle: string;
+  eventDate: string;
+  visibility: "link_only" | "private";
+};
+
 export default function ChapterBuilder({
   chapter,
   photos,
@@ -28,10 +34,68 @@ export default function ChapterBuilder({
   photos: BuilderPhoto[];
 }) {
   const router = useRouter();
+  const initialDetails: ChapterDetails = {
+    title: chapter.title,
+    subtitle: chapter.subtitle ?? "",
+    eventDate: chapter.event_date ?? "",
+    visibility: chapter.visibility,
+  };
+  const [details, setDetails] = useState(initialDetails);
+  const [savedDetails, setSavedDetails] = useState(initialDetails);
+  const [detailsStatus, setDetailsStatus] = useState<
+    "idle" | "saving" | "saved"
+  >("idle");
+  const [detailsError, setDetailsError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
+  const [orderedPhotos, setOrderedPhotos] = useState(photos);
+  const [coverPhotoId, setCoverPhotoId] = useState<string | null>(
+    chapter.cover_photo_id ?? photos[0]?.id ?? null,
+  );
   const [uploads, setUploads] = useState<UploadStatus[]>([]);
   const [actionError, setActionError] = useState("");
-  const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
+  const [confirmingChapterDelete, setConfirmingChapterDelete] = useState(false);
+  const [deletingChapter, setDeletingChapter] = useState(false);
+  const detailsDirty = !chapterDetailsEqual(details, savedDetails);
+
+  async function saveChapterDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detailsDirty || detailsStatus === "saving") return;
+    setDetailsStatus("saving");
+    setDetailsError("");
+
+    try {
+      const response = await fetch(`/api/dashboard/chapters/${chapter.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(details),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        chapter?: ChapterRow;
+      };
+      if (!response.ok || !payload.chapter) {
+        throw new Error(payload.error ?? "Unable to save chapter details.");
+      }
+
+      const updated: ChapterDetails = {
+        title: payload.chapter.title,
+        subtitle: payload.chapter.subtitle ?? "",
+        eventDate: payload.chapter.event_date ?? "",
+        visibility: payload.chapter.visibility,
+      };
+      setDetails(updated);
+      setSavedDetails(updated);
+      setDetailsStatus("saved");
+      router.refresh();
+    } catch (error) {
+      setDetailsStatus("idle");
+      setDetailsError(
+        error instanceof Error ? error.message : "Unable to save chapter details.",
+      );
+    }
+  }
 
   async function addFiles(files: File[]) {
     const imageFiles = files.filter((file) => file.size > 0);
@@ -59,7 +123,9 @@ export default function ChapterBuilder({
               fileSize: file.size,
             }),
           });
-          if (!presignResponse.ok) throw new Error(await responseError(presignResponse));
+          if (!presignResponse.ok) {
+            throw new Error(await responseError(presignResponse));
+          }
           const { uploadUrl, originalKey } = (await presignResponse.json()) as {
             uploadUrl: string;
             originalKey: string;
@@ -75,7 +141,9 @@ export default function ChapterBuilder({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ chapterId: chapter.id, originalKey }),
           });
-          if (!processResponse.ok) throw new Error(await responseError(processResponse));
+          if (!processResponse.ok) {
+            throw new Error(await responseError(processResponse));
+          }
 
           updateUpload(uploadId, { stage: "complete" });
         } catch (error) {
@@ -95,32 +163,133 @@ export default function ChapterBuilder({
     );
   }
 
-  async function saveCaption(photoId: string, caption: string) {
-    setBusyPhotoId(photoId);
+  async function persistOrder(nextPhotos: BuilderPhoto[]) {
+    if (reordering) return;
+    const previous = orderedPhotos;
+    setOrderedPhotos(nextPhotos);
+    setReordering(true);
     setActionError("");
-    const result = await updatePhotoCaption(photoId, chapter.id, caption);
-    if (result.error) setActionError(result.error);
-    else router.refresh();
-    setBusyPhotoId(null);
+
+    try {
+      const response = await fetch(
+        `/api/dashboard/chapters/${chapter.id}/photos/reorder`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderedPhotoIds: nextPhotos.map((photo) => photo.id),
+          }),
+        },
+      );
+      if (!response.ok) throw new Error(await responseError(response));
+    } catch (error) {
+      setOrderedPhotos(previous);
+      setActionError(
+        error instanceof Error ? error.message : "Unable to reorder photos.",
+      );
+    } finally {
+      setReordering(false);
+    }
   }
 
-  async function changeOrder(photoId: string, direction: "up" | "down") {
-    setBusyPhotoId(photoId);
+  function movePhoto(photoId: string, direction: "up" | "down") {
+    const currentIndex = orderedPhotos.findIndex((photo) => photo.id === photoId);
+    const targetIndex = currentIndex + (direction === "up" ? -1 : 1);
+    if (
+      currentIndex < 0 ||
+      targetIndex < 0 ||
+      targetIndex >= orderedPhotos.length
+    ) {
+      return;
+    }
+    const next = [...orderedPhotos];
+    [next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]];
+    void persistOrder(next);
+  }
+
+  function dropPhoto(targetPhotoId: string) {
+    if (!draggedPhotoId || draggedPhotoId === targetPhotoId) return;
+    const fromIndex = orderedPhotos.findIndex(
+      (photo) => photo.id === draggedPhotoId,
+    );
+    const toIndex = orderedPhotos.findIndex(
+      (photo) => photo.id === targetPhotoId,
+    );
+    if (fromIndex < 0 || toIndex < 0) return;
+    const next = [...orderedPhotos];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setDraggedPhotoId(null);
+    void persistOrder(next);
+  }
+
+  async function saveCaption(photoId: string, caption: string) {
+    const response = await fetch(
+      `/api/dashboard/chapters/${chapter.id}/photos/${photoId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caption: caption.trim() || null }),
+      },
+    );
+    if (!response.ok) throw new Error(await responseError(response));
+    setOrderedPhotos((current) =>
+      current.map((photo) =>
+        photo.id === photoId ? { ...photo, caption: caption.trim() || null } : photo,
+      ),
+    );
+  }
+
+  async function setCover(photoId: string) {
     setActionError("");
-    const result = await movePhoto(photoId, chapter.id, direction);
-    if (result.error) setActionError(result.error);
-    else router.refresh();
-    setBusyPhotoId(null);
+    const previous = coverPhotoId;
+    setCoverPhotoId(photoId);
+    try {
+      const response = await fetch(`/api/dashboard/chapters/${chapter.id}/cover`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photoId }),
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+    } catch (error) {
+      setCoverPhotoId(previous);
+      setActionError(
+        error instanceof Error ? error.message : "Unable to update cover.",
+      );
+    }
   }
 
   async function removePhoto(photoId: string) {
-    if (!window.confirm("Delete this photo and all of its stored versions?")) return;
-    setBusyPhotoId(photoId);
     setActionError("");
-    const result = await deletePhoto(photoId, chapter.id);
-    if (result.error) setActionError(result.error);
-    else router.refresh();
-    setBusyPhotoId(null);
+    const response = await fetch(
+      `/api/dashboard/chapters/${chapter.id}/photos/${photoId}`,
+      { method: "DELETE" },
+    );
+    if (!response.ok) throw new Error(await responseError(response));
+    const remainingPhotos = orderedPhotos.filter((photo) => photo.id !== photoId);
+    setOrderedPhotos(remainingPhotos);
+    if (coverPhotoId === photoId) {
+      setCoverPhotoId(remainingPhotos[0]?.id ?? null);
+    }
+  }
+
+  async function deleteChapter() {
+    if (deletingChapter) return;
+    setDeletingChapter(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/dashboard/chapters/${chapter.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error(await responseError(response));
+      router.push("/dashboard");
+      router.refresh();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Unable to delete chapter.",
+      );
+      setDeletingChapter(false);
+    }
   }
 
   return (
@@ -140,8 +309,94 @@ export default function ChapterBuilder({
 
       <section className="builder-title">
         <p className="chapter-kicker">Chapter builder</p>
-        <h1>{chapter.title}</h1>
-        {chapter.subtitle && <p>{chapter.subtitle}</p>}
+        <h1>{savedDetails.title}</h1>
+        {savedDetails.subtitle && <p>{savedDetails.subtitle}</p>}
+      </section>
+
+      <section className="chapter-details-editor" aria-labelledby="chapter-details-title">
+        <div className="chapter-details-heading">
+          <div>
+            <p className="chapter-kicker">Chapter settings</p>
+            <h2 id="chapter-details-title">Chapter Details</h2>
+          </div>
+          <span aria-live="polite">
+            {detailsStatus === "saving" && "Saving..."}
+            {detailsStatus === "saved" && !detailsDirty && "Saved"}
+          </span>
+        </div>
+        <form onSubmit={saveChapterDetails}>
+          <div className="form-field chapter-details-title">
+            <label htmlFor="chapter-title">Title</label>
+            <input
+              id="chapter-title"
+              value={details.title}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  title: event.target.value,
+                }));
+                setDetailsStatus("idle");
+              }}
+              maxLength={120}
+              required
+            />
+          </div>
+          <div className="form-field chapter-details-subtitle">
+            <label htmlFor="chapter-subtitle">Subtitle</label>
+            <input
+              id="chapter-subtitle"
+              value={details.subtitle}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  subtitle: event.target.value,
+                }));
+                setDetailsStatus("idle");
+              }}
+              maxLength={300}
+              placeholder="A few words about the chapter"
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="chapter-event-date">Event date</label>
+            <input
+              id="chapter-event-date"
+              type="date"
+              value={details.eventDate}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  eventDate: event.target.value,
+                }));
+                setDetailsStatus("idle");
+              }}
+            />
+          </div>
+          <div className="form-field">
+            <label htmlFor="chapter-visibility">Visibility</label>
+            <select
+              id="chapter-visibility"
+              value={details.visibility}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  visibility: event.target.value as ChapterDetails["visibility"],
+                }));
+                setDetailsStatus("idle");
+              }}
+            >
+              <option value="link_only">Shareable</option>
+              <option value="private">Private</option>
+            </select>
+          </div>
+          <button
+            type="submit"
+            disabled={!detailsDirty || detailsStatus === "saving"}
+          >
+            {detailsStatus === "saving" ? "Saving..." : "Save Changes"}
+          </button>
+        </form>
+        {detailsError && <p className="chapter-details-error" role="alert">{detailsError}</p>}
       </section>
 
       <section
@@ -203,24 +458,65 @@ export default function ChapterBuilder({
       {actionError && <p className="builder-error" role="alert">{actionError}</p>}
 
       <section className="builder-photo-grid" aria-label="Chapter photos">
-        {photos.length === 0 ? (
+        {orderedPhotos.length === 0 ? (
           <div className="builder-empty">
             <p>No photos in this chapter yet.</p>
             <span>Add a few photographs to begin arranging the story.</span>
           </div>
         ) : (
-          photos.map((photo, index) => (
+          orderedPhotos.map((photo, index) => (
             <PhotoManagerCard
               key={photo.id}
               photo={photo}
               index={index}
-              total={photos.length}
-              busy={busyPhotoId === photo.id}
+              total={orderedPhotos.length}
+              cover={coverPhotoId === photo.id}
+              reordering={reordering}
+              dragging={draggedPhotoId === photo.id}
+              onDragStart={() => setDraggedPhotoId(photo.id)}
+              onDragEnd={() => setDraggedPhotoId(null)}
+              onDrop={() => dropPhoto(photo.id)}
               onSaveCaption={(caption) => saveCaption(photo.id, caption)}
-              onMove={(direction) => changeOrder(photo.id, direction)}
+              onMove={(direction) => movePhoto(photo.id, direction)}
+              onSetCover={() => setCover(photo.id)}
               onDelete={() => removePhoto(photo.id)}
             />
           ))
+        )}
+      </section>
+
+      <section className="chapter-danger-zone" aria-label="Chapter danger zone">
+        <div>
+          <h2>Delete chapter</h2>
+          <p>Removes this chapter and all stored photo versions.</p>
+        </div>
+        {!confirmingChapterDelete ? (
+          <button
+            type="button"
+            className="chapter-delete-trigger"
+            onClick={() => setConfirmingChapterDelete(true)}
+          >
+            Delete Chapter
+          </button>
+        ) : (
+          <div className="chapter-delete-confirm">
+            <button
+              type="button"
+              disabled={deletingChapter}
+              onClick={deleteChapter}
+            >
+              {deletingChapter
+                ? "Deleting..."
+                : "Delete chapter & all photos"}
+            </button>
+            <button
+              type="button"
+              disabled={deletingChapter}
+              onClick={() => setConfirmingChapterDelete(false)}
+            >
+              Cancel
+            </button>
+          </div>
         )}
       </section>
     </main>
@@ -231,23 +527,80 @@ function PhotoManagerCard({
   photo,
   index,
   total,
-  busy,
+  cover,
+  reordering,
+  dragging,
+  onDragStart,
+  onDragEnd,
+  onDrop,
   onSaveCaption,
   onMove,
+  onSetCover,
   onDelete,
 }: {
   photo: BuilderPhoto;
   index: number;
   total: number;
-  busy: boolean;
+  cover: boolean;
+  reordering: boolean;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDrop: () => void;
   onSaveCaption: (caption: string) => Promise<void>;
-  onMove: (direction: "up" | "down") => Promise<void>;
+  onMove: (direction: "up" | "down") => void;
+  onSetCover: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
   const [caption, setCaption] = useState(photo.caption ?? "");
+  const [captionStatus, setCaptionStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  async function saveCaption() {
+    if (captionStatus === "saving" || caption.trim() === (photo.caption ?? "")) return;
+    setCaptionStatus("saving");
+    try {
+      await onSaveCaption(caption);
+      setCaptionStatus("saved");
+    } catch {
+      setCaptionStatus("error");
+    }
+  }
+
+  async function deletePhoto() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await onDelete();
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? error.message : "Unable to delete photo.",
+      );
+      setDeleting(false);
+    }
+  }
 
   return (
-    <article className="builder-photo-card">
+    <article
+      className={`builder-photo-card ${dragging ? "builder-photo-card-dragging" : ""}`}
+      draggable={!reordering && !deleting}
+      onDragStart={(event) => {
+        event.dataTransfer.effectAllowed = "move";
+        onDragStart();
+      }}
+      onDragEnd={onDragEnd}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        onDrop();
+      }}
+    >
       <div className="builder-photo">
         <Image
           src={photo.thumbUrl}
@@ -257,24 +610,42 @@ function PhotoManagerCard({
           unoptimized
         />
         <span>{String(index + 1).padStart(2, "0")}</span>
+        {cover && <strong className="builder-cover-badge">Cover</strong>}
       </div>
       <div className="builder-photo-controls">
-        <label htmlFor={`caption-${photo.id}`}>Caption</label>
+        <div className="builder-caption-label">
+          <label htmlFor={`caption-${photo.id}`}>Caption</label>
+          <span aria-live="polite">
+            {captionStatus === "saving" && "Saving..."}
+            {captionStatus === "saved" && "Saved"}
+            {captionStatus === "error" && "Could not save"}
+          </span>
+        </div>
         <textarea
           id={`caption-${photo.id}`}
           value={caption}
-          onChange={(event) => setCaption(event.target.value)}
+          onChange={(event) => {
+            setCaption(event.target.value);
+            setCaptionStatus("idle");
+          }}
+          onBlur={() => void saveCaption()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
           maxLength={500}
           placeholder="Add a quiet line about this photograph"
         />
         <div className="builder-photo-actions">
-          <button type="button" disabled={busy} onClick={() => onSaveCaption(caption)}>
-            Save caption
+          <button type="button" disabled={cover} onClick={() => void onSetCover()}>
+            {cover ? "Cover" : "Set as cover"}
           </button>
           <div>
             <button
               type="button"
-              disabled={busy || index === 0}
+              disabled={reordering || index === 0}
               onClick={() => onMove("up")}
               aria-label="Move photo up"
             >
@@ -282,17 +653,43 @@ function PhotoManagerCard({
             </button>
             <button
               type="button"
-              disabled={busy || index === total - 1}
+              disabled={reordering || index === total - 1}
               onClick={() => onMove("down")}
               aria-label="Move photo down"
             >
               ↓
             </button>
-            <button type="button" disabled={busy} onClick={() => onDelete()} className="delete-photo">
-              Delete
-            </button>
+            {!confirmingDelete ? (
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(true)}
+                className="delete-photo"
+                aria-label={`Delete photo ${index + 1}`}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            ) : (
+              <div className="builder-photo-delete-confirm">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => void deletePhoto()}
+                >
+                  {deleting ? "Deleting..." : "Delete"}
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
+        {deleteError && <p className="builder-photo-delete-error">{deleteError}</p>}
       </div>
     </article>
   );
@@ -324,4 +721,13 @@ function putWithProgress(
 async function responseError(response: Response) {
   const payload = (await response.json().catch(() => null)) as { error?: string } | null;
   return payload?.error ?? `Request failed (${response.status}).`;
+}
+
+function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
+  return (
+    left.title === right.title &&
+    left.subtitle === right.subtitle &&
+    left.eventDate === right.eventDate &&
+    left.visibility === right.visibility
+  );
 }

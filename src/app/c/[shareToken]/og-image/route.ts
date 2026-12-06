@@ -12,7 +12,7 @@ export async function GET(
   const supabase = await createClient();
   const { data: chapter, error: chapterError } = await supabase
     .from("chapters")
-    .select("id, visibility")
+    .select("id, visibility, cover_photo_id")
     .eq("share_token", shareToken)
     .maybeSingle();
 
@@ -25,17 +25,18 @@ export async function GET(
 
   const { data: photos, error: photoError } = await supabase
     .from("photos")
-    .select("display_key, thumb_key")
+    .select("id, display_key, thumb_key")
     .eq("chapter_id", chapter.id)
     .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-    .limit(1);
+    .order("created_at", { ascending: true });
 
   if (photoError) {
     throw new Error(`Unable to load chapter cover: ${photoError.message}`);
   }
 
-  const coverKey = photos?.[0]?.display_key ?? photos?.[0]?.thumb_key;
+  const coverPhoto =
+    photos?.find((photo) => photo.id === chapter.cover_photo_id) ?? photos?.[0];
+  const coverKey = coverPhoto?.display_key ?? coverPhoto?.thumb_key;
   if (!coverKey) {
     return new Response("Not found", { status: 404 });
   }

@@ -34,7 +34,7 @@ async function DashboardContent() {
     (chapters ?? []).map(async (chapter) => {
       const [
         { count, error: countError },
-        { data: firstPhoto, error: coverError },
+        { data: coverPhotos, error: coverError },
       ] = await Promise.all([
         supabase
           .from("photos")
@@ -42,18 +42,20 @@ async function DashboardContent() {
           .eq("chapter_id", chapter.id),
         supabase
           .from("photos")
-          .select("thumb_key, src")
+          .select("id, thumb_key, src")
           .eq("chapter_id", chapter.id)
           .order("sort_order", { ascending: true })
-          .limit(1)
-          .maybeSingle(),
+          .order("created_at", { ascending: true }),
       ]);
       if (countError) throw new Error(`Unable to count chapter photos: ${countError.message}`);
       if (coverError) throw new Error(`Unable to load chapter cover: ${coverError.message}`);
 
-      const coverUrl = firstPhoto?.thumb_key
-        ? await generateMediaUrl(firstPhoto.thumb_key)
-        : firstPhoto?.src ?? null;
+      const coverPhoto =
+        coverPhotos?.find((photo) => photo.id === chapter.cover_photo_id) ??
+        coverPhotos?.[0];
+      const coverUrl = coverPhoto?.thumb_key
+        ? await generateMediaUrl(coverPhoto.thumb_key)
+        : coverPhoto?.src ?? null;
 
       return {
         ...chapter,

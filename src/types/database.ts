@@ -37,6 +37,7 @@ export type Database = {
           subtitle: string | null;
           event_date: string | null;
           visibility: "link_only" | "private";
+          cover_photo_id: string | null;
           share_token: string;
           created_at: string;
         };
@@ -47,6 +48,7 @@ export type Database = {
           subtitle?: string | null;
           event_date?: string | null;
           visibility?: "link_only" | "private";
+          cover_photo_id?: string | null;
           share_token?: string;
           created_at?: string;
         };
@@ -56,6 +58,7 @@ export type Database = {
           subtitle?: string | null;
           event_date?: string | null;
           visibility?: "link_only" | "private";
+          cover_photo_id?: string | null;
           share_token?: string;
           created_at?: string;
         };

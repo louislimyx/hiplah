@@ -87,19 +87,30 @@ export async function getR2ObjectBuffer(key: string) {
   return Buffer.from(await object.Body.transformToByteArray());
 }
 
-export async function deleteR2Objects(keys: string[]) {
-  const objects = keys.filter(Boolean).map((Key) => ({ Key }));
+export async function deleteR2Objects(
+  keys: (string | null | undefined)[],
+) {
+  const objects = [...new Set(
+    keys
+      .map((key) => key?.trim())
+      .filter((key): key is string => Boolean(key)),
+  )].map((Key) => ({ Key }));
   if (objects.length === 0) return;
 
-  const result = await r2.send(
-    new DeleteObjectsCommand({
-      Bucket: bucketName(),
-      Delete: { Objects: objects },
-    }),
-  );
-  if (result.Errors?.length) {
-    throw new Error(
-      `Unable to delete R2 objects: ${result.Errors.map((item) => item.Key).join(", ")}`,
+  for (let index = 0; index < objects.length; index += 1000) {
+    const result = await r2.send(
+      new DeleteObjectsCommand({
+        Bucket: bucketName(),
+        Delete: { Objects: objects.slice(index, index + 1000) },
+      }),
     );
+    const errors = (result.Errors ?? []).filter(
+      (item) => item.Code !== "NoSuchKey" && item.Code !== "NotFound",
+    );
+    if (errors.length) {
+      throw new Error(
+        `Unable to delete R2 objects: ${errors.map((item) => item.Key).join(", ")}`,
+      );
+    }
   }
 }
