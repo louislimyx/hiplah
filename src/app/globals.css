@@ -328,15 +328,6 @@ a:focus-visible,
   font-style: italic;
 }
 
-.photo-caption-row span {
-  flex: none;
-  padding-top: 3px;
-  color: var(--paper-faint);
-  font-size: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-}
-
 .filmstrip {
   display: flex;
   gap: 8px;
@@ -1247,7 +1238,6 @@ a:focus-visible,
   .photo-counter { top: 11px; left: 11px; }
   .metadata-overlay { right: 8px; bottom: 8px; padding: 6px; }
   .photo-caption-row { display: block; min-height: 70px; }
-  .photo-caption-row span { display: block; margin-top: 7px; }
   .thumbnail { flex-basis: 82px; }
   .download-button { margin-top: 17px; min-height: 52px; }
   .mobile-notes { margin-top: 22px; }
@@ -1352,42 +1342,6 @@ a:focus-visible,
   position: static;
   color: var(--paper-faint);
   font-size: 9px;
-}
-
-.exif-toggle {
-  padding: 6px 5px;
-  border: 0;
-  background: transparent;
-  color: var(--paper-faint);
-  cursor: pointer;
-  font-size: 8px;
-  letter-spacing: 0.08em;
-}
-
-.exif-toggle[aria-pressed="true"],
-.exif-toggle:hover {
-  color: var(--paper-muted);
-}
-
-.download-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px solid rgba(232, 223, 200, 0.24);
-  border-radius: 999px;
-  background: rgba(232, 223, 200, 0.055);
-  color: var(--accent-bright);
-  font-size: 9px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 200ms ease, border-color 200ms ease;
-}
-
-.download-pill:hover {
-  border-color: rgba(232, 223, 200, 0.48);
-  background: rgba(232, 223, 200, 0.1);
 }
 
 .photo-exif-details {
@@ -2051,35 +2005,6 @@ a:focus-visible,
   height: 46px;
 }
 
-.share-inline-button {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--paper-faint);
-  cursor: pointer;
-  font-size: 8px;
-  transition: color 200ms ease, background 200ms ease;
-}
-
-.share-inline-button svg {
-  width: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.25;
-}
-
-.share-inline-button:hover {
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--paper-muted);
-}
-
 .chapter-card-meta {
   align-items: center;
   gap: 12px;
@@ -2259,13 +2184,6 @@ a:focus-visible,
 @media (max-width: 640px) {
   .site-header .header-leading {
     gap: 12px;
-  }
-
-  .share-inline-button {
-    width: 30px;
-    padding: 0;
-    justify-content: center;
-    font-size: 0;
   }
 
   .landing-shell {
@@ -2674,3 +2592,101 @@ a:focus-visible,
     display: none;
   }
 }
+
+.hd-download-desktop,
+.hd-download-mobile,
+.share-inline-button,
+.exif-toggle {
+  display: inline-flex !important;
+  height: 32px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  border-radius: 9999px !important;
+  background-color: #121212 !important;
+  color: #ffffff !important;
+  flex-shrink: 0 !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  line-height: 1 !important;
+  letter-spacing: 0;
+  text-decoration: none !important;
+  text-transform: none !important;
+  cursor: pointer;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+  box-sizing: border-box;
+}
+
+.hd-download-desktop:hover,
+.hd-download-mobile:hover,
+.share-inline-button:hover,
+.exif-toggle:hover {
+  border-color: rgba(255, 255, 255, 0.75) !important;
+  background-color: #1f1f1f !important;
+  color: #ffffff !important;
+}
+
+.hd-download-desktop svg,
+.hd-download-mobile svg,
+.share-inline-button svg {
+  display: block !important;
+  width: 14px !important;
+  height: 14px !important;
+  flex-shrink: 0 !important;
+  color: #ffffff !important;
+  stroke: #ffffff !important;
+}
+
+@media (min-width: 768px) {
+  .hd-download-desktop,
+  .share-inline-button,
+  .exif-toggle {
+    display: inline-flex !important;
+    width: auto !important;
+    padding: 0 12px !important;
+    background-color: #121212 !important;
+    color: #ffffff !important;
+  }
+
+  .hd-download-mobile {
+    display: none !important;
+    background-color: #121212 !important;
+    color: #ffffff !important;
+  }
+
+  .viewer-share-label {
+    display: inline !important;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .hd-download-desktop {
+    display: none !important;
+    background-color: #121212 !important;
+    color: #ffffff !important;
+  }
+
+  .hd-download-mobile,
+  .share-inline-button {
+    display: inline-flex !important;
+    width: 32px !important;
+    padding: 0 !important;
+    background-color: #121212 !important;
+    color: #ffffff !important;
+  }
+
+  .exif-toggle {
+    display: inline-flex !important;
+    width: auto !important;
+    padding: 0 10px !important;
+    background-color: #121212 !important;
+    color: #ffffff !important;
+  }
+
+  .viewer-share-label {
+    display: none !important;
+  }
+}
+

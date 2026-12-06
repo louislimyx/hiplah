@@ -74,6 +74,61 @@ function PhotoStage({
   );
 }
 
+function HdDownloadActions({ photo }: { photo: Photo }) {
+  const href = photo.downloadUrl ?? photo.src;
+  const desktopDownload = !photo.downloadUrl;
+
+  return (
+    <>
+      <a
+        className="hd-download-desktop"
+        href={href}
+        download={desktopDownload}
+        aria-label="Download HD"
+        title="Download HD"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ display: "block", flexShrink: 0 }}
+          aria-hidden="true"
+        >
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5" />
+        </svg>
+        <span>Download HD</span>
+      </a>
+      <a
+        className="hd-download-mobile"
+        href={href}
+        download={desktopDownload}
+        aria-label="Download HD"
+        title="Download HD"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{ display: "block", flexShrink: 0 }}
+          aria-hidden="true"
+        >
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5" />
+        </svg>
+      </a>
+    </>
+  );
+}
+
 export default function ChapterViewer({
   chapter,
   eyebrow = "A visual chapter",
@@ -274,19 +329,14 @@ export default function ChapterViewer({
                 </div>
               )}
               <div className="portrait-actions">
-                <a
-                  className="download-pill"
-                  href={activePhoto.downloadUrl ?? activePhoto.src}
-                  download={!activePhoto.downloadUrl}
-                  aria-label="Download high-definition photo"
-                >
-                  <span aria-hidden="true">↓</span> HD
-                </a>
+                <HdDownloadActions photo={activePhoto} />
                 <button className="share-inline-button" type="button" onClick={copyMagicLink}>
-                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
                     <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
                   </svg>
-                  {shareCopied ? "Copied" : "Share Magic Link"}
+                  <span className="viewer-share-label">
+                    {shareCopied ? "Copied" : "Share Magic Link"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -382,23 +432,18 @@ export default function ChapterViewer({
             >
               EXIF
             </button>
-            <a
-              className="download-pill"
-              href={activePhoto.downloadUrl ?? activePhoto.src}
-              download={!activePhoto.downloadUrl}
-              aria-label="Download high-definition photo"
-            >
-              <span aria-hidden="true">↓</span> HD
-            </a>
+            <HdDownloadActions photo={activePhoto} />
             <button
               className="share-inline-button"
               type="button"
               onClick={copyMagicLink}
             >
-              <svg viewBox="0 0 18 18" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
                 <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
               </svg>
-              {shareCopied ? "Copied" : "Share Magic Link"}
+              <span className="viewer-share-label">
+                {shareCopied ? "Copied" : "Share Magic Link"}
+              </span>
             </button>
           </div>
         </div>
