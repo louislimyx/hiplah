@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import { createClient } from "@/lib/supabase/server";
 
 export type ChapterActionState = {
@@ -28,6 +29,17 @@ export async function createChapter(
   } = await supabase.auth.getUser();
 
   if (!user) return { message: "Sign in before creating a chapter." };
+
+  const { count, error: countError } = await supabase
+    .from("chapters")
+    .select("id", { count: "exact", head: true })
+    .eq("owner_id", user.id);
+  if (countError) return { message: countError.message };
+  if ((count ?? 0) >= MAX_CHAPTERS_PER_USER) {
+    return {
+      message: `Friends Beta is limited to ${MAX_CHAPTERS_PER_USER} chapters per account.`,
+    };
+  }
 
   const { data, error } = await supabase
     .from("chapters")

@@ -1,0 +1,38 @@
+import { apiError, getAccessibleChapter } from "@/lib/chapter-interactions";
+import { getClientIp, rateLimit } from "@/lib/rate-limit";
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ shareToken: string }> },
+) {
+  const { shareToken } = await params;
+  const limit = rateLimit("view", getClientIp(request));
+  if (!limit.allowed) {
+    return apiError(
+      "Too many chapter views from this device.",
+      429,
+      limit.retryAfterSeconds,
+    );
+  }
+
+  const { supabase, chapter, user } = await getAccessibleChapter(shareToken);
+  if (!chapter) return apiError("Chapter not found.", 404);
+  if (user?.id === chapter.owner_id) return Response.json({ counted: false });
+
+  const { data: visibility, error: visibilityError } = await supabase
+    .from("chapters")
+    .select("visibility")
+    .eq("id", chapter.id)
+    .single();
+  if (visibilityError) return apiError(visibilityError.message, 500);
+  if (visibility.visibility !== "link_only") {
+    return apiError("Chapter not found.", 404);
+  }
+
+  const { error } = await supabase.rpc("increment_chapter_view_count", {
+    target_chapter_id: chapter.id,
+  });
+  if (error) return apiError(error.message, 500);
+
+  return Response.json({ counted: true });
+}

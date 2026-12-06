@@ -14,7 +14,13 @@ export type DashboardChapter = ChapterRow & {
   coverUrl: string | null;
 };
 
-export default function DashboardClient({ chapters }: { chapters: DashboardChapter[] }) {
+export default function DashboardClient({
+  chapters,
+  usageLabel,
+}: {
+  chapters: DashboardChapter[];
+  usageLabel: string;
+}) {
   const [state, action, pending] = useActionState(createChapter, { message: "" });
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [newChapterOpen, setNewChapterOpen] = useState(false);
@@ -37,6 +43,7 @@ export default function DashboardClient({ chapters }: { chapters: DashboardChapt
           </svg>
           <span>hiplah</span>
         </Link>
+        <span className="dashboard-usage">{usageLabel}</span>
         <form action={signOut}>
           <button className="text-button" type="submit">Sign out</button>
         </form>
@@ -147,6 +154,7 @@ export default function DashboardClient({ chapters }: { chapters: DashboardChapt
                       <span>Undated</span>
                     )}
                     <span>{chapter.photoCount} {chapter.photoCount === 1 ? "photo" : "photos"}</span>
+                    <span>{chapter.view_count} {chapter.view_count === 1 ? "view" : "views"}</span>
                   </div>
                   <div className="chapter-card-actions">
                     <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>

@@ -1,4 +1,4 @@
-type RateLimitAction = "note" | "reaction";
+type RateLimitAction = "note" | "reaction" | "view";
 
 type RateLimitRule = {
   limit: number;
@@ -8,6 +8,7 @@ type RateLimitRule = {
 const rules: Record<RateLimitAction, RateLimitRule> = {
   note: { limit: 8, windowMs: 10 * 60 * 1000 },
   reaction: { limit: 30, windowMs: 60 * 1000 },
+  view: { limit: 20, windowMs: 10 * 60 * 1000 },
 };
 
 const requests = new Map<string, number[]>();

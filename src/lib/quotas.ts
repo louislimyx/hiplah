@@ -1,0 +1,15 @@
+export const MAX_CHAPTERS_PER_USER = 10;
+export const MAX_PHOTOS_PER_CHAPTER = 50;
+export const MAX_STORAGE_BYTES_PER_USER = 1024 * 1024 * 1024;
+export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+
+export function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 * 1024 * 1024) {
+    const megabytes = bytes / (1024 * 1024);
+    return `${Number(megabytes.toFixed(megabytes < 10 ? 1 : 0))} MB`;
+  }
+  const gigabytes = bytes / (1024 * 1024 * 1024);
+  return `${Number(gigabytes.toFixed(gigabytes < 10 ? 1 : 0))} GB`;
+}

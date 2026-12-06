@@ -13,6 +13,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "client-zip": "^2.6.0",
     "exifr": "^7.1.3",
     "heic-to": "^1.6.7",
     "next": "16.5.0",

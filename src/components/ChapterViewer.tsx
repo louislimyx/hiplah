@@ -220,6 +220,18 @@ export default function ChapterViewer({
   }, [interactionsEnabled, shareToken]);
 
   useEffect(() => {
+    if (!shareToken || isOwner) return;
+    const storageKey = `hiplah_viewed_${shareToken}`;
+    if (window.sessionStorage.getItem(storageKey)) return;
+    window.sessionStorage.setItem(storageKey, "true");
+    void fetch(`/api/chapters/${encodeURIComponent(shareToken)}/view`, {
+      method: "POST",
+    }).then((response) => {
+      if (!response.ok) window.sessionStorage.removeItem(storageKey);
+    }).catch(() => window.sessionStorage.removeItem(storageKey));
+  }, [isOwner, shareToken]);
+
+  useEffect(() => {
     if (!shareCopied) return;
     const timer = window.setTimeout(() => setShareCopied(false), 2200);
     return () => window.clearTimeout(timer);
@@ -474,6 +486,7 @@ export default function ChapterViewer({
               )}
               <div className="portrait-actions">
                 <HdDownloadActions photo={activePhoto} />
+                {shareToken && <DownloadAllButton shareToken={shareToken} />}
                 <button className="share-inline-button" type="button" onClick={copyMagicLink}>
                   <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
                     <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
@@ -574,6 +587,7 @@ export default function ChapterViewer({
               EXIF
             </button>
             <HdDownloadActions photo={activePhoto} />
+            {shareToken && <DownloadAllButton shareToken={shareToken} />}
             <button
               className="share-inline-button"
               type="button"
@@ -735,6 +749,95 @@ export default function ChapterViewer({
         </section>
       )}
     </main>
+  );
+}
+
+function DownloadAllButton({ shareToken }: { shareToken: string }) {
+  const [busy, setBusy] = useState(false);
+  const [label, setLabel] = useState("Download All");
+  const [error, setError] = useState("");
+
+  async function downloadAll() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setLabel("Preparing...");
+
+    try {
+      const manifestResponse = await fetch(
+        `/api/chapters/${encodeURIComponent(shareToken)}/download-manifest`,
+      );
+      const manifest = (await manifestResponse.json()) as {
+        error?: string;
+        title?: string;
+        photos?: { filename: string; url: string }[];
+      };
+      if (!manifestResponse.ok || !manifest.photos || !manifest.title) {
+        throw new Error(manifest.error ?? "Unable to prepare this download.");
+      }
+      if (manifest.photos.length === 0) {
+        throw new Error("This chapter has no downloadable photos yet.");
+      }
+
+      const files: File[] = new Array(manifest.photos.length);
+      let completed = 0;
+      let nextIndex = 0;
+
+      async function worker() {
+        while (nextIndex < manifest.photos!.length) {
+          const index = nextIndex;
+          nextIndex += 1;
+          const photo = manifest.photos![index];
+          const response = await fetch(photo.url);
+          if (!response.ok) {
+            throw new Error(`Could not download ${photo.filename}.`);
+          }
+          const blob = await response.blob();
+          files[index] = new File([blob], photo.filename, {
+            type: blob.type || "application/octet-stream",
+          });
+          completed += 1;
+          setLabel(`Zipping ${completed}/${manifest.photos!.length}...`);
+        }
+      }
+
+      await Promise.all(
+        Array.from({ length: Math.min(3, manifest.photos.length) }, () => worker()),
+      );
+      const { downloadZip } = await import("client-zip");
+      const zipResponse = downloadZip(files);
+      const zipBlob = await zipResponse.blob();
+      const objectUrl = URL.createObjectURL(zipBlob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `${sanitizeFilename(manifest.title)}.zip`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+      setLabel("Download All");
+    } catch (downloadError) {
+      setError(
+        downloadError instanceof Error
+          ? downloadError.message
+          : "Unable to download this chapter.",
+      );
+      setLabel("Download All");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="download-all-wrap">
+      <button
+        className="download-all-button"
+        type="button"
+        onClick={() => void downloadAll()}
+        disabled={busy}
+      >
+        {label}
+      </button>
+      {error && <small role="status">{error}</small>}
+    </span>
   );
 }
 
@@ -909,4 +1012,15 @@ function formatExifDetails(photo: Photo) {
   return [lens, aperturePart, `ISO ${iso ?? "—"}`]
     .filter(Boolean)
     .join(" · ");
+}
+
+function sanitizeFilename(value: string) {
+  return (
+    value
+      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .slice(0, 100)
+      .trim() || "hiplah-chapter"
+  );
 }

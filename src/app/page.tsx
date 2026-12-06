@@ -77,6 +77,7 @@ async function HomeContent() {
           <span>Ad-free widescreen photo chapters.</span>
         </div>
         <nav aria-label="Footer">
+          <Link href="/about">About</Link>
           <Link href="/terms">Terms &amp; Conditions</Link>
           <Link href="/login">Sign in</Link>
         </nav>

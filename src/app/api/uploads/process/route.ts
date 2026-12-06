@@ -6,10 +6,9 @@ import {
 import exifr from "exifr";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
+import { MAX_FILE_SIZE_BYTES } from "@/lib/quotas";
 import { deleteR2Objects, r2 } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
-
-const maxFileSize = 25 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -48,7 +47,7 @@ export async function POST(request: Request) {
       new HeadObjectCommand({ Bucket: bucket, Key: input.originalKey }),
     );
     const originalSize = Number(head.ContentLength ?? 0);
-    if (!originalSize || originalSize > maxFileSize) {
+    if (!originalSize || originalSize > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
         { error: "The uploaded original is missing or exceeds 25 MB." },
         { status: 413 },
@@ -63,7 +62,7 @@ export async function POST(request: Request) {
     }
 
     const originalBuffer = Buffer.from(await original.Body.transformToByteArray());
-    if (originalBuffer.byteLength > maxFileSize) {
+    if (originalBuffer.byteLength > MAX_FILE_SIZE_BYTES) {
       return NextResponse.json(
         { error: "The uploaded original exceeds 25 MB." },
         { status: 413 },

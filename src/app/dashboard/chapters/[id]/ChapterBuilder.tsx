@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
+import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -59,6 +60,7 @@ export default function ChapterBuilder({
   const [confirmingChapterDelete, setConfirmingChapterDelete] = useState(false);
   const [deletingChapter, setDeletingChapter] = useState(false);
   const detailsDirty = !chapterDetailsEqual(details, savedDetails);
+  const chapterFull = orderedPhotos.length >= MAX_PHOTOS_PER_CHAPTER;
 
   async function saveChapterDetails(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,6 +101,12 @@ export default function ChapterBuilder({
   }
 
   async function addFiles(files: File[]) {
+    if (chapterFull) {
+      setActionError(
+        `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
+      );
+      return;
+    }
     const imageFiles = files.filter((file) => file.size > 0);
     if (imageFiles.length === 0) return;
 
@@ -454,6 +462,7 @@ export default function ChapterBuilder({
           id="photo-upload"
           type="file"
           accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
+          disabled={chapterFull}
           multiple
           onChange={(event) => {
             void addFiles(Array.from(event.currentTarget.files ?? []));
@@ -462,8 +471,14 @@ export default function ChapterBuilder({
         />
         <label htmlFor="photo-upload">
           <span>Drop your photographs here</span>
-          <small>JPEG, PNG, WebP, HEIC, or HEIF · up to 25 MB after conversion</small>
+          <small>
+            {orderedPhotos.length} / {MAX_PHOTOS_PER_CHAPTER} photos · JPEG, PNG, WebP, HEIC, or HEIF
+          </small>
+          {chapterFull ? (
+            <b>This chapter is full</b>
+          ) : (
           <b>Choose Photos</b>
+          )}
         </label>
       </section>
 

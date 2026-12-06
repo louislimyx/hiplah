@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import {
+  MAX_CHAPTERS_PER_USER,
+  MAX_STORAGE_BYTES_PER_USER,
+  formatBytes,
+} from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import DashboardClient, { type DashboardChapter } from "./DashboardClient";
@@ -29,6 +34,17 @@ async function DashboardContent() {
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(`Unable to load chapters: ${error.message}`);
+
+  const { data: storagePhotos, error: storageError } = await supabase
+    .from("photos")
+    .select("file_size_bytes, chapters!inner(owner_id)")
+    .eq("chapters.owner_id", user.id);
+  if (storageError) throw new Error(`Unable to load storage usage: ${storageError.message}`);
+  const storageBytes = (storagePhotos ?? []).reduce(
+    (total, photo) => total + (photo.file_size_bytes ?? 0),
+    0,
+  );
+  const usageLabel = `${chapters?.length ?? 0} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(storageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} used`;
 
   const dashboardChapters: DashboardChapter[] = await Promise.all(
     (chapters ?? []).map(async (chapter) => {
@@ -65,5 +81,5 @@ async function DashboardContent() {
     }),
   );
 
-  return <DashboardClient chapters={dashboardChapters} />;
+  return <DashboardClient chapters={dashboardChapters} usageLabel={usageLabel} />;
 }

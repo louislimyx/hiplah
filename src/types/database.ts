@@ -38,6 +38,7 @@ export type Database = {
           event_date: string | null;
           visibility: "link_only" | "private";
           cover_photo_id: string | null;
+          view_count: number;
           share_token: string;
           created_at: string;
         };
@@ -49,6 +50,7 @@ export type Database = {
           event_date?: string | null;
           visibility?: "link_only" | "private";
           cover_photo_id?: string | null;
+          view_count?: number;
           share_token?: string;
           created_at?: string;
         };
@@ -59,6 +61,7 @@ export type Database = {
           event_date?: string | null;
           visibility?: "link_only" | "private";
           cover_photo_id?: string | null;
+          view_count?: number;
           share_token?: string;
           created_at?: string;
         };
@@ -252,7 +255,12 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      increment_chapter_view_count: {
+        Args: { target_chapter_id: string };
+        Returns: undefined;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };
