@@ -82,6 +82,7 @@ async function HomeContent() {
         <nav aria-label="Footer">
           <Link href="/about">About</Link>
           <Link href="/terms">Terms &amp; Conditions</Link>
+          <Link href="/privacy">Privacy</Link>
           <Link href="/login">Sign in</Link>
         </nav>
       </footer>

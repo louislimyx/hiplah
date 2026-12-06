@@ -267,6 +267,14 @@ export default function TermsPage() {
               or inconvenient forum to the fullest extent permitted by law.
             </p>
           </li>
+          <li>
+            <h2>Contact</h2>
+            <p>
+              For account deletion, privacy requests, or questions about these
+              Terms, contact{" "}
+              <a href="mailto:hiplah.hq@gmail.com">hiplah.hq@gmail.com</a>.
+            </p>
+          </li>
         </ol>
       </main>
     </div>

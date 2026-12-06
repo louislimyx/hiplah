@@ -1,0 +1,117 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy | hiplah",
+  description:
+    "How hiplah handles your account details, uploaded photos, EXIF data, and guest interactions.",
+};
+
+export default function PrivacyPage() {
+  return (
+    <div className="terms-page">
+      <header className="terms-header">
+        <Link className="auth-brand" href="/" aria-label="hiplah home">
+          <svg className="brand-mark" viewBox="0 0 38 26" aria-hidden="true">
+            <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
+            <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
+          </svg>
+          <span>hiplah</span>
+        </Link>
+        <Link className="terms-back-link" href="/">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m12.75 4.5-5.5 5.5 5.5 5.5M7.75 10h8" />
+          </svg>
+          Back to hiplah
+        </Link>
+      </header>
+
+      <main className="terms-main">
+        <div className="terms-heading">
+          <p className="chapter-kicker">Privacy</p>
+          <h1>Privacy Policy</h1>
+          <p>Last updated: December 2026</p>
+        </div>
+
+        <div className="terms-intro">
+          hiplah collects only the information needed to run your account,
+          display your photos, and keep shared chapters usable and safe.
+        </div>
+
+        <div className="terms-list about-list privacy-list">
+          <section>
+            <h2>What We Collect with Google Sign-In</h2>
+            <p>
+              When you sign in with Google, hiplah receives your basic Google
+              profile information, including your name, email address, and
+              profile ID, through Supabase Auth. This information is used to
+              create and authenticate your account. hiplah does not access your
+              Google Drive, Google Photos, contacts, or other Google services.
+            </p>
+          </section>
+
+          <section>
+            <h2>Photos &amp; EXIF Metadata</h2>
+            <p>
+              Uploaded photos are processed and stored securely in Cloudflare
+              R2. GPS location coordinates are automatically stripped from
+              photos on upload. Camera EXIF details, including camera model,
+              lens, aperture, shutter speed, and ISO, are retained for optional
+              display in chapters.
+            </p>
+          </section>
+
+          <section>
+            <h2>Guest Interactions</h2>
+            <p>
+              Guests viewing a shared chapter do not need an account. Margin
+              notes store the name and text submitted. Emoji reactions use a
+              random identifier stored in the browser&apos;s localStorage to
+              remember reaction toggles. IP addresses are held temporarily in
+              server memory only for rate limiting and spam prevention.
+            </p>
+          </section>
+
+          <section>
+            <h2>Sharing &amp; Visibility</h2>
+            <p>
+              Private chapters are visible only to you. Shareable chapters can
+              be viewed by anyone with the magic link. Shareable chapter pages
+              include noindex metadata to discourage search engine indexing.
+              Anyone with a shareable link may download or redistribute its
+              photos, so share links carefully.
+            </p>
+          </section>
+
+          <section>
+            <h2>Third-Party Infrastructure</h2>
+            <p>
+              hiplah relies on trusted infrastructure providers to operate:
+              Google for authentication, Supabase for database and
+              authentication services, Cloudflare R2 for photo storage, and
+              Vercel for web hosting. hiplah does not sell your data and does
+              not run ads.
+            </p>
+          </section>
+
+          <section>
+            <h2>Data Deletion &amp; Contact</h2>
+            <p>
+              Deleting a photo or chapter removes its database record and
+              stored image files from Cloudflare R2. For account deletion or a
+              privacy request under the Singapore Personal Data Protection Act,
+              contact{" "}
+              <a href="mailto:hiplah.hq@gmail.com">hiplah.hq@gmail.com</a>.
+            </p>
+          </section>
+        </div>
+
+        <nav className="about-footer-links" aria-label="Privacy page links">
+          <Link href="/about">About</Link>
+          <Link href="/terms">Terms &amp; Conditions</Link>
+          <Link href="/">Back to hiplah</Link>
+        </nav>
+      </main>
+    </div>
+  );
+}

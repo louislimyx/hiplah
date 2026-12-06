@@ -2981,6 +2981,13 @@ a:focus-visible,
   margin-top: 18px;
 }
 
+.privacy-list a,
+.terms-list a {
+  color: var(--accent);
+  text-decoration-color: rgba(232, 223, 200, 0.4);
+  text-underline-offset: 3px;
+}
+
 .about-list {
   margin: 0;
 }
