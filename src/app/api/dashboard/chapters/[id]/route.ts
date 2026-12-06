@@ -1,12 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
+import { getRegionForCountry } from "@/lib/taxonomy";
 
 type ChapterUpdateInput = {
   title?: unknown;
   subtitle?: unknown;
   eventDate?: unknown;
   visibility?: unknown;
+  country?: unknown;
+  city?: unknown;
+  category?: unknown;
 };
 
 export async function PATCH(
@@ -34,6 +38,24 @@ export async function PATCH(
         ? input.eventDate.trim()
         : undefined;
   const visibility = mapVisibility(input.visibility);
+  const country =
+    input.country === undefined
+      ? undefined
+      : typeof input.country === "string"
+        ? input.country.trim() || null
+        : null;
+  const city =
+    input.city === undefined
+      ? undefined
+      : typeof input.city === "string"
+        ? input.city.trim() || null
+        : null;
+  const category =
+    input.category === undefined
+      ? undefined
+      : typeof input.category === "string"
+        ? input.category.trim() || null
+        : null;
 
   if (title.length < 1 || title.length > 120) {
     return Response.json(
@@ -67,6 +89,10 @@ export async function PATCH(
       subtitle: subtitle || null,
       event_date: eventDate,
       visibility,
+      country,
+      region: country === undefined ? undefined : getRegionForCountry(country),
+      city,
+      category,
     })
     .eq("id", chapter.id)
     .eq("owner_id", user.id)
@@ -96,10 +122,19 @@ export async function DELETE(
   const { supabase, chapter, user } = await getOwnedChapter(id);
   if (!chapter) return ownerErrorResponse(Boolean(user));
 
+  const { data: children, error: childError } = await supabase
+    .from("chapters")
+    .select("id")
+    .eq("parent_chapter_id", chapter.id)
+    .eq("owner_id", user.id);
+  if (childError) {
+    return Response.json({ error: childError.message }, { status: 500 });
+  }
+  const chapterIds = [chapter.id, ...(children ?? []).map((item) => item.id)];
   const { data: photos, error: photoError } = await supabase
     .from("photos")
     .select("original_key, display_key, thumb_key")
-    .eq("chapter_id", chapter.id);
+    .in("chapter_id", chapterIds);
   if (photoError) {
     return Response.json({ error: photoError.message }, { status: 500 });
   }

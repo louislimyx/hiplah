@@ -1,0 +1,118 @@
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import {
+  MAX_CHAPTERS_PER_USER,
+  MAX_SUBCHAPTERS_PER_CHAPTER,
+} from "@/lib/quotas";
+import { getRegionForCountry } from "@/lib/taxonomy";
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return Response.json({ error: "Unauthorized." }, { status: 401 });
+
+  const input = (await request.json().catch(() => ({}))) as {
+    title?: unknown;
+    parentChapterId?: unknown;
+    country?: unknown;
+    city?: unknown;
+    category?: unknown;
+    eventDate?: unknown;
+  };
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  if (!title || title.length > 120) {
+    return Response.json({ error: "Title must be 1–120 characters." }, { status: 400 });
+  }
+
+  const parentChapterId =
+    typeof input.parentChapterId === "string" && input.parentChapterId
+      ? input.parentChapterId
+      : null;
+  let inheritedVisibility: "link_only" | "private" = "private";
+  let inheritedCountry: string | null =
+    typeof input.country === "string" ? input.country.trim() || null : null;
+
+  if (parentChapterId) {
+    const { data: parent, error } = await supabase
+      .from("chapters")
+      .select("id, parent_chapter_id, visibility, country")
+      .eq("id", parentChapterId)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (!parent) return Response.json({ error: "Parent chapter not found." }, { status: 403 });
+    if (parent.parent_chapter_id) {
+      return Response.json(
+        { error: "Subchapters cannot contain subchapters." },
+        { status: 400 },
+      );
+    }
+    inheritedVisibility = parent.visibility;
+    inheritedCountry = parent.country;
+  }
+
+  let count = 0;
+  if (parentChapterId) {
+    const { count: subchapterCount, error: countError } = await supabase
+      .from("chapters")
+      .select("id", { count: "exact", head: true })
+      .eq("parent_chapter_id", parentChapterId);
+    if (countError) {
+      return Response.json({ error: countError.message }, { status: 500 });
+    }
+    count = subchapterCount ?? 0;
+  } else {
+    try {
+      count = (await getUserQuotaUsage(supabase)).topLevelChapterCount;
+    } catch (error) {
+      return Response.json(
+        { error: error instanceof Error ? error.message : "Unable to load quota." },
+        { status: 500 },
+      );
+    }
+  }
+  const limit = parentChapterId
+    ? MAX_SUBCHAPTERS_PER_CHAPTER
+    : MAX_CHAPTERS_PER_USER;
+  if (count >= limit) {
+    return Response.json(
+      { error: parentChapterId ? `A chapter can have up to ${limit} subchapters.` : `Friends Beta is limited to ${limit} chapters.` },
+      { status: 403 },
+    );
+  }
+
+  const city = typeof input.city === "string" ? input.city.trim() || null : null;
+  const category =
+    typeof input.category === "string" ? input.category.trim() || null : null;
+  const eventDate =
+    typeof input.eventDate === "string" && input.eventDate
+      ? input.eventDate
+      : null;
+
+  const { data: chapter, error } = await supabase
+    .from("chapters")
+    .insert({
+      owner_id: user.id,
+      title,
+      parent_chapter_id: parentChapterId,
+      sort_order: count,
+      visibility: inheritedVisibility,
+      country: inheritedCountry,
+      region: getRegionForCountry(inheritedCountry),
+      city,
+      category,
+      event_date: eventDate,
+    })
+    .select("*")
+    .single();
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+
+  revalidatePath("/dashboard");
+  if (parentChapterId) {
+    revalidatePath(`/dashboard/chapters/${parentChapterId}`);
+  }
+  return Response.json({ chapter }, { status: 201 });
+}

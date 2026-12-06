@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import { createChapter } from "@/app/actions/chapters";
+import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
 export type DashboardChapter = ChapterRow & {
   photoCount: number;
+  subchapterCount: number;
   coverUrl: string | null;
 };
 
@@ -24,6 +26,27 @@ export default function DashboardClient({
   const [state, action, pending] = useActionState(createChapter, { message: "" });
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [newChapterOpen, setNewChapterOpen] = useState(false);
+  const [regionFilter, setRegionFilter] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [sortBy, setSortBy] = useState("event-newest");
+  const regions = [...new Set(chapters.map((chapter) => chapter.region).filter(Boolean))].sort();
+  const countries = [...new Set(chapters.map((chapter) => chapter.country).filter(Boolean))].sort();
+  const categories = [...new Set(chapters.map((chapter) => chapter.category).filter(Boolean))].sort();
+  const filtersActive = Boolean(regionFilter || countryFilter || categoryFilter);
+  const filteredChapters = chapters
+    .filter((chapter) => !regionFilter || chapter.region === regionFilter)
+    .filter((chapter) => !countryFilter || chapter.country === countryFilter)
+    .filter((chapter) => !categoryFilter || chapter.category === categoryFilter)
+    .toSorted((left, right) => {
+      if (sortBy === "created") {
+        return right.created_at.localeCompare(left.created_at);
+      }
+      if (sortBy === "event-oldest") {
+        return (left.event_date ?? "9999").localeCompare(right.event_date ?? "9999");
+      }
+      return (right.event_date ?? "").localeCompare(left.event_date ?? "");
+    });
 
   async function copyLink(token: string) {
     const copied = await copyText(`${window.location.origin}/c/${token}`);
@@ -92,6 +115,24 @@ export default function DashboardClient({
                 <option value="private">Private</option>
               </select>
             </div>
+            <div className="form-field form-field-compact">
+              <label htmlFor="country">Country</label>
+              <select id="country" name="country" defaultValue="">
+                <option value="">Not set</option>
+                {COUNTRIES.map((country) => (
+                  <option value={country.name} key={country.name}>{country.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-field form-field-compact">
+              <label htmlFor="category">Category</label>
+              <select id="category" name="category" defaultValue="">
+                <option value="">Not set</option>
+                {CHAPTER_CATEGORIES.map((category) => (
+                  <option value={category} key={category}>{category}</option>
+                ))}
+              </select>
+            </div>
             <button type="submit" disabled={pending}>
               {pending ? "Creating..." : "Create Chapter"}
             </button>
@@ -108,14 +149,55 @@ export default function DashboardClient({
         </section>
       )}
 
+      {chapters.length > 0 && (
+        <section className="chapter-filter-bar" aria-label="Filter and sort chapters">
+          <label>
+            Region
+            <select value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}>
+              <option value="">All</option>
+              {regions.map((region) => <option key={region} value={region!}>{region}</option>)}
+            </select>
+          </label>
+          <label>
+            Country
+            <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}>
+              <option value="">All</option>
+              {countries.map((country) => <option key={country} value={country!}>{country}</option>)}
+            </select>
+          </label>
+          <label>
+            Category
+            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+              <option value="">All</option>
+              {categories.map((category) => <option key={category} value={category!}>{category}</option>)}
+            </select>
+          </label>
+          <label>
+            Sort
+            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+              <option value="event-newest">Event Date (Newest)</option>
+              <option value="event-oldest">Event Date (Oldest)</option>
+              <option value="created">Recently Created</option>
+            </select>
+          </label>
+          {filtersActive && (
+            <button type="button" onClick={() => {
+              setRegionFilter("");
+              setCountryFilter("");
+              setCategoryFilter("");
+            }}>Clear</button>
+          )}
+        </section>
+      )}
+
       <section className="chapter-list dashboard-card-grid" aria-label="Your chapters">
-          {chapters.length === 0 ? (
+          {filteredChapters.length === 0 ? (
             <div className="empty-card">
-              <p>No chapters yet.</p>
-              <span>Create the first one to begin your visual diary.</span>
+              <p>{chapters.length === 0 ? "No chapters yet." : "No chapters match these filters."}</p>
+              <span>{chapters.length === 0 ? "Create the first one to begin your visual diary." : "Clear a filter to see more chapters."}</span>
             </div>
           ) : (
-            chapters.map((chapter) => (
+            filteredChapters.map((chapter) => (
               <article className="chapter-card" key={chapter.id}>
                 <Link className="chapter-card-cover" href={`/c/${chapter.share_token}`} aria-label={`View ${chapter.title}`}>
                   {chapter.coverUrl ? (
@@ -138,6 +220,12 @@ export default function DashboardClient({
                     <h2>{chapter.title}</h2>
                   </Link>
                   {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
+                  {(chapter.country || chapter.category) && (
+                    <div className="chapter-taxonomy">
+                      {chapter.country && <span>{chapter.country}</span>}
+                      {chapter.category && <span>{chapter.category}</span>}
+                    </div>
+                  )}
                   <div className="chapter-card-meta">
                     <span className="visibility-badge">
                       {chapter.visibility === "link_only" ? "Shareable" : "Private"}
@@ -154,6 +242,9 @@ export default function DashboardClient({
                       <span>Undated</span>
                     )}
                     <span>{chapter.photoCount} {chapter.photoCount === 1 ? "photo" : "photos"}</span>
+                    {chapter.subchapterCount > 0 && (
+                      <span>{chapter.subchapterCount} {chapter.subchapterCount === 1 ? "subchapter" : "subchapters"}</span>
+                    )}
                     <span>{chapter.view_count} {chapter.view_count === 1 ? "view" : "views"}</span>
                   </div>
                   <div className="chapter-card-actions">

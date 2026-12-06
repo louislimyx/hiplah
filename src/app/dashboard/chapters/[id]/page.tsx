@@ -4,7 +4,11 @@ import { Suspense } from "react";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import ChapterBuilder, { type BuilderPhoto } from "./ChapterBuilder";
+import { resolveChapterCover } from "@/lib/data/chapters";
+import ChapterBuilder, {
+  type BuilderPhoto,
+  type BuilderSubchapter,
+} from "./ChapterBuilder";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -61,5 +65,56 @@ async function BuilderContent({
     })),
   );
 
-  return <ChapterBuilder chapter={chapter as ChapterRow} photos={signedPhotos} />;
+  const [{ data: parent }, { data: subchapters, error: subchapterError }] =
+    await Promise.all([
+      chapter.parent_chapter_id
+        ? supabase
+            .from("chapters")
+            .select("id, title")
+            .eq("id", chapter.parent_chapter_id)
+            .eq("owner_id", user.id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase
+        .from("chapters")
+        .select("*")
+        .eq("parent_chapter_id", chapter.id)
+        .eq("owner_id", user.id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+    ]);
+  if (subchapterError) {
+    throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
+  }
+
+  const builderSubchapters: BuilderSubchapter[] = await Promise.all(
+    (subchapters ?? []).map(async (subchapter) => {
+      const { data: subchapterPhotos, error: subPhotoError } = await supabase
+        .from("photos")
+        .select("id, thumb_key, src, is_cover, sort_order, created_at")
+        .eq("chapter_id", subchapter.id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (subPhotoError) {
+        throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
+      }
+      const cover = resolveChapterCover(subchapterPhotos ?? []);
+      return {
+        ...subchapter,
+        photoCount: subchapterPhotos?.length ?? 0,
+        coverUrl: cover?.thumb_key
+          ? await generateMediaUrl(cover.thumb_key)
+          : cover?.src ?? null,
+      };
+    }),
+  );
+
+  return (
+    <ChapterBuilder
+      chapter={chapter as ChapterRow}
+      photos={signedPhotos}
+      parent={parent}
+      subchapters={builderSubchapters}
+    />
+  );
 }

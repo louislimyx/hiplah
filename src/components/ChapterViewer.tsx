@@ -148,14 +148,37 @@ export default function ChapterViewer({
   isOwner = false,
   shareToken = "",
 }: ChapterViewerProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const availableSubchapters = chapter.subchapters?.filter(
+    (subchapter) => isOwner || subchapter.photos.length > 0,
+  ) ?? [];
+  const initialChapterId =
+    chapter.photos.length === 0
+      ? availableSubchapters.find((subchapter) => subchapter.photos.length > 0)?.id ??
+        chapter.id
+      : chapter.id;
+  const [activeChapterId, setActiveChapterId] = useState(initialChapterId);
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const initialChapter =
+      availableSubchapters.find((subchapter) => subchapter.id === initialChapterId) ??
+      chapter;
+    const coverIndex = initialChapter.photos.findIndex(
+      (photo) => photo.id === initialChapter.coverPhotoId,
+    );
+    return coverIndex >= 0 ? coverIndex : 0;
+  });
   const [metadataVisible, setMetadataVisible] = useState(true);
   const [cinema, setCinema] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
   const [reactionsByPhoto, setReactionsByPhoto] = useState<Record<string, LiveReaction[]>>(
-    () => groupInitialReactions(chapter.reactions),
+    () => groupInitialReactions([
+      ...chapter.reactions,
+      ...(chapter.subchapters ?? []).flatMap((subchapter) => subchapter.reactions),
+    ]),
   );
-  const [notes, setNotes] = useState(chapter.guestNotes);
+  const [notes, setNotes] = useState([
+    ...chapter.guestNotes,
+    ...(chapter.subchapters ?? []).flatMap((subchapter) => subchapter.guestNotes),
+  ]);
   const [guestName, setGuestName] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [interactionMessage, setInteractionMessage] = useState("");
@@ -169,7 +192,10 @@ export default function ChapterViewer({
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
 
-  const activePhoto = chapter.photos[activeIndex];
+  const activeChapter =
+    availableSubchapters.find((subchapter) => subchapter.id === activeChapterId) ??
+    chapter;
+  const activePhoto = activeChapter.photos[activeIndex] ?? activeChapter.photos[0]!;
   const visibleNotes = interactionsEnabled
     ? notes.filter((note) => note.photoId === activePhoto.id)
     : notes;
@@ -244,13 +270,27 @@ export default function ChapterViewer({
 
   const showPrevious = useCallback(() => {
     setConfirmingNoteId(null);
-    setActiveIndex((current) => (current - 1 + chapter.photos.length) % chapter.photos.length);
-  }, [chapter.photos.length]);
+    setActiveIndex((current) =>
+      activeChapter.photos.length === 0
+        ? 0
+        : (current - 1 + activeChapter.photos.length) % activeChapter.photos.length,
+    );
+  }, [activeChapter.photos.length]);
 
   const showNext = useCallback(() => {
     setConfirmingNoteId(null);
-    setActiveIndex((current) => (current + 1) % chapter.photos.length);
-  }, [chapter.photos.length]);
+    setActiveIndex((current) =>
+      activeChapter.photos.length === 0
+        ? 0
+        : (current + 1) % activeChapter.photos.length,
+    );
+  }, [activeChapter.photos.length]);
+
+  function selectChapter(sectionId: string) {
+    setActiveChapterId(sectionId);
+    setActiveIndex(0);
+    setConfirmingNoteId(null);
+  }
 
   const handleTouchStart = useCallback((x: number, y: number) => {
     touchStart.current = { x, y };
@@ -455,6 +495,33 @@ export default function ChapterViewer({
       id="chapter"
       className={`chapter-shell ${activePhoto.orientation === "portrait" ? "chapter-shell-portrait" : ""}`}
     >
+      {availableSubchapters.length > 0 && (
+        <nav className="subchapter-switcher" aria-label="Chapter sections">
+          {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
+            <button
+              type="button"
+              className={activeChapterId === chapter.id ? "subchapter-tab-active" : ""}
+              onClick={() => selectChapter(chapter.id)}
+              aria-current={activeChapterId === chapter.id ? "page" : undefined}
+            >
+              Overview
+            </button>
+          ) : null}
+          {availableSubchapters.map((subchapter) => (
+            <button
+              type="button"
+              className={activeChapterId === subchapter.id ? "subchapter-tab-active" : ""}
+              key={subchapter.id}
+              onClick={() => selectChapter(subchapter.id)}
+              disabled={subchapter.photos.length === 0}
+              aria-current={activeChapterId === subchapter.id ? "page" : undefined}
+            >
+              <span>{subchapter.title}</span>
+              {subchapter.city && <small>{subchapter.city}</small>}
+            </button>
+          ))}
+        </nav>
+      )}
       <section
         className={`viewer-main ${activePhoto.orientation === "portrait" ? "viewer-main-portrait" : ""}`}
         aria-label="Chapter photos"
@@ -464,8 +531,8 @@ export default function ChapterViewer({
           <aside className="portrait-editorial-panel" aria-label="Photo and chapter details">
             <div className="portrait-photo-details">
               <div className="portrait-detail-topline">
-                <span aria-label={`Photo ${activeIndex + 1} of ${chapter.photos.length}`}>
-                  {String(activeIndex + 1).padStart(2, "0")} / {String(chapter.photos.length).padStart(2, "0")}
+                <span aria-label={`Photo ${activeIndex + 1} of ${activeChapter.photos.length}`}>
+                  {String(activeIndex + 1).padStart(2, "0")} / {String(activeChapter.photos.length).padStart(2, "0")}
                 </span>
                 <button
                   className="exif-toggle"
@@ -486,7 +553,6 @@ export default function ChapterViewer({
               )}
               <div className="portrait-actions">
                 <HdDownloadActions photo={activePhoto} />
-                {shareToken && <DownloadAllButton shareToken={shareToken} />}
                 <button className="share-inline-button" type="button" onClick={copyMagicLink}>
                   <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
                     <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
@@ -502,11 +568,20 @@ export default function ChapterViewer({
 
             <div className="portrait-chapter-copy">
               <p className="chapter-kicker">{eyebrow}</p>
-              <h2>{chapter.title}</h2>
-              <p>{chapter.subtitle}</p>
+              <h2>{activeChapter.title}</h2>
+              {activeChapter.id !== chapter.id && (
+                <p className="portrait-parent-context">{chapter.title}</p>
+              )}
+              {chapter.parent && (
+                <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
+                  Back to {chapter.parent.title}
+                </a>
+              )}
+              <p>{activeChapter.subtitle}</p>
               <div className="chapter-meta">
-                <span>{chapter.dateRange}</span>
-                {chapter.location && <span>{chapter.location}</span>}
+                <span>{activeChapter.dateRange}</span>
+                {activeChapter.city && <span>{activeChapter.city}</span>}
+                {activeChapter.category && <span>{activeChapter.category}</span>}
               </div>
             </div>
 
@@ -574,8 +649,8 @@ export default function ChapterViewer({
             <span>{activePhoto.exif.camera}</span>
           </div>
           <div className="photo-tools">
-            <span className="photo-counter" aria-label={`Photo ${activeIndex + 1} of ${chapter.photos.length}`}>
-              {String(activeIndex + 1).padStart(2, "0")} / {String(chapter.photos.length).padStart(2, "0")}
+            <span className="photo-counter" aria-label={`Photo ${activeIndex + 1} of ${activeChapter.photos.length}`}>
+              {String(activeIndex + 1).padStart(2, "0")} / {String(activeChapter.photos.length).padStart(2, "0")}
             </span>
             <button
               className="exif-toggle"
@@ -587,7 +662,6 @@ export default function ChapterViewer({
               EXIF
             </button>
             <HdDownloadActions photo={activePhoto} />
-            {shareToken && <DownloadAllButton shareToken={shareToken} />}
             <button
               className="share-inline-button"
               type="button"
@@ -608,21 +682,28 @@ export default function ChapterViewer({
           </div>
         )}
 
-        <div ref={filmstripRef} className="filmstrip" aria-label="Photo filmstrip">
-          {chapter.photos.map((photo, index) => (
-            <button
-              className={`thumbnail ${index === activeIndex ? "thumbnail-active" : ""}`}
-              data-photo-id={photo.id}
-              type="button"
-              key={photo.id}
-              onClick={() => changePhoto(index)}
-              aria-label={`View photo ${index + 1}: ${photo.caption}`}
-              aria-current={index === activeIndex ? "true" : undefined}
-            >
-              <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
-              <span>{String(index + 1).padStart(2, "0")}</span>
-            </button>
-          ))}
+        <div className="filmstrip-region">
+          {(shareToken || !interactionsEnabled) && (
+            <div className="filmstrip-download-header">
+              <DownloadAllButton shareToken={shareToken} chapter={chapter} />
+            </div>
+          )}
+          <div ref={filmstripRef} className="filmstrip" aria-label="Photo filmstrip">
+            {activeChapter.photos.map((photo, index) => (
+              <button
+                className={`thumbnail ${index === activeIndex ? "thumbnail-active" : ""}`}
+                data-photo-id={photo.id}
+                type="button"
+                key={photo.id}
+                onClick={() => changePhoto(index)}
+                aria-label={`View photo ${index + 1}: ${photo.caption}`}
+                aria-current={index === activeIndex ? "true" : undefined}
+              >
+                <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
+                <span>{String(index + 1).padStart(2, "0")}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
       <div className={`toast ${shareCopied ? "toast-visible" : ""}`} role="status" aria-live="polite">
@@ -635,11 +716,20 @@ export default function ChapterViewer({
           <h1 id="chapter-title">{chapter.title}</h1>
         </div>
         <div className="chapter-summary">
-          <p>{chapter.subtitle}</p>
+          {activeChapter.id !== chapter.id && (
+            <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+          )}
+          <p>{activeChapter.subtitle}</p>
           <div className="chapter-meta">
-            <span>{chapter.dateRange}</span>
-            {chapter.location && <span>{chapter.location}</span>}
+            <span>{activeChapter.dateRange}</span>
+            {activeChapter.city && <span>{activeChapter.city}</span>}
+            {activeChapter.category && <span>{activeChapter.category}</span>}
           </div>
+          {chapter.parent && (
+            <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
+              Part of {chapter.parent.title} ↗
+            </a>
+          )}
         </div>
       </section>
 
@@ -752,7 +842,13 @@ export default function ChapterViewer({
   );
 }
 
-function DownloadAllButton({ shareToken }: { shareToken: string }) {
+function DownloadAllButton({
+  shareToken,
+  chapter,
+}: {
+  shareToken: string;
+  chapter: Chapter;
+}) {
   const [busy, setBusy] = useState(false);
   const [label, setLabel] = useState("Download All");
   const [error, setError] = useState("");
@@ -764,15 +860,26 @@ function DownloadAllButton({ shareToken }: { shareToken: string }) {
     setLabel("Preparing...");
 
     try {
-      const manifestResponse = await fetch(
-        `/api/chapters/${encodeURIComponent(shareToken)}/download-manifest`,
-      );
-      const manifest = (await manifestResponse.json()) as {
+      let manifest: {
         error?: string;
         title?: string;
         photos?: { filename: string; url: string }[];
       };
-      if (!manifestResponse.ok || !manifest.photos || !manifest.title) {
+      if (shareToken) {
+        const manifestResponse = await fetch(
+          `/api/chapters/${encodeURIComponent(shareToken)}/download-manifest`,
+        );
+        manifest = await manifestResponse.json();
+        if (!manifestResponse.ok) {
+          throw new Error(manifest.error ?? "Unable to prepare this download.");
+        }
+      } else {
+        manifest = {
+          title: chapter.title,
+          photos: flattenDemoPhotos(chapter),
+        };
+      }
+      if (!manifest.photos || !manifest.title) {
         throw new Error(manifest.error ?? "Unable to prepare this download.");
       }
       if (manifest.photos.length === 0) {
@@ -833,8 +940,24 @@ function DownloadAllButton({ shareToken }: { shareToken: string }) {
         type="button"
         onClick={() => void downloadAll()}
         disabled={busy}
+        title="Download All (ZIP)"
+        aria-label="Download All (ZIP)"
       >
-        {label}
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5" />
+        </svg>
+        <span className="download-all-full">{label}</span>
+        <span className="download-all-short">{busy ? label : "All"}</span>
       </button>
       {error && <small role="status">{error}</small>}
     </span>
@@ -1022,5 +1145,37 @@ function sanitizeFilename(value: string) {
       .replace(/-+/g, "-")
       .slice(0, 100)
       .trim() || "hiplah-chapter"
+  );
+}
+
+function flattenDemoPhotos(chapter: Chapter) {
+  const directPhotos = chapter.photos.map((photo, index) => ({
+    filename: `${String(index + 1).padStart(2, "0")}-photo${fileExtension(photo.src)}`,
+    url: photo.src,
+  }));
+  const subchapterPhotos = (chapter.subchapters ?? []).flatMap(
+    (subchapter, subchapterIndex) =>
+      subchapter.photos.map((photo, photoIndex) => ({
+        filename: `${String(subchapterIndex + 1).padStart(2, "0")}-${sanitizePathPart(
+          subchapter.title,
+        )}/${String(photoIndex + 1).padStart(2, "0")}-photo${fileExtension(photo.src)}`,
+        url: photo.src,
+      })),
+  );
+  return [...directPhotos, ...subchapterPhotos];
+}
+
+function fileExtension(url: string) {
+  const extension = url.match(/\.([a-z0-9]+)(?:[?#]|$)/i)?.[1];
+  return extension ? `.${extension.toLowerCase()}` : ".jpg";
+}
+
+function sanitizePathPart(value: string) {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "subchapter"
   );
 }

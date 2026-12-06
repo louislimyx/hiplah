@@ -5,14 +5,14 @@ export async function GET(
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
   const { shareToken } = await params;
-  const { supabase, chapter } = await getAccessibleChapter(shareToken);
+  const { supabase, chapter, chapterIds } = await getAccessibleChapter(shareToken);
   if (!chapter) return apiError("Chapter not found.", 404);
 
   const visitorId = new URL(request.url).searchParams.get("visitorId")?.trim();
   const { data: photos, error: photoError } = await supabase
     .from("photos")
     .select("id")
-    .eq("chapter_id", chapter.id)
+    .in("chapter_id", chapterIds)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (photoError) return apiError(photoError.message, 500);

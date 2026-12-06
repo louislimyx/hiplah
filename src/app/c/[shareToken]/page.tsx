@@ -4,6 +4,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
+import {
+  getAccessibleChapterScope,
+  resolveChapterCover,
+} from "@/lib/data/chapters";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
@@ -20,15 +24,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shareToken } = await params;
   const supabase = await createClient();
-  const { data: chapter, error: chapterError } = await supabase
-    .from("chapters")
-    .select("id, title, subtitle, visibility")
-    .eq("share_token", shareToken)
-    .maybeSingle();
-
-  if (chapterError) {
-    throw new Error(`Unable to load chapter metadata: ${chapterError.message}`);
-  }
+  const { data: userData } = await supabase.auth.getUser();
+  const { chapter, chapterIds } = await getAccessibleChapterScope(
+    supabase,
+    shareToken,
+    userData.user?.id,
+  );
   if (!chapter || chapter.visibility !== "link_only") {
     return {
       title: "Private Chapter — hiplah",
@@ -39,10 +40,9 @@ export async function generateMetadata({
   const { data: photos, error: photoError } = await supabase
     .from("photos")
     .select("id")
-    .eq("chapter_id", chapter.id)
+    .in("chapter_id", chapterIds)
     .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-    .limit(1);
+    .order("created_at", { ascending: true });
 
   if (photoError) {
     throw new Error(`Unable to load chapter preview: ${photoError.message}`);
@@ -101,29 +101,67 @@ async function SharedChapterContent({
   const supabase = await createClient();
   const { data: userData } = await supabase.auth.getUser();
 
-  const { data: chapterRow, error: chapterError } = await supabase
-    .from("chapters")
-    .select("*")
-    .eq("share_token", shareToken)
-    .maybeSingle();
-
-  if (chapterError) throw new Error(`Unable to load chapter: ${chapterError.message}`);
+  const {
+    chapter: chapterRow,
+    subchapters: subchapterRows,
+    chapterIds,
+  } = await getAccessibleChapterScope(
+    supabase,
+    shareToken,
+    userData.user?.id,
+  );
   if (!chapterRow) notFound();
 
   const { data: photoRows, error: photoError } = await supabase
     .from("photos")
     .select("*")
-    .eq("chapter_id", chapterRow.id)
+    .in("chapter_id", chapterIds)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
 
-  const viewerChapter = await toViewerChapter(chapterRow, photoRows ?? []);
+  const viewerChapter = await toViewerChapter(
+    chapterRow,
+    (photoRows ?? []).filter((photo) => photo.chapter_id === chapterRow.id),
+  );
+  viewerChapter.subchapters = await Promise.all(
+    subchapterRows.map((subchapter) =>
+      toViewerChapter(
+        subchapter,
+        (photoRows ?? []).filter((photo) => photo.chapter_id === subchapter.id),
+      ),
+    ),
+  );
+
+  if (chapterRow.parent_chapter_id) {
+    const { data: parent } = await supabase
+      .from("chapters")
+      .select("id, title, share_token, visibility, owner_id")
+      .eq("id", chapterRow.parent_chapter_id)
+      .maybeSingle();
+    if (
+      parent &&
+      (parent.visibility === "link_only" || parent.owner_id === userData.user?.id)
+    ) {
+      viewerChapter.parent = {
+        id: parent.id,
+        title: parent.title,
+        shareToken: parent.share_token,
+      };
+    }
+  }
+  const totalPhotoCount =
+    viewerChapter.photos.length +
+    (viewerChapter.subchapters ?? []).reduce(
+      (total, subchapter) => total + subchapter.photos.length,
+      0,
+    );
+
   return (
     <>
       <Header isSignedIn={Boolean(userData.user)} />
-      {viewerChapter.photos.length === 0 ? (
+      {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
           <section className="empty-chapter">
             <p className="chapter-kicker">A visual chapter</p>
@@ -147,6 +185,7 @@ async function toViewerChapter(
   chapter: ChapterRow,
   photos: PhotoRow[],
 ): Promise<Chapter> {
+  const resolvedCover = resolveChapterCover(photos);
   const viewerPhotos: Photo[] = await Promise.all(
     photos.map(async (photo) => ({
       id: photo.id,
@@ -158,6 +197,7 @@ async function toViewerChapter(
       alt: photo.alt,
       aspectRatio: photo.aspect_ratio,
       orientation: photo.orientation,
+      isCover: photo.is_cover,
       caption: photo.caption ?? "",
       exif: {
         camera: photo.camera ?? "Camera unavailable",
@@ -190,6 +230,12 @@ async function toViewerChapter(
         }).toUpperCase()
       : "UNDATED CHAPTER",
     location: "",
+    country: chapter.country,
+    city: chapter.city,
+    category: chapter.category,
+    eventDate: chapter.event_date,
+    shareToken: chapter.share_token,
+    coverPhotoId: resolvedCover?.id,
     photos: viewerPhotos,
     guestNotes: [],
     reactions,

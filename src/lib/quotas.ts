@@ -1,4 +1,5 @@
 export const MAX_CHAPTERS_PER_USER = 10;
+export const MAX_SUBCHAPTERS_PER_CHAPTER = 30;
 export const MAX_PHOTOS_PER_CHAPTER = 50;
 export const MAX_STORAGE_BYTES_PER_USER = 1024 * 1024 * 1024;
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;

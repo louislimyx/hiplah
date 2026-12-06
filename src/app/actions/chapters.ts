@@ -1,7 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import {
+  MAX_CHAPTERS_PER_USER,
+  MAX_SUBCHAPTERS_PER_CHAPTER,
+} from "@/lib/quotas";
+import { getRegionForCountry } from "@/lib/taxonomy";
 import { createClient } from "@/lib/supabase/server";
 
 export type ChapterActionState = {
@@ -17,6 +22,11 @@ export async function createChapter(
   const subtitle = String(formData.get("subtitle") ?? "").trim();
   const eventDate = String(formData.get("eventDate") ?? "").trim();
   const visibility = String(formData.get("visibility") ?? "private");
+  const parentChapterId =
+    String(formData.get("parentChapterId") ?? "").trim() || null;
+  const country = String(formData.get("country") ?? "").trim() || null;
+  const city = String(formData.get("city") ?? "").trim() || null;
+  const category = String(formData.get("category") ?? "").trim() || null;
 
   if (!title) return { message: "A chapter title is required." };
   if (visibility !== "link_only" && visibility !== "private") {
@@ -30,14 +40,45 @@ export async function createChapter(
 
   if (!user) return { message: "Sign in before creating a chapter." };
 
-  const { count, error: countError } = await supabase
-    .from("chapters")
-    .select("id", { count: "exact", head: true })
-    .eq("owner_id", user.id);
-  if (countError) return { message: countError.message };
-  if ((count ?? 0) >= MAX_CHAPTERS_PER_USER) {
+  if (parentChapterId) {
+    const { data: parent, error: parentError } = await supabase
+      .from("chapters")
+      .select("id, parent_chapter_id")
+      .eq("id", parentChapterId)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+    if (parentError) return { message: parentError.message };
+    if (!parent) return { message: "Parent chapter not found." };
+    if (parent.parent_chapter_id) {
+      return { message: "Subchapters cannot contain subchapters." };
+    }
+  }
+
+  let count = 0;
+  if (parentChapterId) {
+    const { count: subchapterCount, error: countError } = await supabase
+      .from("chapters")
+      .select("id", { count: "exact", head: true })
+      .eq("parent_chapter_id", parentChapterId);
+    if (countError) return { message: countError.message };
+    count = subchapterCount ?? 0;
+  } else {
+    try {
+      count = (await getUserQuotaUsage(supabase)).topLevelChapterCount;
+    } catch (error) {
+      return {
+        message: error instanceof Error ? error.message : "Unable to load chapter quota.",
+      };
+    }
+  }
+  const limit = parentChapterId
+    ? MAX_SUBCHAPTERS_PER_CHAPTER
+    : MAX_CHAPTERS_PER_USER;
+  if (count >= limit) {
     return {
-      message: `Friends Beta is limited to ${MAX_CHAPTERS_PER_USER} chapters per account.`,
+      message: parentChapterId
+        ? `A chapter is limited to ${MAX_SUBCHAPTERS_PER_CHAPTER} subchapters.`
+        : `Friends Beta is limited to ${MAX_CHAPTERS_PER_USER} chapters per account.`,
     };
   }
 
@@ -49,6 +90,12 @@ export async function createChapter(
       subtitle: subtitle || null,
       event_date: eventDate || null,
       visibility,
+      parent_chapter_id: parentChapterId,
+      sort_order: count,
+      country,
+      region: getRegionForCountry(country),
+      city,
+      category,
     })
     .select("share_token")
     .single();

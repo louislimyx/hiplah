@@ -33,11 +33,16 @@ export type Database = {
         Row: {
           id: string;
           owner_id: string;
+          parent_chapter_id: string | null;
+          sort_order: number;
+          country: string | null;
+          region: string | null;
+          city: string | null;
+          category: string | null;
           title: string;
           subtitle: string | null;
           event_date: string | null;
           visibility: "link_only" | "private";
-          cover_photo_id: string | null;
           view_count: number;
           share_token: string;
           created_at: string;
@@ -45,33 +50,52 @@ export type Database = {
         Insert: {
           id?: string;
           owner_id: string;
+          parent_chapter_id?: string | null;
+          sort_order?: number;
+          country?: string | null;
+          region?: string | null;
+          city?: string | null;
+          category?: string | null;
           title: string;
           subtitle?: string | null;
           event_date?: string | null;
           visibility?: "link_only" | "private";
-          cover_photo_id?: string | null;
           view_count?: number;
           share_token?: string;
           created_at?: string;
         };
         Update: {
           owner_id?: string;
+          parent_chapter_id?: string | null;
+          sort_order?: number;
+          country?: string | null;
+          region?: string | null;
+          city?: string | null;
+          category?: string | null;
           title?: string;
           subtitle?: string | null;
           event_date?: string | null;
           visibility?: "link_only" | "private";
-          cover_photo_id?: string | null;
           view_count?: number;
           share_token?: string;
           created_at?: string;
         };
-        Relationships: [{
-          foreignKeyName: "chapters_owner_id_fkey";
-          columns: ["owner_id"];
-          isOneToOne: false;
-          referencedRelation: "users";
-          referencedColumns: ["id"];
-        }];
+        Relationships: [
+          {
+            foreignKeyName: "chapters_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "chapters_parent_chapter_id_fkey";
+            columns: ["parent_chapter_id"];
+            isOneToOne: false;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       photos: {
         Row: {
@@ -81,6 +105,7 @@ export type Database = {
           original_key: string | null;
           display_key: string | null;
           thumb_key: string | null;
+          is_cover: boolean;
           file_size_bytes: number | null;
           alt: string;
           aspect_ratio: string;
@@ -100,6 +125,7 @@ export type Database = {
           original_key?: string | null;
           display_key?: string | null;
           thumb_key?: string | null;
+          is_cover?: boolean;
           file_size_bytes?: number | null;
           alt?: string;
           aspect_ratio?: string;
@@ -118,6 +144,7 @@ export type Database = {
           original_key?: string | null;
           display_key?: string | null;
           thumb_key?: string | null;
+          is_cover?: boolean;
           file_size_bytes?: number | null;
           alt?: string;
           aspect_ratio?: string;
@@ -259,6 +286,17 @@ export type Database = {
       increment_chapter_view_count: {
         Args: { target_chapter_id: string };
         Returns: undefined;
+      };
+      set_chapter_cover: {
+        Args: { p_chapter_id: string; p_photo_id: string };
+        Returns: undefined;
+      };
+      get_user_quota_usage: {
+        Args: Record<string, never>;
+        Returns: {
+          top_level_chapter_count: number;
+          total_storage_bytes: number;
+        }[];
       };
     };
     Enums: Record<string, never>;

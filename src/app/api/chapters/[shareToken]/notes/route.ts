@@ -46,9 +46,9 @@ export async function POST(
   }
 
   const { shareToken } = await params;
-  const { supabase, chapter } = await getAccessibleChapter(shareToken);
+  const { supabase, chapter, chapterIds } = await getAccessibleChapter(shareToken);
   if (!chapter) return apiError("Chapter not found.", 404);
-  if (!(await getChapterPhoto(supabase, chapter.id, photoId))) {
+  if (!(await getChapterPhoto(supabase, chapterIds, photoId))) {
     return apiError("Photo not found.", 404);
   }
 

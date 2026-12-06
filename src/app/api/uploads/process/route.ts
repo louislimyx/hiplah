@@ -7,7 +7,7 @@ import exifr from "exifr";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { MAX_FILE_SIZE_BYTES } from "@/lib/quotas";
-import { deleteR2Objects, r2 } from "@/lib/r2";
+import { deleteR2Objects, generateMediaUrl, r2 } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -132,6 +132,7 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (sortError) throw new Error(`Unable to determine photo order: ${sortError.message}`);
     const sortOrder = (lastPhoto?.sort_order ?? -1) + 1;
+    const thumbUrl = await generateMediaUrl(thumbKey);
 
     const { data: photo, error } = await supabase
       .from("photos")
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error) throw new Error(`Unable to save photo: ${error.message}`);
-    return NextResponse.json({ photo });
+    return NextResponse.json({ photo: { ...photo, thumbUrl } });
   } catch (error) {
     console.error("Photo processing failed", error);
     if (derivativeKeys.length > 0) {

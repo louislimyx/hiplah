@@ -4,12 +4,13 @@ import {
   MAX_CHAPTERS_PER_USER,
   MAX_FILE_SIZE_BYTES,
   MAX_PHOTOS_PER_CHAPTER,
+  MAX_SUBCHAPTERS_PER_CHAPTER,
   MAX_STORAGE_BYTES_PER_USER,
   formatBytes,
 } from "@/lib/quotas";
 
 export const metadata: Metadata = {
-  title: "About — hiplah",
+  title: "About | hiplah",
   description:
     "An ad-free, widescreen-first digital photo chapter app for sharing high-definition memories via a single magic link.",
 };
@@ -41,25 +42,30 @@ export default function AboutPage() {
         </div>
 
         <div className="terms-intro">
-          hiplah is an ad-free, widescreen-first digital photo chapter app.
-          Creators curate a trip, event, or story into a clean visual chapter and
-          share it with a single magic link—no app downloads, no guest accounts,
-          and no crushed messaging-app compression.
+          hiplah is an ad-free, widescreen-first digital photo app for sharing
+          full-resolution memories through a single magic link. No app
+          downloads, no guest accounts, and no crushed chat-app compression.
         </div>
 
-        <ol className="terms-list about-list">
-          <li>
+        <div className="terms-list about-list">
+          <section>
             <h2>Why we built it</h2>
             <p>
-              Most photo sharing today is either buried in chat threads that
-              strip away quality or locked behind cluttered cloud folders.
-              hiplah gives your photos breathing room—preserving crisp
-              resolution, pairing them with editorial captions and guest margin
-              notes, and keeping sharing private by default.
+              Most photos either end up buried in chat threads that strip away
+              quality or dumped into cluttered cloud folders. hiplah gives your
+              photos breathing room, preserving crisp resolution alongside short
+              captions and guest margin notes while keeping sharing private by
+              default.
             </p>
-          </li>
+            <p>
+              As your library grows, chapters and subchapters keep everything
+              organized so it is easy to browse and find specific moments later.
+              Group a trip or event into a chapter, split it into smaller
+              subchapters by day or stop, and tag them by location or category.
+            </p>
+          </section>
 
-          <li>
+          <section>
             <h2>Supported Formats &amp; Specs</h2>
             <dl className="about-specs">
               <div>
@@ -79,7 +85,8 @@ export default function AboutPage() {
                 <dd>
                   Three-tier processing creates fast thumbnails, crisp
                   widescreen display views, and full HD originals available for
-                  single or bulk ZIP download.
+                  single-photo download or one-click bulk ZIP download.
+                  Subchapter photos are organized into matching ZIP folders.
                 </dd>
               </div>
               <div>
@@ -93,15 +100,17 @@ export default function AboutPage() {
               <div>
                 <dt>Current Beta Quotas</dt>
                 <dd>
-                  Up to {MAX_CHAPTERS_PER_USER} chapters,{" "}
-                  {MAX_PHOTOS_PER_CHAPTER} photos per chapter, and{" "}
+                  Up to {MAX_CHAPTERS_PER_USER} top-level chapters,{" "}
+                  {MAX_SUBCHAPTERS_PER_CHAPTER} subchapters per chapter,{" "}
+                  {MAX_PHOTOS_PER_CHAPTER} photos per chapter, files up to{" "}
+                  {formatBytes(MAX_FILE_SIZE_BYTES)}, and{" "}
                   {formatBytes(MAX_STORAGE_BYTES_PER_USER)} total storage per
                   creator during Friends Beta.
                 </dd>
               </div>
             </dl>
-          </li>
-        </ol>
+          </section>
+        </div>
 
         <nav className="about-footer-links" aria-label="About page links">
           <Link href="/demo">View Sample Chapter</Link>

@@ -1,5 +1,6 @@
 import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
+import { getAccessibleChapterScope } from "@/lib/data/chapters";
 
 type ChapterRow = Pick<
   Database["public"]["Tables"]["chapters"]["Row"],
@@ -10,41 +11,29 @@ export const reactionEmojis = ["❤️", "🔥", "✨", "👏"] as const;
 
 export async function getAccessibleChapter(shareToken: string) {
   const supabase = await createClient();
-  const [{ data: userData }, { data: chapter, error }] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase
-      .from("chapters")
-      .select("id, owner_id, visibility")
-      .eq("share_token", shareToken)
-      .maybeSingle(),
-  ]);
-
-  if (error) {
-    throw new Error(`Unable to load chapter: ${error.message}`);
-  }
-
-  const accessible =
-    chapter &&
-    (chapter.visibility === "link_only" ||
-      chapter.owner_id === userData.user?.id);
+  const { data: userData } = await supabase.auth.getUser();
+  const { chapter, subchapters, chapterIds } =
+    await getAccessibleChapterScope(supabase, shareToken, userData.user?.id);
 
   return {
     supabase,
-    chapter: accessible ? (chapter as ChapterRow) : null,
+    chapter: chapter as ChapterRow | null,
+    subchapters,
+    chapterIds,
     user: userData.user,
   };
 }
 
 export async function getChapterPhoto(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  chapterId: string,
+  chapterIds: string[],
   photoId: string,
 ) {
   const { data, error } = await supabase
     .from("photos")
     .select("id")
     .eq("id", photoId)
-    .eq("chapter_id", chapterId)
+    .in("chapter_id", chapterIds)
     .maybeSingle();
 
   if (error) throw new Error(`Unable to validate photo: ${error.message}`);

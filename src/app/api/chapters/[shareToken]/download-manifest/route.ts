@@ -6,7 +6,8 @@ export async function GET(
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
   const { shareToken } = await params;
-  const { supabase, chapter } = await getAccessibleChapter(shareToken);
+  const { supabase, chapter, subchapters, chapterIds } =
+    await getAccessibleChapter(shareToken);
   if (!chapter) {
     return Response.json({ error: "Chapter not found." }, { status: 404 });
   }
@@ -22,8 +23,8 @@ export async function GET(
       .maybeSingle(),
     supabase
       .from("photos")
-      .select("original_key")
-      .eq("chapter_id", chapter.id)
+      .select("chapter_id, original_key")
+      .in("chapter_id", chapterIds)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
   ]);
@@ -40,15 +41,39 @@ export async function GET(
   const downloadPhotos = await Promise.all(
     (photos ?? [])
       .filter((photo) => photo.original_key)
-      .map(async (photo, index) => {
+      .map(async (photo) => {
         const extension = photo.original_key!.split(".").pop()?.toLowerCase() || "jpg";
         const url = await generatePresignedGetUrl(photo.original_key!, 5 * 60);
+        const subchapterIndex = subchapters.findIndex(
+          (subchapter) => subchapter.id === photo.chapter_id,
+        );
+        const chapterPhotos = (photos ?? []).filter(
+          (item) => item.chapter_id === photo.chapter_id,
+        );
+        const photoIndex = chapterPhotos.indexOf(photo) + 1;
+        const prefix = `${String(photoIndex).padStart(2, "0")}-photo`;
+        const folder =
+          subchapterIndex >= 0
+            ? `${String(subchapterIndex + 1).padStart(2, "0")}-${sanitizePathPart(
+                subchapters[subchapterIndex].title,
+              )}/`
+            : "";
         return {
-          filename: `${String(index + 1).padStart(2, "0")}-photo.${extension}`,
+          filename: `${folder}${prefix}.${extension}`,
           url,
         };
       }),
   );
 
   return Response.json({ title: chapterDetails.title, photos: downloadPhotos });
+}
+
+function sanitizePathPart(value: string) {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60) || "subchapter"
+  );
 }

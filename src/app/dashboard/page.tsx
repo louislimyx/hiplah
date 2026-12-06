@@ -6,6 +6,8 @@ import {
   MAX_STORAGE_BYTES_PER_USER,
   formatBytes,
 } from "@/lib/quotas";
+import { resolveChapterCover } from "@/lib/data/chapters";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import DashboardClient, { type DashboardChapter } from "./DashboardClient";
@@ -31,23 +33,30 @@ async function DashboardContent() {
     .from("chapters")
     .select("*")
     .eq("owner_id", user.id)
+    .is("parent_chapter_id", null)
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(`Unable to load chapters: ${error.message}`);
 
-  const { data: storagePhotos, error: storageError } = await supabase
-    .from("photos")
-    .select("file_size_bytes, chapters!inner(owner_id)")
-    .eq("chapters.owner_id", user.id);
-  if (storageError) throw new Error(`Unable to load storage usage: ${storageError.message}`);
-  const storageBytes = (storagePhotos ?? []).reduce(
-    (total, photo) => total + (photo.file_size_bytes ?? 0),
-    0,
-  );
-  const usageLabel = `${chapters?.length ?? 0} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(storageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} used`;
+  const quotaUsage = await getUserQuotaUsage(supabase);
+  const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} used`;
 
   const dashboardChapters: DashboardChapter[] = await Promise.all(
     (chapters ?? []).map(async (chapter) => {
+      const { data: subchapters, error: subchapterError } = await supabase
+        .from("chapters")
+        .select("id, sort_order, created_at")
+        .eq("parent_chapter_id", chapter.id)
+        .eq("owner_id", user.id)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (subchapterError) {
+        throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
+      }
+      const chapterIds = [
+        chapter.id,
+        ...(subchapters ?? []).map((item) => item.id),
+      ];
       const [
         { count, error: countError },
         { data: coverPhotos, error: coverError },
@@ -55,20 +64,25 @@ async function DashboardContent() {
         supabase
           .from("photos")
           .select("id", { count: "exact", head: true })
-          .eq("chapter_id", chapter.id),
+          .in("chapter_id", chapterIds),
         supabase
           .from("photos")
-          .select("id, thumb_key, src")
-          .eq("chapter_id", chapter.id)
+          .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at")
+          .in("chapter_id", chapterIds)
           .order("sort_order", { ascending: true })
           .order("created_at", { ascending: true }),
       ]);
       if (countError) throw new Error(`Unable to count chapter photos: ${countError.message}`);
       if (coverError) throw new Error(`Unable to load chapter cover: ${coverError.message}`);
 
-      const coverPhoto =
-        coverPhotos?.find((photo) => photo.id === chapter.cover_photo_id) ??
-        coverPhotos?.[0];
+      const photos = coverPhotos ?? [];
+      const coverPhoto = resolveChapterCover(
+        photos.filter((photo) => photo.chapter_id === chapter.id),
+        (subchapters ?? []).map((subchapter) => ({
+          ...subchapter,
+          photos: photos.filter((photo) => photo.chapter_id === subchapter.id),
+        })),
+      );
       const coverUrl = coverPhoto?.thumb_key
         ? await generateMediaUrl(coverPhoto.thumb_key)
         : coverPhoto?.src ?? null;
@@ -76,6 +90,7 @@ async function DashboardContent() {
       return {
         ...chapter,
         photoCount: count ?? 0,
+        subchapterCount: subchapters?.length ?? 0,
         coverUrl,
       } satisfies DashboardChapter;
     }),

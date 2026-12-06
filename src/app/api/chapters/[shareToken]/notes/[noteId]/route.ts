@@ -9,7 +9,8 @@ export async function DELETE(
   },
 ) {
   const { shareToken, noteId } = await params;
-  const { supabase, chapter, user } = await getAccessibleChapter(shareToken);
+  const { supabase, chapter, chapterIds, user } =
+    await getAccessibleChapter(shareToken);
   if (!user) return apiError("Sign in to moderate notes.", 401);
   if (!chapter || chapter.owner_id !== user.id) {
     return apiError("You cannot moderate this chapter.", 403);
@@ -17,12 +18,19 @@ export async function DELETE(
 
   const { data: note, error: noteError } = await supabase
     .from("photo_notes")
-    .select("id, photo_id, photos!inner(chapter_id)")
+    .select("id, photo_id")
     .eq("id", noteId)
-    .eq("photos.chapter_id", chapter.id)
     .maybeSingle();
   if (noteError) return apiError(noteError.message, 500);
   if (!note) return apiError("Note not found.", 404);
+  const { data: photo, error: photoError } = await supabase
+    .from("photos")
+    .select("id")
+    .eq("id", note.photo_id)
+    .in("chapter_id", chapterIds)
+    .maybeSingle();
+  if (photoError) return apiError(photoError.message, 500);
+  if (!photo) return apiError("Note not found.", 404);
 
   const { error } = await supabase
     .from("photo_notes")

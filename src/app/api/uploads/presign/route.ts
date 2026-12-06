@@ -5,6 +5,7 @@ import {
   MAX_PHOTOS_PER_CHAPTER,
   MAX_STORAGE_BYTES_PER_USER,
 } from "@/lib/quotas";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { generatePresignedPutUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,22 +61,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Chapter not found." }, { status: 403 });
   }
 
-  const [
-    { count: photoCount, error: photoCountError },
-    { data: storagePhotos, error: storageError },
-  ] = await Promise.all([
-    supabase
-      .from("photos")
-      .select("id", { count: "exact", head: true })
-      .eq("chapter_id", chapter.id),
-    supabase
-      .from("photos")
-      .select("file_size_bytes, chapters!inner(owner_id)")
-      .eq("chapters.owner_id", user.id),
-  ]);
-  if (photoCountError || storageError) {
+  const { count: photoCount, error: photoCountError } = await supabase
+    .from("photos")
+    .select("id", { count: "exact", head: true })
+    .eq("chapter_id", chapter.id);
+  if (photoCountError) {
     return NextResponse.json(
-      { error: photoCountError?.message ?? storageError?.message },
+      { error: photoCountError.message },
+      { status: 500 },
+    );
+  }
+  let totalStorageBytes = 0;
+  try {
+    totalStorageBytes = (await getUserQuotaUsage(supabase)).totalStorageBytes;
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Unable to load quota." },
       { status: 500 },
     );
   }
@@ -85,11 +86,7 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
-  const usedStorage = (storagePhotos ?? []).reduce(
-    (total, photo) => total + (photo.file_size_bytes ?? 0),
-    0,
-  );
-  if (usedStorage + input.fileSize > MAX_STORAGE_BYTES_PER_USER) {
+  if (totalStorageBytes + input.fileSize > MAX_STORAGE_BYTES_PER_USER) {
     return NextResponse.json(
       { error: "Your account has reached the Friends Beta 1 GB storage limit." },
       { status: 403 },

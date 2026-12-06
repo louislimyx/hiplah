@@ -1,6 +1,7 @@
 import sharp from "sharp";
+import { resolveChapterCover } from "@/lib/data/chapters";
+import { getAccessibleChapter } from "@/lib/chapter-interactions";
 import { getR2ObjectBuffer } from "@/lib/r2";
-import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -9,33 +10,35 @@ export async function GET(
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
   const { shareToken } = await params;
-  const supabase = await createClient();
-  const { data: chapter, error: chapterError } = await supabase
-    .from("chapters")
-    .select("id, visibility, cover_photo_id")
-    .eq("share_token", shareToken)
-    .maybeSingle();
-
-  if (chapterError) {
-    throw new Error(`Unable to load chapter preview: ${chapterError.message}`);
-  }
+  const { supabase, chapter, chapterIds, subchapters } =
+    await getAccessibleChapter(shareToken);
   if (!chapter || chapter.visibility !== "link_only") {
     return new Response("Not found", { status: 404 });
   }
 
-  const { data: photos, error: photoError } = await supabase
+  const allPhotosByChapter = await supabase
     .from("photos")
-    .select("id, display_key, thumb_key")
-    .eq("chapter_id", chapter.id)
+    .select("chapter_id, id, display_key, thumb_key, is_cover, sort_order, created_at")
+    .in("chapter_id", chapterIds)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
-
-  if (photoError) {
-    throw new Error(`Unable to load chapter cover: ${photoError.message}`);
+  if (allPhotosByChapter.error) {
+    throw new Error(`Unable to load chapter cover: ${allPhotosByChapter.error.message}`);
   }
-
-  const coverPhoto =
-    photos?.find((photo) => photo.id === chapter.cover_photo_id) ?? photos?.[0];
+  const directPhotos = (allPhotosByChapter.data ?? []).filter(
+    (photo) => photo.chapter_id === chapter.id,
+  );
+  const subchapterCovers: {
+    sort_order: number;
+    created_at: string;
+    photos: NonNullable<typeof directPhotos>;
+  }[] = subchapters.map((subchapter) => ({
+    ...subchapter,
+    photos: (allPhotosByChapter.data ?? []).filter(
+      (photo) => photo.chapter_id === subchapter.id,
+    ),
+  }));
+  const coverPhoto = resolveChapterCover(directPhotos, subchapterCovers);
   const coverKey = coverPhoto?.display_key ?? coverPhoto?.thumb_key;
   if (!coverKey) {
     return new Response("Not found", { status: 404 });

@@ -13,6 +13,7 @@ export interface Photo {
   alt: string;
   aspectRatio: string;
   orientation: "landscape" | "portrait";
+  isCover: boolean;
   caption: string;
   exif: ExifData;
 }
@@ -40,6 +41,14 @@ export interface Chapter {
   subtitle: string;
   dateRange: string;
   location: string;
+  country?: string | null;
+  city?: string | null;
+  category?: string | null;
+  eventDate?: string | null;
+  shareToken?: string;
+  parent?: { id: string; title: string; shareToken: string } | null;
+  subchapters?: Chapter[];
+  coverPhotoId?: string;
   photos: Photo[];
   guestNotes: GuestNote[];
   reactions: Reaction[];

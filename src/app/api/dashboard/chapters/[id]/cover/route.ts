@@ -20,25 +20,14 @@ export async function PATCH(
   }
 
   const photoId = input.photoId.trim();
-  const { data: photo, error: photoError } = await supabase
-    .from("photos")
-    .select("id")
-    .eq("id", photoId)
-    .eq("chapter_id", chapter.id)
-    .maybeSingle();
-  if (photoError) {
-    return Response.json({ error: photoError.message }, { status: 500 });
-  }
-  if (!photo) return Response.json({ error: "Photo not found." }, { status: 404 });
-
-  const { error } = await supabase
-    .from("chapters")
-    .update({ cover_photo_id: photo.id })
-    .eq("id", chapter.id);
+  const { error } = await supabase.rpc("set_chapter_cover", {
+    p_chapter_id: chapter.id,
+    p_photo_id: photoId,
+  });
   if (error) return Response.json({ error: error.message }, { status: 500 });
 
   revalidatePath(`/dashboard/chapters/${chapter.id}`);
   revalidatePath("/dashboard");
   revalidatePath(`/c`, "layout");
-  return Response.json({ photoId: photo.id });
+  return Response.json({ photoId });
 }

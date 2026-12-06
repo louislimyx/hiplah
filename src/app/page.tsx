@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import { createClient } from "@/lib/supabase/server";
+import landingPhoto from "../../public/sample-photos/Landing/Singapore.jpg";
 
 export default function Home() {
   return (
@@ -30,8 +31,9 @@ async function HomeContent() {
           <p className="chapter-kicker">Your life, thoughtfully curated</p>
           <h1 id="landing-title">Your highlights, in widescreen.</h1>
           <p>
-            Ad-free, high-definition photo chapters that feel like a private
-            gallery. Share the whole story with a single magic link.
+            Ad-free, high-definition photo chapters for multi-day trips and
+            events. Break the story into subchapters and share it all with one
+            magic link.
           </p>
           <div className="landing-actions">
             <Link className="landing-primary" href="/login">Start a Chapter</Link>
@@ -44,19 +46,20 @@ async function HomeContent() {
         <section className="landing-showcase" aria-label="hiplah preview and features">
           <div className="landing-preview-frame">
             <Image
-              src="/sample-photos/Landing/Singapore.jpg"
+              src={landingPhoto}
               alt="A luminous indoor garden waterfall beneath a geometric glass canopy"
               fill
               sizes="(min-width: 901px) 430px, 100vw"
               priority
+              loading="eager"
             />
           </div>
 
           <div className="landing-pillars">
             <article>
               <span>01</span>
-              <h2>Widescreen-First</h2>
-              <p>Every photograph gets the room it deserves, with portrait images preserved rather than cropped.</p>
+              <h2>Chapters &amp; Subchapters</h2>
+              <p>Keep every day, city, or part of the story in order under one clean chapter.</p>
             </article>
             <article>
               <span>02</span>
