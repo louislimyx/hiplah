@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { addInteraction } from "@/app/actions/interactions";
 import type { Chapter, Photo } from "@/types/chapter";
 
@@ -38,6 +38,9 @@ function PhotoStage({
   return (
     <div
       className={`photo-stage ${photo.orientation === "portrait" ? "photo-stage-portrait" : ""} ${cinema ? "photo-stage-cinema" : ""}`}
+      style={{
+        "--photo-aspect-ratio": photo.aspectRatio,
+      } as CSSProperties}
       onClick={onToggleCinema}
       onTouchStart={(event) => onTouchStart(event.touches[0].clientX, event.touches[0].clientY)}
       onTouchEnd={(event) => onTouchEnd(event.changedTouches[0].clientX, event.changedTouches[0].clientY)}
@@ -45,19 +48,6 @@ function PhotoStage({
       tabIndex={0}
       aria-label={cinema ? `Exit cinema view. ${photo.alt}` : `Open cinema view. ${photo.alt}`}
     >
-      {photo.orientation === "portrait" && (
-        <Image
-          key={`backdrop-${photo.id}`}
-          className="photo-backdrop"
-          src={photo.src}
-          alt=""
-          fill
-          sizes="100vw"
-          priority={index === 0}
-          unoptimized
-          aria-hidden="true"
-        />
-      )}
       <Image
         key={`photo-${photo.id}`}
         className="photo-main"
@@ -250,9 +240,130 @@ export default function ChapterViewer({
   };
 
   return (
-    <main id="chapter" className="chapter-shell">
-      <section className="viewer-main" aria-label="Chapter photos">
+    <main
+      id="chapter"
+      className={`chapter-shell ${activePhoto.orientation === "portrait" ? "chapter-shell-portrait" : ""}`}
+    >
+      <section
+        className={`viewer-main ${activePhoto.orientation === "portrait" ? "viewer-main-portrait" : ""}`}
+        aria-label="Chapter photos"
+      >
         <PhotoStage {...stageProps} />
+        {activePhoto.orientation === "portrait" && (
+          <aside className="portrait-editorial-panel" aria-label="Photo and chapter details">
+            <div className="portrait-photo-details">
+              <div className="portrait-detail-topline">
+                <span aria-label={`Photo ${activeIndex + 1} of ${chapter.photos.length}`}>
+                  {String(activeIndex + 1).padStart(2, "0")} / {String(chapter.photos.length).padStart(2, "0")}
+                </span>
+                <button
+                  className="exif-toggle"
+                  type="button"
+                  onClick={() => setMetadataVisible((current) => !current)}
+                  aria-pressed={metadataVisible}
+                  aria-controls={`${metadataId}-portrait`}
+                >
+                  EXIF
+                </button>
+              </div>
+              <p className="portrait-caption">{activePhoto.caption}</p>
+              <span className="portrait-camera">{activePhoto.exif.camera}</span>
+              {metadataVisible && (
+                <div className="portrait-exif" id={`${metadataId}-portrait`}>
+                  {formatExifDetails(activePhoto)}
+                </div>
+              )}
+              <div className="portrait-actions">
+                <a
+                  className="download-pill"
+                  href={activePhoto.downloadUrl ?? activePhoto.src}
+                  download={!activePhoto.downloadUrl}
+                  aria-label="Download high-definition photo"
+                >
+                  <span aria-hidden="true">↓</span> HD
+                </a>
+                <button className="share-inline-button" type="button" onClick={copyMagicLink}>
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+                  </svg>
+                  {shareCopied ? "Copied" : "Share Magic Link"}
+                </button>
+              </div>
+            </div>
+
+            <div className="portrait-divider" />
+
+            <div className="portrait-chapter-copy">
+              <p className="chapter-kicker">{eyebrow}</p>
+              <h2>{chapter.title}</h2>
+              <p>{chapter.subtitle}</p>
+              <div className="chapter-meta">
+                <span>{chapter.dateRange}</span>
+                {chapter.location && <span>{chapter.location}</span>}
+              </div>
+            </div>
+
+            <div className="portrait-interactions">
+              <div className="reactions-block">
+                <p className="sidebar-label">Reactions</p>
+                <div className="reaction-list">
+                  {activeReactions.map((reaction) => {
+                    const selected = selectedReactions.has(reaction.id);
+                    return (
+                      <button
+                        className={`reaction-pill ${selected ? "reaction-selected" : ""}`}
+                        type="button"
+                        key={reaction.id}
+                        onClick={() => toggleReaction(reaction.id)}
+                        aria-pressed={selected}
+                        aria-label={`${reaction.emoji} reaction, ${reaction.count + (selected ? 1 : 0)}`}
+                      >
+                        <span aria-hidden="true">{reaction.emoji}</span>
+                        <span>{reaction.count + (selected ? 1 : 0)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
+        {activePhoto.orientation === "portrait" && (
+          <aside className="portrait-notes-panel" aria-label="Guest margin notes">
+            <div className="notes-heading">
+              <p className="sidebar-label">Margin notes</p>
+              <span>{visibleNotes.length}</span>
+            </div>
+            <div className="guest-notes">
+              {visibleNotes.map((note) => (
+                <article
+                  className={`guest-note ${note.photoId === activePhoto.id ? "guest-note-current" : ""}`}
+                  key={note.id}
+                >
+                  <div className="note-author">
+                    <span className="note-avatar">{note.initials}</span>
+                    <div>
+                      <strong>{note.author}</strong>
+                      <time>{note.date}</time>
+                    </div>
+                  </div>
+                  <p>{note.body}</p>
+                </article>
+              ))}
+            </div>
+            {interactionsEnabled && (
+              <InteractionForm
+                guestName={guestName}
+                noteBody={noteBody}
+                signedIn={isSignedIn}
+                message={interactionMessage}
+                onGuestNameChange={setGuestName}
+                onNoteBodyChange={setNoteBody}
+                onSubmit={submitNote}
+              />
+            )}
+          </aside>
+        )}
         <div className="photo-caption-row">
           <div className="photo-caption-copy">
             <p>{activePhoto.caption}</p>

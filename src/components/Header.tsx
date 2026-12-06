@@ -5,7 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-export default function Header({ isSignedIn = false }: { isSignedIn?: boolean }) {
+export default function Header({
+  isSignedIn = false,
+  showBeta = false,
+}: {
+  isSignedIn?: boolean;
+  showBeta?: boolean;
+}) {
   const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(isSignedIn);
   const isViewer = pathname.startsWith("/c/") || pathname === "/demo";
@@ -42,7 +48,10 @@ export default function Header({ isSignedIn = false }: { isSignedIn?: boolean })
             <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
             <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
           </svg>
-          <span>hiplah</span>
+          <span className="brand-wordmark">
+            <span>hiplah</span>
+            {showBeta && <span className="beta-badge">Beta</span>}
+          </span>
         </Link>
       </div>
 

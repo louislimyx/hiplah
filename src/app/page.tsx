@@ -24,7 +24,7 @@ async function HomeContent() {
 
   return (
     <div className="landing-page min-h-screen flex flex-col">
-      <Header />
+      <Header showBeta />
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
           <p className="chapter-kicker">Your life, thoughtfully curated</p>
@@ -77,7 +77,7 @@ async function HomeContent() {
           <span>Ad-free widescreen photo chapters.</span>
         </div>
         <nav aria-label="Footer">
-          <Link href="/demo">Sample Chapter</Link>
+          <Link href="/terms">Terms &amp; Conditions</Link>
           <Link href="/login">Sign in</Link>
         </nav>
       </footer>
