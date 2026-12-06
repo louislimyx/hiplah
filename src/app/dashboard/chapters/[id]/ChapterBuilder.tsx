@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -15,7 +16,7 @@ type UploadStatus = {
   id: string;
   name: string;
   progress: number;
-  stage: "uploading" | "processing" | "complete" | "error";
+  stage: "queued" | "converting" | "uploading" | "processing" | "complete" | "error";
   message?: string;
 };
 
@@ -105,13 +106,45 @@ export default function ChapterBuilder({
       id: crypto.randomUUID(),
       name: file.name,
       progress: 0,
-      stage: "uploading",
+      stage: "queued",
     }));
     setUploads((current) => [...current, ...initialUploads]);
 
+    const preparedFiles: { file: File; uploadId: string }[] = [];
+    const totalHeicFiles = imageFiles.filter(isHeicFile).length;
+    let convertedHeic = 0;
+
+    for (const [index, file] of imageFiles.entries()) {
+      const uploadId = initialUploads[index].id;
+      let preparedFile = file;
+      if (isHeicFile(file)) {
+        convertedHeic += 1;
+        updateUpload(uploadId, {
+          stage: "converting",
+          message: `Converting HEIC (${convertedHeic}/${totalHeicFiles})...`,
+        });
+        try {
+          preparedFile = await convertHeicToJpeg(file);
+          updateUpload(uploadId, {
+            name: preparedFile.name,
+            stage: "queued",
+            message: undefined,
+          });
+        } catch (error) {
+          updateUpload(uploadId, {
+            stage: "error",
+            message:
+              error instanceof Error ? error.message : "Could not convert HEIC file.",
+          });
+          continue;
+        }
+      }
+      preparedFiles.push({ file: preparedFile, uploadId });
+    }
+
     await Promise.all(
-      imageFiles.map(async (file, index) => {
-        const uploadId = initialUploads[index].id;
+      preparedFiles.map(async ({ file, uploadId }) => {
+        updateUpload(uploadId, { stage: "uploading", message: undefined });
         try {
           const presignResponse = await fetch("/api/uploads/presign", {
             method: "POST",
@@ -420,7 +453,7 @@ export default function ChapterBuilder({
         <input
           id="photo-upload"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
           multiple
           onChange={(event) => {
             void addFiles(Array.from(event.currentTarget.files ?? []));
@@ -429,7 +462,7 @@ export default function ChapterBuilder({
         />
         <label htmlFor="photo-upload">
           <span>Drop your photographs here</span>
-          <small>JPEG, PNG, or WebP · up to 25 MB each</small>
+          <small>JPEG, PNG, WebP, HEIC, or HEIF · up to 25 MB after conversion</small>
           <b>Choose Photos</b>
         </label>
       </section>
@@ -441,6 +474,8 @@ export default function ChapterBuilder({
               <div>
                 <strong>{upload.name}</strong>
                 <span>
+                  {upload.stage === "queued" && "Waiting to upload..."}
+                  {upload.stage === "converting" && upload.message}
                   {upload.stage === "uploading" && `Uploading ${upload.progress}%`}
                   {upload.stage === "processing" && "Creating WebP editions..."}
                   {upload.stage === "complete" && "Ready"}
