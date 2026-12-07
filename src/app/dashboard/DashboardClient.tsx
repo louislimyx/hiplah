@@ -2,10 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { signOut } from "@/app/actions/auth";
-import { createChapter } from "@/app/actions/chapters";
-import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
+import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -23,9 +22,7 @@ export default function DashboardClient({
   chapters: DashboardChapter[];
   usageLabel: string;
 }) {
-  const [state, action, pending] = useActionState(createChapter, { message: "" });
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [newChapterOpen, setNewChapterOpen] = useState(false);
   const [regionFilter, setRegionFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -77,77 +74,15 @@ export default function DashboardClient({
           <p className="chapter-kicker">Creator dashboard</p>
           <h1>Your chapters</h1>
         </section>
-        <button
-          className="new-chapter-toggle"
-          type="button"
-          onClick={() => setNewChapterOpen((current) => !current)}
-          aria-expanded={newChapterOpen}
-          aria-controls="new-chapter-panel"
-        >
-          <span aria-hidden="true">{newChapterOpen ? "−" : "+"}</span>
-          New Chapter
-        </button>
+        {chapters.length >= MAX_CHAPTERS_PER_USER ? (
+          <span className="new-chapter-limit">Chapter limit reached</span>
+        ) : (
+          <Link className="new-chapter-toggle" href="/dashboard/chapters/new">
+            <span aria-hidden="true">+</span>
+            New Chapter
+          </Link>
+        )}
       </div>
-
-      {newChapterOpen && (
-        <section className="new-chapter-panel" id="new-chapter-panel" aria-labelledby="new-chapter-title">
-          <div className="new-chapter-panel-heading">
-            <p className="chapter-kicker">A fresh page</p>
-            <h2 id="new-chapter-title">New Chapter</h2>
-          </div>
-          <form action={action} className="new-chapter-form">
-            <div className="form-field">
-              <label htmlFor="title">Title</label>
-              <input id="title" name="title" placeholder="A Weekend in Widescreen" required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="subtitle">Subtitle</label>
-              <input id="subtitle" name="subtitle" type="text" placeholder="A few words about the chapter" />
-            </div>
-            <div className="form-field form-field-compact">
-              <label htmlFor="eventDate">Event date</label>
-              <input id="eventDate" name="eventDate" type="date" />
-            </div>
-            <div className="form-field form-field-compact">
-              <label htmlFor="visibility">Visibility</label>
-              <select id="visibility" name="visibility" defaultValue="link_only">
-                <option value="link_only">Shareable</option>
-                <option value="private">Private</option>
-              </select>
-            </div>
-            <div className="form-field form-field-compact">
-              <label htmlFor="country">Country</label>
-              <select id="country" name="country" defaultValue="">
-                <option value="">Not set</option>
-                {COUNTRIES.map((country) => (
-                  <option value={country.name} key={country.name}>{country.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="form-field form-field-compact">
-              <label htmlFor="category">Category</label>
-              <select id="category" name="category" defaultValue="">
-                <option value="">Not set</option>
-                {CHAPTER_CATEGORIES.map((category) => (
-                  <option value={category} key={category}>{category}</option>
-                ))}
-              </select>
-            </div>
-            <button type="submit" disabled={pending}>
-              {pending ? "Creating..." : "Create Chapter"}
-            </button>
-          </form>
-          {state.message && <p className="form-message" role="status">{state.message}</p>}
-          {state.shareToken && (
-            <div className="generated-link">
-              <Link href={`/c/${state.shareToken}`}>/c/{state.shareToken}</Link>
-              <button type="button" onClick={() => copyLink(state.shareToken!)}>
-                {copiedToken === state.shareToken ? "Copied" : "Copy Link"}
-              </button>
-            </div>
-          )}
-        </section>
-      )}
 
       {chapters.length > 0 && (
         <section className="chapter-filter-bar" aria-label="Filter and sort chapters">

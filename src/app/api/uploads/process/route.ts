@@ -26,14 +26,14 @@ export async function POST(request: Request) {
   if (!isProcessInput(input)) {
     return NextResponse.json({ error: "Invalid processing request." }, { status: 400 });
   }
-  if (!isSafeOriginalKey(input.chapterId, input.originalKey)) {
+  if (!isSafeOriginalKey(input.targetChapterId, input.originalKey)) {
     return NextResponse.json({ error: "Invalid original object key." }, { status: 400 });
   }
 
   const { data: chapter } = await supabase
     .from("chapters")
     .select("id")
-    .eq("id", input.chapterId)
+    .eq("id", input.targetChapterId)
     .eq("owner_id", user.id)
     .maybeSingle();
   if (!chapter) {
@@ -89,8 +89,8 @@ export async function POST(request: Request) {
     const orientation = exactHeight > exactWidth ? "portrait" : "landscape";
     const aspectRatio = `${reduceDimension(exactWidth, exactHeight)}`;
     const imageId = input.originalKey.split("/").at(-1)!.split(".")[0];
-    const thumbKey = `chapters/${input.chapterId}/thumbs/${imageId}.webp`;
-    const displayKey = `chapters/${input.chapterId}/display/${imageId}.webp`;
+    const thumbKey = `chapters/${input.targetChapterId}/thumbs/${imageId}.webp`;
+    const displayKey = `chapters/${input.targetChapterId}/display/${imageId}.webp`;
     derivativeKeys = [thumbKey, displayKey];
 
     const [thumb, display] = await Promise.all([
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
     const { data: lastPhoto, error: sortError } = await supabase
       .from("photos")
       .select("sort_order")
-      .eq("chapter_id", input.chapterId)
+      .eq("chapter_id", input.targetChapterId)
       .order("sort_order", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
     const { data: photo, error } = await supabase
       .from("photos")
       .insert({
-        chapter_id: input.chapterId,
+        chapter_id: input.targetChapterId,
         src: displayKey,
         original_key: input.originalKey,
         display_key: displayKey,
@@ -171,11 +171,11 @@ export async function POST(request: Request) {
 
 function isProcessInput(
   input: unknown,
-): input is { chapterId: string; originalKey: string } {
+): input is { targetChapterId: string; originalKey: string } {
   if (!input || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
   return (
-    typeof value.chapterId === "string" &&
+    typeof value.targetChapterId === "string" &&
     typeof value.originalKey === "string"
   );
 }

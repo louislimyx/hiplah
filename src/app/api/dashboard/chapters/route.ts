@@ -21,6 +21,8 @@ export async function POST(request: Request) {
     city?: unknown;
     category?: unknown;
     eventDate?: unknown;
+    subtitle?: unknown;
+    visibility?: unknown;
   };
   const title = typeof input.title === "string" ? input.title.trim() : "";
   if (!title || title.length > 120) {
@@ -91,15 +93,22 @@ export async function POST(request: Request) {
     typeof input.eventDate === "string" && input.eventDate
       ? input.eventDate
       : null;
+  const subtitle =
+    typeof input.subtitle === "string" ? input.subtitle.trim() || null : null;
+  const requestedVisibility =
+    input.visibility === "private" || input.visibility === "link_only"
+      ? input.visibility
+      : "link_only";
 
   const { data: chapter, error } = await supabase
     .from("chapters")
     .insert({
       owner_id: user.id,
       title,
+      subtitle,
       parent_chapter_id: parentChapterId,
       sort_order: count,
-      visibility: inheritedVisibility,
+      visibility: parentChapterId ? inheritedVisibility : requestedVisibility,
       country: inheritedCountry,
       region: getRegionForCountry(inheritedCountry),
       city,

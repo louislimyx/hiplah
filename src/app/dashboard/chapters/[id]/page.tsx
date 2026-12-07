@@ -14,20 +14,24 @@ type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
 export default function ChapterBuilderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ section?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="route-loading">Opening chapter builder...</main>}>
-      <BuilderContent params={params} />
+      <BuilderContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function BuilderContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ section?: string }>;
 }) {
   await connection();
   const { id } = await params;
@@ -46,6 +50,11 @@ async function BuilderContent({
     .maybeSingle();
   if (chapterError) throw new Error(`Unable to load chapter: ${chapterError.message}`);
   if (!chapter) notFound();
+  if (chapter.parent_chapter_id) {
+    redirect(
+      `/dashboard/chapters/${chapter.parent_chapter_id}?section=${chapter.id}`,
+    );
+  }
 
   const { data: photos, error: photoError } = await supabase
     .from("photos")
@@ -91,7 +100,7 @@ async function BuilderContent({
     (subchapters ?? []).map(async (subchapter) => {
       const { data: subchapterPhotos, error: subPhotoError } = await supabase
         .from("photos")
-        .select("id, thumb_key, src, is_cover, sort_order, created_at")
+        .select("*")
         .eq("chapter_id", subchapter.id)
         .order("sort_order", { ascending: true })
         .order("created_at", { ascending: true });
@@ -99,9 +108,19 @@ async function BuilderContent({
         throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
       }
       const cover = resolveChapterCover(subchapterPhotos ?? []);
+      const signedSubPhotos: BuilderPhoto[] = await Promise.all(
+        (subchapterPhotos ?? []).map(async (photo) => ({
+          ...photo,
+          thumbUrl:
+            (photo.thumb_key && await generateMediaUrl(photo.thumb_key)) ||
+            (photo.display_key && await generateMediaUrl(photo.display_key)) ||
+            photo.src,
+        })),
+      );
       return {
         ...subchapter,
         photoCount: subchapterPhotos?.length ?? 0,
+        photos: signedSubPhotos,
         coverUrl: cover?.thumb_key
           ? await generateMediaUrl(cover.thumb_key)
           : cover?.src ?? null,
@@ -115,6 +134,7 @@ async function BuilderContent({
       photos={signedPhotos}
       parent={parent}
       subchapters={builderSubchapters}
+      initialSection={(await searchParams).section}
     />
   );
 }

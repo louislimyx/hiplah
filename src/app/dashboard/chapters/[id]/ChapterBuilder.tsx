@@ -3,12 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { resolveChapterCover } from "@/lib/data/chapters";
 import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
 import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
 import type { Database } from "@/types/database";
+import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
@@ -17,14 +18,7 @@ export type BuilderPhoto = PhotoRow & { thumbUrl: string };
 export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
-};
-
-type UploadStatus = {
-  id: string;
-  name: string;
-  progress: number;
-  stage: "queued" | "converting" | "uploading" | "processing" | "complete" | "error";
-  message?: string;
+  photos: BuilderPhoto[];
 };
 
 type ChapterDetails = {
@@ -42,11 +36,15 @@ export default function ChapterBuilder({
   photos,
   parent,
   subchapters: initialSubchapters,
+  draft = false,
+  initialSection,
 }: {
   chapter: ChapterRow;
   photos: BuilderPhoto[];
   parent: Pick<ChapterRow, "id" | "title"> | null;
   subchapters: BuilderSubchapter[];
+  draft?: boolean;
+  initialSection?: string;
 }) {
   const router = useRouter();
   const initialDetails: ChapterDetails = {
@@ -64,56 +62,145 @@ export default function ChapterBuilder({
     "idle" | "saving" | "saved"
   >("idle");
   const [detailsError, setDetailsError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
   const [orderedPhotos, setOrderedPhotos] = useState(photos);
+  const [parentPhotos, setParentPhotos] = useState(photos);
   const [coverPhotoId, setCoverPhotoId] = useState<string | null>(
     resolveChapterCover(photos)?.id ?? null,
   );
-  const [uploads, setUploads] = useState<UploadStatus[]>([]);
+  const [parentUploads, setParentUploads] = useState<UploadStatus[]>([]);
+  const [subchapterUploads, setSubchapterUploads] = useState<
+    Record<string, UploadStatus[]>
+  >({});
   const [actionError, setActionError] = useState("");
   const [reordering, setReordering] = useState(false);
   const [confirmingChapterDelete, setConfirmingChapterDelete] = useState(false);
+  const [confirmingSubchapterDelete, setConfirmingSubchapterDelete] = useState(false);
   const [deletingChapter, setDeletingChapter] = useState(false);
+  const [chapterId, setChapterId] = useState(chapter.id);
+  const [chapterShareToken, setChapterShareToken] = useState(chapter.share_token);
+  const [isDraft, setIsDraft] = useState(draft);
   const [subchapters, setSubchapters] = useState(initialSubchapters);
+  const [selectedSubchapterId, setSelectedSubchapterId] = useState<string | null>(
+    initialSection ?? initialSubchapters[0]?.id ?? null,
+  );
   const [subchapterPending, setSubchapterPending] = useState(false);
+  const [isCreatingSubchapter, setIsCreatingSubchapter] = useState(false);
   const [subchapterError, setSubchapterError] = useState("");
   const detailsDirty = !chapterDetailsEqual(details, savedDetails);
-  const chapterFull = orderedPhotos.length >= MAX_PHOTOS_PER_CHAPTER;
+  const selectedSubchapter = subchapters.find(
+    (subchapter) => subchapter.id === selectedSubchapterId,
+  );
+  const [subchapterDetails, setSubchapterDetails] = useState<ChapterDetails | null>(
+    selectedSubchapter ? toChapterDetails(selectedSubchapter) : null,
+  );
+  const [newSubchapterDetails, setNewSubchapterDetails] = useState<ChapterDetails>({
+    title: "",
+    subtitle: "",
+    eventDate: "",
+    visibility: chapter.visibility,
+    country: chapter.country ?? "",
+    city: "",
+    category: "",
+  });
+
+  async function ensureChapter() {
+    if (!isDraft && chapterId) return chapterId;
+    const response = await fetch("/api/dashboard/chapters", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...details,
+        title: details.title.trim() || "Untitled Chapter",
+      }),
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+      chapter?: ChapterRow;
+    };
+    if (!response.ok || !payload.chapter) {
+      throw new Error(payload.error ?? "Unable to create chapter.");
+    }
+    setChapterId(payload.chapter.id);
+    setChapterShareToken(payload.chapter.share_token);
+    setIsDraft(false);
+    window.history.replaceState(
+      null,
+      "",
+      `/dashboard/chapters/${payload.chapter.id}`,
+    );
+    return payload.chapter.id;
+  }
 
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setOrderedPhotos((current) => {
-        const localPhotos = new Map(current.map((photo) => [photo.id, photo]));
-        const synced = photos.map((photo) => {
-          const existing = localPhotos.get(photo.id);
-          return existing ? { ...photo, caption: existing.caption } : photo;
-        });
-        const newLocalPhotos = current.filter(
-          (photo) => !synced.some((item) => item.id === photo.id),
-        );
-        return [...synced, ...newLocalPhotos].sort(
-          (left, right) =>
-            left.sort_order - right.sort_order ||
-            left.created_at.localeCompare(right.created_at),
-        );
-      });
+      const parentChapterId = chapter.id;
+      setOrderedPhotos((current) =>
+        mergeChapterPhotos(current, photos, parentChapterId),
+      );
+      setParentPhotos((current) =>
+        mergeChapterPhotos(current, photos, parentChapterId),
+      );
     });
     return () => {
       cancelled = true;
     };
-  }, [photos]);
+  }, [chapter.id, photos]);
 
-  async function saveChapterDetails(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!detailsDirty || detailsStatus === "saving") return;
+  useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setSubchapters((current) =>
+        initialSubchapters.map((incoming) => {
+          const existing = current.find(
+            (subchapter) => subchapter.id === incoming.id,
+          );
+          const mergedPhotos = mergeChapterPhotos(
+            existing?.photos ?? [],
+            incoming.photos,
+            incoming.id,
+          );
+          return {
+            ...incoming,
+            photos: mergedPhotos,
+            photoCount: mergedPhotos.length,
+          };
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialSubchapters]);
+
+  useEffect(() => {
+    const preventFileNavigation = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
+
+  async function saveChapterDetails() {
+    if ((!detailsDirty && !isDraft) || detailsStatus === "saving") return;
     setDetailsStatus("saving");
     setDetailsError("");
 
     try {
-      const response = await fetch(`/api/dashboard/chapters/${chapter.id}`, {
+      const targetChapterId = isDraft ? await ensureChapter() : chapterId;
+      if (isDraft) {
+        setSavedDetails(details);
+        setDetailsStatus("saved");
+        return;
+      }
+      const response = await fetch(`/api/dashboard/chapters/${targetChapterId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(details),
@@ -147,15 +234,39 @@ export default function ChapterBuilder({
     }
   }
 
-  async function addFiles(files: File[]) {
-    if (chapterFull) {
+  async function addFiles(files: File[], targetChapterId: string) {
+    const isParentTarget =
+      targetChapterId === chapterId || targetChapterId === chapter.id;
+    const targetSubchapter = subchapters.find(
+      (subchapter) => subchapter.id === targetChapterId,
+    );
+    if (!isParentTarget && !targetSubchapter) {
+      setActionError("Upload chapter not found.");
+      return;
+    }
+    const targetCount = isParentTarget
+      ? parentPhotos.length
+      : targetSubchapter?.photos.length ?? 0;
+    if (targetCount >= MAX_PHOTOS_PER_CHAPTER) {
       setActionError(
         `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
       );
       return;
     }
+    let resolvedTargetChapterId = targetChapterId;
+    if (isParentTarget && isDraft) {
+      try {
+        resolvedTargetChapterId = await ensureChapter();
+      } catch (error) {
+        setActionError(
+          error instanceof Error ? error.message : "Unable to create chapter.",
+        );
+        return;
+      }
+    }
     const imageFiles = files.filter((file) => file.size > 0);
     if (imageFiles.length === 0) return;
+    setActionError("");
 
     const initialUploads = imageFiles.map<UploadStatus>((file) => ({
       id: crypto.randomUUID(),
@@ -163,30 +274,29 @@ export default function ChapterBuilder({
       progress: 0,
       stage: "queued",
     }));
-    setUploads((current) => [...current, ...initialUploads]);
+    appendUploads(
+      isParentTarget,
+      resolvedTargetChapterId,
+      initialUploads,
+    );
 
     const preparedFiles: { file: File; uploadId: string }[] = [];
-    const totalHeicFiles = imageFiles.filter(isHeicFile).length;
-    let convertedHeic = 0;
-
     for (const [index, file] of imageFiles.entries()) {
       const uploadId = initialUploads[index].id;
       let preparedFile = file;
       if (isHeicFile(file)) {
-        convertedHeic += 1;
-        updateUpload(uploadId, {
+        updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
           stage: "converting",
-          message: `Converting HEIC (${convertedHeic}/${totalHeicFiles})...`,
         });
         try {
           preparedFile = await convertHeicToJpeg(file);
-          updateUpload(uploadId, {
+          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
             name: preparedFile.name,
             stage: "queued",
             message: undefined,
           });
         } catch (error) {
-          updateUpload(uploadId, {
+          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
             stage: "error",
             message:
               error instanceof Error ? error.message : "Could not convert HEIC file.",
@@ -199,13 +309,16 @@ export default function ChapterBuilder({
 
     await Promise.all(
       preparedFiles.map(async ({ file, uploadId }) => {
-        updateUpload(uploadId, { stage: "uploading", message: undefined });
+        updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
+          stage: "uploading",
+          message: undefined,
+        });
         try {
           const presignResponse = await fetch("/api/uploads/presign", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              chapterId: chapter.id,
+              targetChapterId: resolvedTargetChapterId,
               filename: file.name,
               contentType: file.type,
               fileSize: file.size,
@@ -220,14 +333,25 @@ export default function ChapterBuilder({
           };
 
           await putWithProgress(uploadUrl, file, (progress) => {
-            updateUpload(uploadId, { progress });
+            updateUpload(
+              isParentTarget,
+              resolvedTargetChapterId,
+              uploadId,
+              { progress },
+            );
           });
-          updateUpload(uploadId, { progress: 100, stage: "processing" });
+          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
+            progress: 100,
+            stage: "processing",
+          });
 
           const processResponse = await fetch("/api/uploads/process", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ chapterId: chapter.id, originalKey }),
+            body: JSON.stringify({
+              targetChapterId: resolvedTargetChapterId,
+              originalKey,
+            }),
           });
           if (!processResponse.ok) {
             throw new Error(await responseError(processResponse));
@@ -235,25 +359,56 @@ export default function ChapterBuilder({
           const payload = (await processResponse.json()) as { photo?: BuilderPhoto };
           if (payload.photo) {
             const createdPhoto = payload.photo;
-            setOrderedPhotos((current) =>
-              current.some((photo) => photo.id === createdPhoto.id)
-                ? current
-                : [...current, createdPhoto].sort(
-                    (left, right) => left.sort_order - right.sort_order,
-                  ),
+            if (
+              isParentTarget &&
+              createdPhoto.chapter_id === resolvedTargetChapterId
+            ) {
+              setOrderedPhotos((current) =>
+                current.some((photo) => photo.id === createdPhoto.id)
+                  ? current
+                  : [...current, createdPhoto].sort(
+                      (left, right) => left.sort_order - right.sort_order,
+                    ),
+              );
+              setParentPhotos((current) =>
+                current.some((photo) => photo.id === createdPhoto.id)
+                  ? current
+                  : [...current, createdPhoto],
+              );
+            }
+            setSubchapters((current) =>
+              current.map((subchapter) =>
+                subchapter.id === createdPhoto.chapter_id
+                  ? {
+                      ...subchapter,
+                      photos: subchapter.photos.some(
+                        (photo) => photo.id === createdPhoto.id,
+                      )
+                        ? subchapter.photos
+                        : [...subchapter.photos, createdPhoto],
+                      photoCount: subchapter.photos.some(
+                        (photo) => photo.id === createdPhoto.id,
+                      )
+                        ? subchapter.photoCount
+                        : subchapter.photoCount + 1,
+                    }
+                  : subchapter,
+              ),
             );
           }
-          updateUpload(uploadId, {
+          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
             stage: "complete",
             message: "Added to chapter",
           });
           window.setTimeout(() => {
-            setUploads((current) =>
-              current.filter((upload) => upload.id !== uploadId),
+            removeUpload(
+              isParentTarget,
+              resolvedTargetChapterId,
+              uploadId,
             );
           }, 2200);
         } catch (error) {
-          updateUpload(uploadId, {
+          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
             stage: "error",
             message: error instanceof Error ? error.message : "Upload failed.",
           });
@@ -263,22 +418,69 @@ export default function ChapterBuilder({
     router.refresh();
   }
 
-  function updateUpload(id: string, patch: Partial<UploadStatus>) {
-    setUploads((current) =>
-      current.map((upload) => (upload.id === id ? { ...upload, ...patch } : upload)),
-    );
+  function appendUploads(
+    isParentTarget: boolean,
+    targetChapterId: string,
+    uploads: UploadStatus[],
+  ) {
+    if (isParentTarget) {
+      setParentUploads((current) => [...current, ...uploads]);
+      return;
+    }
+    setSubchapterUploads((current) => ({
+      ...current,
+      [targetChapterId]: [...(current[targetChapterId] ?? []), ...uploads],
+    }));
+  }
+
+  function updateUpload(
+    isParentTarget: boolean,
+    targetChapterId: string,
+    id: string,
+    patch: Partial<UploadStatus>,
+  ) {
+    const update = (uploads: UploadStatus[]) =>
+      uploads.map((upload) =>
+        upload.id === id ? { ...upload, ...patch } : upload,
+      );
+    if (isParentTarget) {
+      setParentUploads(update);
+      return;
+    }
+    setSubchapterUploads((current) => ({
+      ...current,
+      [targetChapterId]: update(current[targetChapterId] ?? []),
+    }));
+  }
+
+  function removeUpload(
+    isParentTarget: boolean,
+    targetChapterId: string,
+    id: string,
+  ) {
+    const remove = (uploads: UploadStatus[]) =>
+      uploads.filter((upload) => upload.id !== id);
+    if (isParentTarget) {
+      setParentUploads(remove);
+      return;
+    }
+    setSubchapterUploads((current) => ({
+      ...current,
+      [targetChapterId]: remove(current[targetChapterId] ?? []),
+    }));
   }
 
   async function persistOrder(nextPhotos: BuilderPhoto[]) {
     if (reordering) return;
     const previous = orderedPhotos;
     setOrderedPhotos(nextPhotos);
+    setParentPhotos(nextPhotos);
     setReordering(true);
     setActionError("");
 
     try {
       const response = await fetch(
-        `/api/dashboard/chapters/${chapter.id}/photos/reorder`,
+        `/api/dashboard/chapters/${chapterId}/photos/reorder`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -331,7 +533,7 @@ export default function ChapterBuilder({
 
   async function saveCaption(photoId: string, caption: string) {
     const response = await fetch(
-      `/api/dashboard/chapters/${chapter.id}/photos/${photoId}`,
+      `/api/dashboard/chapters/${chapterId}/photos/${photoId}`,
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -344,6 +546,11 @@ export default function ChapterBuilder({
         photo.id === photoId ? { ...photo, caption: caption.trim() || null } : photo,
       ),
     );
+    setParentPhotos((current) =>
+        current.map((photo) =>
+          photo.id === photoId ? { ...photo, caption: caption.trim() || null } : photo,
+        ),
+      );
   }
 
   async function setCover(photoId: string) {
@@ -351,7 +558,7 @@ export default function ChapterBuilder({
     const previous = coverPhotoId;
     setCoverPhotoId(photoId);
     try {
-      const response = await fetch(`/api/dashboard/chapters/${chapter.id}/cover`, {
+      const response = await fetch(`/api/dashboard/chapters/${chapterId}/cover`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photoId }),
@@ -368,12 +575,13 @@ export default function ChapterBuilder({
   async function removePhoto(photoId: string) {
     setActionError("");
     const response = await fetch(
-      `/api/dashboard/chapters/${chapter.id}/photos/${photoId}`,
+      `/api/dashboard/chapters/${chapterId}/photos/${photoId}`,
       { method: "DELETE" },
     );
     if (!response.ok) throw new Error(await responseError(response));
     const remainingPhotos = orderedPhotos.filter((photo) => photo.id !== photoId);
     setOrderedPhotos(remainingPhotos);
+    setParentPhotos(remainingPhotos);
     if (coverPhotoId === photoId) {
       setCoverPhotoId(remainingPhotos[0]?.id ?? null);
     }
@@ -384,7 +592,7 @@ export default function ChapterBuilder({
     setDeletingChapter(true);
     setActionError("");
     try {
-      const response = await fetch(`/api/dashboard/chapters/${chapter.id}`, {
+      const response = await fetch(`/api/dashboard/chapters/${chapterId}`, {
         method: "DELETE",
       });
       if (!response.ok) throw new Error(await responseError(response));
@@ -398,46 +606,50 @@ export default function ChapterBuilder({
     }
   }
 
-  async function addSubchapter(event: FormEvent<HTMLFormElement>) {
-      event.preventDefault();
-      if (subchapterPending) return;
-      const form = event.currentTarget;
-      const formData = new FormData(form);
-      setSubchapterPending(true);
-      setSubchapterError("");
-      try {
-        const response = await fetch("/api/dashboard/chapters", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            parentChapterId: chapter.id,
-            title: formData.get("title"),
-            city: formData.get("city"),
-            category: formData.get("category"),
-            eventDate: formData.get("eventDate") || null,
-          }),
-        });
-        const payload = (await response.json()) as {
-          error?: string;
-          chapter?: ChapterRow;
-        };
-        if (!response.ok || !payload.chapter) {
-          throw new Error(payload.error ?? "Unable to add subchapter.");
-        }
-        const createdChapter = payload.chapter;
-        setSubchapters((current) => [
-          ...current,
-          { ...createdChapter, photoCount: 0, coverUrl: null },
-        ]);
-        form.reset();
-      } catch (error) {
-        setSubchapterError(
-          error instanceof Error ? error.message : "Unable to add subchapter.",
-        );
-      } finally {
-        setSubchapterPending(false);
+  async function createSubchapter() {
+    if (subchapterPending) return;
+    setSubchapterPending(true);
+    setSubchapterError("");
+    try {
+      const parentChapterId = await ensureChapter();
+      const response = await fetch("/api/dashboard/chapters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          parentChapterId,
+          title: newSubchapterDetails.title,
+          subtitle: newSubchapterDetails.subtitle,
+          city: newSubchapterDetails.city,
+          category: newSubchapterDetails.category,
+          eventDate: newSubchapterDetails.eventDate || null,
+          visibility: newSubchapterDetails.visibility,
+        }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        chapter?: ChapterRow;
+      };
+      if (!response.ok || !payload.chapter) {
+        throw new Error(payload.error ?? "Unable to add subchapter.");
       }
+      const created = {
+        ...payload.chapter,
+        photoCount: 0,
+        coverUrl: null,
+        photos: [],
+      } satisfies BuilderSubchapter;
+      setSubchapters((current) => [...current, created]);
+      setSelectedSubchapterId(created.id);
+      setSubchapterDetails(toChapterDetails(created));
+      setIsCreatingSubchapter(false);
+    } catch (error) {
+      setSubchapterError(
+        error instanceof Error ? error.message : "Unable to add subchapter.",
+      );
+    } finally {
+      setSubchapterPending(false);
     }
+  }
 
   async function moveSubchapter(subchapterId: string, direction: "up" | "down") {
       const index = subchapters.findIndex((item) => item.id === subchapterId);
@@ -449,7 +661,7 @@ export default function ChapterBuilder({
       setSubchapters(next);
       try {
         const response = await fetch(
-          `/api/dashboard/chapters/${chapter.id}/subchapters/reorder`,
+          `/api/dashboard/chapters/${chapterId}/subchapters/reorder`,
           {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
@@ -464,7 +676,128 @@ export default function ChapterBuilder({
         setSubchapterError(
           error instanceof Error ? error.message : "Unable to reorder subchapters.",
         );
+      }
+  }
+
+  function selectSubchapter(subchapter: BuilderSubchapter) {
+    setSelectedSubchapterId(subchapter.id);
+    setSubchapterDetails(toChapterDetails(subchapter));
+    setIsCreatingSubchapter(false);
+    setConfirmingSubchapterDelete(false);
+  }
+
+  async function deleteSelectedSubchapter() {
+      if (!selectedSubchapter) return;
+      const response = await fetch(
+        `/api/dashboard/chapters/${selectedSubchapter.id}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) throw new Error(await responseError(response));
+      setSubchapters((current) =>
+        current.filter((item) => item.id !== selectedSubchapter.id),
+      );
+      const next = subchapters.find((item) => item.id !== selectedSubchapter.id);
+      setSelectedSubchapterId(next?.id ?? null);
+      setSubchapterDetails(next ? toChapterDetails(next) : null);
+      setConfirmingSubchapterDelete(false);
+  }
+
+  function updateSelectedSubPhotos(
+    updater: (photos: BuilderPhoto[]) => BuilderPhoto[],
+  ) {
+    if (!selectedSubchapterId) return;
+    setSubchapters((current) =>
+      current.map((subchapter) =>
+        subchapter.id === selectedSubchapterId
+          ? {
+              ...subchapter,
+              photos: updater(subchapter.photos),
+              photoCount: updater(subchapter.photos).length,
+            }
+          : subchapter,
+      ),
+    );
+  }
+
+  async function saveSubchapterDetails() {
+    if (!selectedSubchapter || !subchapterDetails) return;
+    setDetailsStatus("saving");
+    const response = await fetch(
+      `/api/dashboard/chapters/${selectedSubchapter.id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(subchapterDetails),
+      },
+    );
+    const payload = (await response.json()) as {
+      error?: string;
+      chapter?: ChapterRow;
+    };
+    if (!response.ok || !payload.chapter) {
+      setDetailsStatus("idle");
+      throw new Error(payload.error ?? "Unable to save subchapter.");
     }
+    const saved = payload.chapter;
+    setSubchapters((current) =>
+      current.map((subchapter) =>
+        subchapter.id === saved.id ? { ...subchapter, ...saved } : subchapter,
+      ),
+    );
+    setSubchapterDetails(toChapterDetails(saved));
+    setDetailsStatus("saved");
+  }
+
+  async function mutateSubchapterPhoto(
+    action: "caption" | "cover" | "delete",
+    photoId: string,
+    caption = "",
+  ) {
+    if (!selectedSubchapter) return;
+    const path =
+      action === "cover"
+        ? `/api/dashboard/chapters/${selectedSubchapter.id}/cover`
+        : `/api/dashboard/chapters/${selectedSubchapter.id}/photos/${photoId}`;
+    const response = await fetch(path, {
+      method: action === "delete" ? "DELETE" : "PATCH",
+      headers: action === "delete" ? undefined : { "Content-Type": "application/json" },
+      body:
+        action === "delete"
+          ? undefined
+          : JSON.stringify(
+              action === "cover"
+                ? { photoId }
+                : { caption: caption.trim() || null },
+            ),
+    });
+    if (!response.ok) throw new Error(await responseError(response));
+    updateSelectedSubPhotos((photos) => {
+      if (action === "delete") return photos.filter((photo) => photo.id !== photoId);
+      return photos.map((photo) =>
+        photo.id === photoId
+          ? action === "caption"
+            ? { ...photo, caption: caption.trim() || null }
+            : { ...photo, is_cover: true }
+          : action === "cover"
+            ? { ...photo, is_cover: false }
+            : photo,
+      );
+    });
+  }
+
+  async function reorderSubchapterPhotos(nextPhotos: BuilderPhoto[]) {
+    if (!selectedSubchapter) return;
+    const previous = selectedSubchapter.photos;
+    updateSelectedSubPhotos(() => nextPhotos);
+    const response = await fetch(
+      `/api/dashboard/chapters/${selectedSubchapter.id}/photos/reorder`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderedPhotoIds: nextPhotos.map((photo) => photo.id) }),
+      },
+    );
+    if (!response.ok) updateSelectedSubPhotos(() => previous);
   }
 
   return (
@@ -477,9 +810,14 @@ export default function ChapterBuilder({
           </svg>
           <span>hiplah</span>
         </Link>
-        <Link className="builder-view-link" href={`/c/${chapter.share_token}`}>
-          View Chapter
-        </Link>
+        <div className="builder-header-actions">
+          <Link className="builder-back-link" href="/dashboard">← Dashboard</Link>
+          {!isDraft && (
+            <Link className="builder-view-link" href={`/c/${chapterShareToken}`}>
+              View Chapter
+            </Link>
+          )}
+        </div>
       </header>
 
       <section className="builder-title">
@@ -489,205 +827,211 @@ export default function ChapterBuilder({
           </Link>
         )}
         <p className="chapter-kicker">Chapter builder</p>
-        <h1>{savedDetails.title}</h1>
-        {savedDetails.subtitle && <p>{savedDetails.subtitle}</p>}
+        <input
+          className="instant-title-input"
+          aria-label="Chapter title"
+          value={details.title}
+          onChange={(event) => {
+            setDetails((current) => ({ ...current, title: event.target.value }));
+            setDetailsStatus("idle");
+          }}
+          onBlur={() => {
+            if (!isDraft) void saveChapterDetails();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              if (!isDraft) void saveChapterDetails();
+            }
+          }}
+          placeholder="Add a caption..."
+          autoFocus={isDraft}
+        />
+        <input
+          className="instant-subtitle-input"
+          aria-label="Chapter subtitle"
+          value={details.subtitle}
+          onChange={(event) => {
+            setDetails((current) => ({ ...current, subtitle: event.target.value }));
+            setDetailsStatus("idle");
+          }}
+          onBlur={() => {
+            if (!isDraft) void saveChapterDetails();
+          }}
+          placeholder="Set the scene..."
+        />
       </section>
 
-      <section className="chapter-details-editor" aria-labelledby="chapter-details-title">
-        <div className="chapter-details-heading">
-          <div>
-            <p className="chapter-kicker">Chapter settings</p>
-            <h2 id="chapter-details-title">Chapter Details</h2>
-          </div>
-          <span aria-live="polite">
-            {detailsStatus === "saving" && "Saving..."}
-            {detailsStatus === "saved" && !detailsDirty && "Saved"}
-          </span>
-        </div>
-        <form onSubmit={saveChapterDetails}>
-          <div className="form-field chapter-details-title">
-            <label htmlFor="chapter-title">Title</label>
-            <input
-              id="chapter-title"
-              value={details.title}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  title: event.target.value,
-                }));
-                setDetailsStatus("idle");
-              }}
-              maxLength={120}
-              required
-            />
-          </div>
-          <div className="form-field chapter-details-subtitle">
-            <label htmlFor="chapter-subtitle">Subtitle</label>
-            <input
-              id="chapter-subtitle"
-              value={details.subtitle}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  subtitle: event.target.value,
-                }));
-                setDetailsStatus("idle");
-              }}
-              maxLength={300}
-              placeholder="A few words about the chapter"
-            />
-          </div>
-          {!chapter.parent_chapter_id ? (
-            <div className="form-field">
-              <label htmlFor="chapter-country">Country</label>
-              <select
-                id="chapter-country"
-                value={details.country}
-                onChange={(event) => {
+      <div className="builder-detail-actions">
+        {!isDraft && (
+          <button type="button" onClick={() => void copyText(
+            `${window.location.origin}/c/${chapterShareToken}`,
+          )}>Copy Link</button>
+        )}
+      </div>
+
+      <section className="draft-metadata-strip" aria-label="Chapter metadata">
+          <label>
+            Country
+            <select
+              value={details.country}
+              onChange={(event) =>
+                {
                   setDetails((current) => ({
                     ...current,
                     country: event.target.value,
                   }));
                   setDetailsStatus("idle");
-                }}
-              >
-                <option value="">Not set</option>
-                {COUNTRIES.map((country) => (
-                  <option value={country.name} key={country.name}>{country.name}</option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="form-field">
-              <label htmlFor="chapter-city">City</label>
-              <input
-                id="chapter-city"
-                value={details.city}
-                onChange={(event) => {
-                  setDetails((current) => ({ ...current, city: event.target.value }));
-                  setDetailsStatus("idle");
-                }}
-                maxLength={100}
-              />
-            </div>
-          )}
-          <div className="form-field">
-            <label htmlFor="chapter-category">Category</label>
+                }
+              }
+              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
+            >
+              <option value="">Not set</option>
+              {COUNTRIES.map((country) => (
+                <option value={country.name} key={country.name}>{country.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Category
             <select
-              id="chapter-category"
               value={details.category}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  category: event.target.value,
-                }));
-                setDetailsStatus("idle");
-              }}
+              onChange={(event) =>
+                {
+                  setDetails((current) => ({
+                    ...current,
+                    category: event.target.value,
+                  }));
+                  setDetailsStatus("idle");
+                }
+              }
+              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
               <option value="">Not set</option>
               {CHAPTER_CATEGORIES.map((category) => (
                 <option value={category} key={category}>{category}</option>
               ))}
             </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="chapter-event-date">Event date</label>
+          </label>
+          <label>
+            Event Date
             <input
-              id="chapter-event-date"
               type="date"
               value={details.eventDate}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  eventDate: event.target.value,
-                }));
-                setDetailsStatus("idle");
-              }}
+              onChange={(event) =>
+                {
+                  setDetails((current) => ({
+                    ...current,
+                    eventDate: event.target.value,
+                  }));
+                  setDetailsStatus("idle");
+                }
+              }
+              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             />
-          </div>
-          <div className="form-field">
-            <label htmlFor="chapter-visibility">Visibility</label>
+          </label>
+          <label>
+            Visibility
             <select
-              id="chapter-visibility"
               value={details.visibility}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  visibility: event.target.value as ChapterDetails["visibility"],
-                }));
-                setDetailsStatus("idle");
-              }}
+              onChange={(event) =>
+                {
+                  setDetails((current) => ({
+                    ...current,
+                    visibility: event.target.value as ChapterDetails["visibility"],
+                  }));
+                  setDetailsStatus("idle");
+                }
+              }
+              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
               <option value="link_only">Shareable</option>
               <option value="private">Private</option>
             </select>
-          </div>
-          <button
-            type="submit"
-            disabled={!detailsDirty || detailsStatus === "saving"}
-          >
-            {detailsStatus === "saving" ? "Saving..." : "Save Changes"}
-          </button>
-        </form>
+          </label>
+        </section>
+        <span className="builder-save-status" aria-live="polite">
+          {detailsStatus === "saving" && "Saving..."}
+          {detailsStatus === "saved" && !detailsDirty && "Saved"}
+        </span>
         {detailsError && <p className="chapter-details-error" role="alert">{detailsError}</p>}
+
+      <section className="main-chapter-zone" aria-labelledby="main-chapter-photos-title">
+        <h2 className="visually-hidden" id="main-chapter-photos-title">Main chapter photos</h2>
+        <ParentPhotoWorkspace
+          targetChapterId={chapterId}
+          title={details.title}
+          photos={parentPhotos}
+          uploads={parentUploads}
+          compact={subchapters.length > 0}
+          actionError={actionError}
+          coverPhotoId={coverPhotoId}
+          reordering={reordering}
+          draggedPhotoId={draggedPhotoId}
+          onFiles={addFiles}
+          onDragPhoto={setDraggedPhotoId}
+          onDropPhoto={dropPhoto}
+          onSaveCaption={saveCaption}
+          onMove={movePhoto}
+          onSetCover={setCover}
+          onDelete={removePhoto}
+        />
       </section>
 
-      {!chapter.parent_chapter_id && (
-        <section className="builder-subchapters" aria-labelledby="subchapters-title">
+      <section className="subchapters-zone" aria-labelledby="subchapters-heading-zone">
+        <div className="subchapters-zone-heading">
+          <h2 id="subchapters-heading-zone">
+            Subchapters
+            {subchapters.length === 0 && <InfoTooltip align="left" />}
+          </h2>
+          {subchapters.length === 0 && (
+            <button type="button" onClick={() => setIsCreatingSubchapter(true)}>+ Add subchapter</button>
+          )}
+        </div>
+        {subchapters.length === 0 && isCreatingSubchapter && (
+          <EditorialSubchapterForm
+            details={newSubchapterDetails}
+            onChange={setNewSubchapterDetails}
+            pending={subchapterPending}
+            onSubmit={createSubchapter}
+            onCancel={() => setIsCreatingSubchapter(false)}
+          />
+        )}
+
+      <div className={`builder-workspace ${subchapters.length ? "builder-workspace-split" : ""}`}>
+      {!chapter.parent_chapter_id && subchapters.length > 0 && (
+        <aside className="builder-subchapters" aria-labelledby="subchapters-title">
           <div className="builder-subchapters-heading">
             <div>
               <p className="chapter-kicker">Chapter structure</p>
-              <h2 id="subchapters-title">Subchapters</h2>
+              <h2 id="subchapters-title">
+                Subchapters <InfoTooltip align="left" />
+              </h2>
             </div>
             <span>{subchapters.length}</span>
           </div>
-          <form onSubmit={addSubchapter} className="subchapter-form">
-            <label>
-              Title
-              <input name="title" maxLength={120} required placeholder="Day 1 · Arrival" />
-            </label>
-            <label>
-              City
-              <input name="city" maxLength={100} placeholder="City" />
-            </label>
-            <label>
-              Category
-              <select name="category" defaultValue="">
-                <option value="">Not set</option>
-                {CHAPTER_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Event date
-              <input name="eventDate" type="date" />
-            </label>
-            <button type="submit" disabled={subchapterPending}>
-              {subchapterPending ? "Adding..." : "+ Add Subchapter"}
-            </button>
-          </form>
           {subchapterError && <p className="builder-error" role="alert">{subchapterError}</p>}
           <div className="subchapter-list">
             {subchapters.map((subchapter, index) => (
-              <article className="subchapter-card" key={subchapter.id}>
-                <div className="subchapter-cover">
-                  {subchapter.coverUrl && (
-                    <Image src={subchapter.coverUrl} alt="" fill unoptimized />
-                  )}
-                </div>
-                <div className="subchapter-copy">
-                  <h3>{subchapter.title}</h3>
-                  <div className="subchapter-meta">
-                    {subchapter.city && <span>{subchapter.city}</span>}
-                    {subchapter.category && <span>{subchapter.category}</span>}
-                    <span>{subchapter.photoCount} {subchapter.photoCount === 1 ? "photo" : "photos"}</span>
-                  </div>
-                  <Link href={`/dashboard/chapters/${subchapter.id}`}>
-                    Open / Add Photos →
-                  </Link>
-                </div>
-                <div className="subchapter-order">
+              <article
+                className={`subchapter-card ${selectedSubchapterId === subchapter.id ? "subchapter-card-active" : ""}`}
+                key={subchapter.id}
+                onClick={() => selectSubchapter(subchapter)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    selectSubchapter(subchapter);
+                  }
+                }}
+                role="button"
+                tabIndex={0}
+              >
+                <span className="subchapter-copy">
+                  <strong>{subchapter.title}</strong>
+                  {subchapter.city && <small>{subchapter.city}</small>}
+                  <small>{subchapter.photoCount} {subchapter.photoCount === 1 ? "photo" : "photos"}</small>
+                </span>
+                <span className="subchapter-order">
                   <button
                     type="button"
                     disabled={index === 0}
@@ -700,109 +1044,94 @@ export default function ChapterBuilder({
                     onClick={() => moveSubchapter(subchapter.id, "down")}
                     aria-label={`Move ${subchapter.title} down`}
                   >↓</button>
-                </div>
+                </span>
               </article>
             ))}
           </div>
-        </section>
-      )}
-
-      <section
-        className={`upload-dropzone ${dragging ? "upload-dropzone-active" : ""}`}
-        onDragEnter={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-            setDragging(false);
-          }
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          void addFiles(Array.from(event.dataTransfer.files));
-        }}
-      >
-        <input
-          id="photo-upload"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
-          disabled={chapterFull}
-          multiple
-          onChange={(event) => {
-            void addFiles(Array.from(event.currentTarget.files ?? []));
-            event.currentTarget.value = "";
-          }}
-        />
-        <label htmlFor="photo-upload">
-          <span>Drop your photographs here</span>
-          <small>
-            {orderedPhotos.length} / {MAX_PHOTOS_PER_CHAPTER} photos · JPEG, PNG, WebP, HEIC, or HEIF
-          </small>
-          {chapterFull ? (
-            <b>This chapter is full</b>
-          ) : (
-          <b>Choose Photos</b>
-          )}
-        </label>
-      </section>
-
-      {uploads.length > 0 && (
-        <section className="upload-queue" aria-label="Upload progress" aria-live="polite">
-          {uploads.map((upload) => (
-            <div className="upload-queue-item" key={upload.id}>
-              <div>
-                <strong>{upload.name}</strong>
-                <span>
-                  {upload.stage === "queued" && "Waiting to upload..."}
-                  {upload.stage === "converting" && upload.message}
-                  {upload.stage === "uploading" && `Uploading ${upload.progress}%`}
-                  {upload.stage === "processing" && "Creating WebP editions..."}
-                  {upload.stage === "complete" && upload.message}
-                  {upload.stage === "error" && upload.message}
-                </span>
-              </div>
-              <div className={`upload-progress upload-progress-${upload.stage}`}>
-                <span style={{ width: `${upload.stage === "complete" ? 100 : upload.progress}%` }} />
-              </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      {actionError && <p className="builder-error" role="alert">{actionError}</p>}
-
-      <section className="builder-photo-grid" aria-label="Chapter photos">
-        {orderedPhotos.length === 0 ? (
-          <div className="builder-empty">
-            <p>No photos in this chapter yet.</p>
-            <span>Add a few photographs to begin arranging the story.</span>
+          <div className="subchapter-add-control">
+            <button
+              type="button"
+              className="subchapter-add-button"
+              onClick={() => setIsCreatingSubchapter((current) => !current)}
+            >
+              {isCreatingSubchapter ? "Close" : "+ Add subchapter"}
+            </button>
           </div>
-        ) : (
-          orderedPhotos.map((photo, index) => (
-            <PhotoManagerCard
-              key={photo.id}
-              photo={photo}
-              index={index}
-              total={orderedPhotos.length}
-              cover={coverPhotoId === photo.id}
-              reordering={reordering}
-              dragging={draggedPhotoId === photo.id}
-              onDragStart={() => setDraggedPhotoId(photo.id)}
-              onDragEnd={() => setDraggedPhotoId(null)}
-              onDrop={() => dropPhoto(photo.id)}
-              onSaveCaption={(caption) => saveCaption(photo.id, caption)}
-              onMove={(direction) => movePhoto(photo.id, direction)}
-              onSetCover={() => setCover(photo.id)}
-              onDelete={() => removePhoto(photo.id)}
-            />
-          ))
-        )}
+        </aside>
+      )}
+
+      <div className="builder-canvas">
+      {isCreatingSubchapter && (
+        <EditorialSubchapterForm
+          details={newSubchapterDetails}
+          onChange={setNewSubchapterDetails}
+          pending={subchapterPending}
+          onSubmit={createSubchapter}
+          onCancel={() => setIsCreatingSubchapter(false)}
+        />
+      )}
+      {!isCreatingSubchapter && selectedSubchapter && subchapterDetails && (
+        <div className="active-section-bar">
+          <div>
+            <strong>{selectedSubchapter.title}</strong>
+            <span>{[selectedSubchapter.city, selectedSubchapter.category, selectedSubchapter.event_date].filter(Boolean).join(" · ")}</span>
+          </div>
+          <div className="active-section-actions">
+            <button type="button" onClick={() => void copyText(`${window.location.origin}/c/${selectedSubchapter.share_token}`)}>
+              Copy Link
+            </button>
+            {!confirmingSubchapterDelete ? (
+              <button type="button" onClick={() => setConfirmingSubchapterDelete(true)}>
+                Delete
+              </button>
+            ) : (
+              <>
+                <button type="button" onClick={() => void deleteSelectedSubchapter()}>
+                  Confirm Delete
+                </button>
+                <button type="button" onClick={() => setConfirmingSubchapterDelete(false)}>
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {!isCreatingSubchapter && selectedSubchapter && subchapterDetails && (
+        <SubchapterEditor
+          details={subchapterDetails}
+          onChange={setSubchapterDetails}
+          onSave={() => void saveSubchapterDetails()}
+          photos={selectedSubchapter.photos}
+          targetChapterId={selectedSubchapter.id}
+          uploads={subchapterUploads[selectedSubchapter.id] ?? []}
+          onFiles={addFiles}
+          onSaveCaption={(photoId, caption) => mutateSubchapterPhoto("caption", photoId, caption)}
+          onSetCover={(photoId) => mutateSubchapterPhoto("cover", photoId)}
+          onDelete={(photoId) => mutateSubchapterPhoto("delete", photoId)}
+          onReorder={reorderSubchapterPhotos}
+        />
+      )}
+      </div>
+      </div>
       </section>
 
-      <section className="chapter-danger-zone" aria-label="Chapter danger zone">
+      <div className="builder-bottom-actions">
+        {isDraft ? (
+          <button
+            type="button"
+            onClick={() => {
+              void saveChapterDetails();
+            }}
+          >
+            Create &amp; Save
+          </button>
+        ) : (
+          <Link href={`/c/${chapterShareToken}`}>Done &amp; View Chapter</Link>
+        )}
+      </div>
+
+      {!isDraft && <section className="chapter-danger-zone" aria-label="Chapter danger zone">
         <div>
           <h2>Delete chapter</h2>
           <p>Removes this chapter and all stored photo versions.</p>
@@ -835,8 +1164,80 @@ export default function ChapterBuilder({
             </button>
           </div>
         )}
-      </section>
+      </section>}
     </main>
+  );
+}
+
+function ParentPhotoWorkspace({
+  targetChapterId,
+  title,
+  photos,
+  uploads,
+  compact,
+  actionError,
+  coverPhotoId,
+  reordering,
+  draggedPhotoId,
+  onFiles,
+  onDragPhoto,
+  onDropPhoto,
+  onSaveCaption,
+  onMove,
+  onSetCover,
+  onDelete,
+}: {
+  targetChapterId: string;
+  title: string;
+  photos: BuilderPhoto[];
+  uploads: UploadStatus[];
+  compact: boolean;
+  actionError: string;
+  coverPhotoId: string | null;
+  reordering: boolean;
+  draggedPhotoId: string | null;
+  onFiles: (files: File[], targetChapterId: string) => void;
+  onDragPhoto: (photoId: string | null) => void;
+  onDropPhoto: (photoId: string) => void;
+  onSaveCaption: (photoId: string, caption: string) => Promise<void>;
+  onMove: (photoId: string, direction: "up" | "down") => void;
+  onSetCover: (photoId: string) => Promise<void>;
+  onDelete: (photoId: string) => Promise<void>;
+}) {
+  return (
+    <>
+      <PhotoDropzone
+        targetChapterId={targetChapterId}
+        targetTitle={title}
+        photoCount={photos.length}
+        uploads={uploads}
+        onFiles={onFiles}
+        compact={compact}
+      />
+      {actionError && <p className="builder-error" role="alert">{actionError}</p>}
+      {photos.length > 0 && (
+        <section className="builder-photo-grid" aria-label="Main chapter photos">
+          {photos.map((photo, index) => (
+            <PhotoManagerCard
+              key={photo.id}
+              photo={photo}
+              index={index}
+              total={photos.length}
+              cover={coverPhotoId === photo.id}
+              reordering={reordering}
+              dragging={draggedPhotoId === photo.id}
+              onDragStart={() => onDragPhoto(photo.id)}
+              onDragEnd={() => onDragPhoto(null)}
+              onDrop={() => onDropPhoto(photo.id)}
+              onSaveCaption={(caption) => onSaveCaption(photo.id, caption)}
+              onMove={(direction) => onMove(photo.id, direction)}
+              onSetCover={() => onSetCover(photo.id)}
+              onDelete={() => onDelete(photo.id)}
+            />
+          ))}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -884,6 +1285,7 @@ function PhotoManagerCard({
     } catch {
       setCaptionStatus("error");
     }
+
   }
 
   async function deletePhoto() {
@@ -1012,6 +1414,195 @@ function PhotoManagerCard({
   );
 }
 
+function InfoTooltip({ align = "left" }: { align?: "left" | "right" }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  return (
+    <span className="info-tooltip" ref={rootRef}>
+      <button
+        type="button"
+        aria-label="About chapters and subchapters"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((current) => !current);
+        }}
+      >
+        i
+      </button>
+      <span
+        className={`info-tooltip-card info-tooltip-card-${align}`}
+        role="tooltip"
+        data-open={open}
+      >
+        <strong>Chapters and Subchapters</strong>
+        <span>
+          Use a chapter for a full trip, event, or collection. Add subchapters
+          to organize it by day, city, or stop so
+          photos stay easy to browse and share through one link.
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function toChapterDetails(chapter: ChapterRow): ChapterDetails {
+  return {
+    title: chapter.title,
+    subtitle: chapter.subtitle ?? "",
+    eventDate: chapter.event_date ?? "",
+    visibility: chapter.visibility,
+    country: chapter.country ?? "",
+    city: chapter.city ?? "",
+    category: chapter.category ?? "",
+  };
+}
+
+function EditorialSubchapterForm({
+  details,
+  onChange,
+  pending,
+  onSubmit,
+  onCancel,
+}: {
+  details: ChapterDetails;
+  onChange: (details: ChapterDetails) => void;
+  pending: boolean;
+  onSubmit: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="editorial-subchapter-card">
+      <input
+        className="instant-title-input"
+        value={details.title}
+        onChange={(event) => onChange({ ...details, title: event.target.value })}
+        placeholder="Name this subchapter..."
+        autoFocus
+      />
+      <input
+        className="instant-subtitle-input"
+        value={details.subtitle}
+        onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
+        placeholder="Set the scene..."
+      />
+      <div className="subchapter-metadata-grid">
+        <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
+        <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} /></label>
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="link_only">Shareable</option><option value="private">Private</option></select></label>
+      </div>
+      <div className="subchapter-form-actions">
+        <button type="button" disabled={pending || !details.title.trim()} onClick={() => void onSubmit()}>{pending ? "Creating..." : "Create Subchapter"}</button>
+        <button type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+function SubchapterEditor({
+  targetChapterId,
+  details,
+  onChange,
+  onSave,
+  photos,
+  uploads,
+  onFiles,
+  onSaveCaption,
+  onSetCover,
+  onDelete,
+  onReorder,
+}: {
+  targetChapterId: string;
+  details: ChapterDetails;
+  onChange: (details: ChapterDetails) => void;
+  onSave: () => void;
+  photos: BuilderPhoto[];
+  uploads: UploadStatus[];
+  onFiles: (files: File[], targetChapterId: string) => void;
+  onSaveCaption: (photoId: string, caption: string) => Promise<void>;
+  onSetCover: (photoId: string) => Promise<void>;
+  onDelete: (photoId: string) => Promise<void>;
+  onReorder: (photos: BuilderPhoto[]) => Promise<void>;
+}) {
+  return (
+    <div className="active-subchapter-editor">
+      <input
+        className="instant-title-input"
+        value={details.title}
+        onChange={(event) => onChange({ ...details, title: event.target.value })}
+        onBlur={onSave}
+        placeholder="Name this subchapter..."
+      />
+      <input
+        className="instant-subtitle-input"
+        value={details.subtitle}
+        onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
+        onBlur={onSave}
+        placeholder="Set the scene..."
+      />
+      <div className="subchapter-metadata-grid">
+        <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
+        <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} onBlur={onSave} /></label>
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="link_only">Shareable</option><option value="private">Private</option></select></label>
+      </div>
+      <PhotoDropzone
+        targetChapterId={targetChapterId}
+        targetTitle={details.title}
+        photoCount={photos.length}
+        uploads={uploads}
+        onFiles={onFiles}
+      />
+      <section className="builder-photo-grid" aria-label="Subchapter photos">
+        {photos.length === 0 ? (
+          <div className="builder-empty"><p>No photos in this subchapter yet.</p><span>Add a few photographs to begin arranging this subchapter.</span></div>
+        ) : photos.map((photo, index) => (
+          <PhotoManagerCard
+            key={photo.id}
+            photo={photo}
+            index={index}
+            total={photos.length}
+            cover={photo.is_cover}
+            reordering={false}
+            dragging={false}
+            onDragStart={() => {}}
+            onDragEnd={() => {}}
+            onDrop={() => {}}
+            onSaveCaption={(caption) => onSaveCaption(photo.id, caption)}
+            onMove={(direction) => {
+              const target = index + (direction === "up" ? -1 : 1);
+              if (target < 0 || target >= photos.length) return;
+              const next = [...photos];
+              [next[index], next[target]] = [next[target], next[index]];
+              void onReorder(next);
+            }}
+            onSetCover={() => onSetCover(photo.id)}
+            onDelete={() => onDelete(photo.id)}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
 function putWithProgress(
   uploadUrl: string,
   file: File,
@@ -1040,6 +1631,21 @@ async function responseError(response: Response) {
   return payload?.error ?? `Request failed (${response.status}).`;
 }
 
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = value;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    textarea.remove();
+  }
+}
+
 function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
   return (
     left.title === right.title &&
@@ -1049,5 +1655,30 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.country === right.country &&
     left.city === right.city &&
     left.category === right.category
+  );
+}
+
+function mergeChapterPhotos(
+  current: BuilderPhoto[],
+  incoming: BuilderPhoto[],
+  targetChapterId: string,
+) {
+  const matchingCurrent = current.filter(
+    (photo) => photo.chapter_id === targetChapterId,
+  );
+  const localPhotos = new Map(
+    matchingCurrent.map((photo) => [photo.id, photo]),
+  );
+  const synced = incoming
+    .filter((photo) => photo.chapter_id === targetChapterId)
+    .map((photo) => {
+      const existing = localPhotos.get(photo.id);
+      return existing ? { ...photo, caption: existing.caption } : photo;
+    });
+  const syncedIds = new Set(synced.map((photo) => photo.id));
+  return [...synced, ...matchingCurrent.filter((photo) => !syncedIds.has(photo.id))].sort(
+    (left, right) =>
+      left.sort_order - right.sort_order ||
+      left.created_at.localeCompare(right.created_at),
   );
 }

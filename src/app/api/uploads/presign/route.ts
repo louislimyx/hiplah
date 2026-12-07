@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   const { data: chapter } = await supabase
     .from("chapters")
     .select("id")
-    .eq("id", input.chapterId)
+    .eq("id", input.targetChapterId)
     .eq("owner_id", user.id)
     .maybeSingle();
   if (!chapter) {
@@ -93,18 +93,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const originalKey = `chapters/${input.chapterId}/originals/${randomUUID()}.${extension}`;
+  const originalKey = `chapters/${input.targetChapterId}/originals/${randomUUID()}.${extension}`;
   const uploadUrl = await generatePresignedPutUrl(originalKey, input.contentType);
   return NextResponse.json({ uploadUrl, originalKey });
 }
 
 function isPresignInput(
   input: unknown,
-): input is { chapterId: string; contentType: string; fileSize: number; filename: string } {
+): input is {
+  targetChapterId: string;
+  contentType: string;
+  fileSize: number;
+  filename: string;
+} {
   if (!input || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
   return (
-    typeof value.chapterId === "string" &&
+    typeof value.targetChapterId === "string" &&
     typeof value.contentType === "string" &&
     typeof value.fileSize === "number" &&
     typeof value.filename === "string"
