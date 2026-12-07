@@ -828,7 +828,7 @@ export default function ChapterBuilder({
         )}
         <p className="chapter-kicker">Chapter builder</p>
         <input
-          className="instant-title-input"
+          className="instant-title-input main-chapter-title-input"
           aria-label="Chapter title"
           value={details.title}
           onChange={(event) => {
@@ -988,16 +988,6 @@ export default function ChapterBuilder({
             <button type="button" onClick={() => setIsCreatingSubchapter(true)}>+ Add subchapter</button>
           )}
         </div>
-        {subchapters.length === 0 && isCreatingSubchapter && (
-          <EditorialSubchapterForm
-            details={newSubchapterDetails}
-            onChange={setNewSubchapterDetails}
-            pending={subchapterPending}
-            onSubmit={createSubchapter}
-            onCancel={() => setIsCreatingSubchapter(false)}
-          />
-        )}
-
       <div className={`builder-workspace ${subchapters.length ? "builder-workspace-split" : ""}`}>
       {!chapter.parent_chapter_id && subchapters.length > 0 && (
         <aside className="builder-subchapters" aria-labelledby="subchapters-title">
@@ -1491,7 +1481,7 @@ function EditorialSubchapterForm({
   return (
     <div className="editorial-subchapter-card">
       <input
-        className="instant-title-input"
+        className="instant-title-input subchapter-title-input"
         value={details.title}
         onChange={(event) => onChange({ ...details, title: event.target.value })}
         placeholder="Name this subchapter..."
@@ -1545,7 +1535,7 @@ function SubchapterEditor({
   return (
     <div className="active-subchapter-editor">
       <input
-        className="instant-title-input"
+        className="instant-title-input subchapter-title-input"
         value={details.title}
         onChange={(event) => onChange({ ...details, title: event.target.value })}
         onBlur={onSave}

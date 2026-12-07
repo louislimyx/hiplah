@@ -23,6 +23,8 @@ export default function DashboardClient({
   usageLabel: string;
 }) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -30,8 +32,24 @@ export default function DashboardClient({
   const regions = [...new Set(chapters.map((chapter) => chapter.region).filter(Boolean))].sort();
   const countries = [...new Set(chapters.map((chapter) => chapter.country).filter(Boolean))].sort();
   const categories = [...new Set(chapters.map((chapter) => chapter.category).filter(Boolean))].sort();
-  const filtersActive = Boolean(regionFilter || countryFilter || categoryFilter);
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const activeFilterCount =
+    Number(Boolean(searchQuery.trim())) +
+    Number(Boolean(regionFilter)) +
+    Number(Boolean(countryFilter)) +
+    Number(Boolean(categoryFilter)) +
+    Number(sortBy !== "event-newest");
+  const filtersActive = activeFilterCount > 0;
   const filteredChapters = chapters
+    .filter((chapter) => {
+      if (!normalizedSearch) return true;
+      return [
+        chapter.title,
+        chapter.subtitle,
+        chapter.country,
+        chapter.city,
+      ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
+    })
     .filter((chapter) => !regionFilter || chapter.region === regionFilter)
     .filter((chapter) => !countryFilter || chapter.country === countryFilter)
     .filter((chapter) => !categoryFilter || chapter.category === categoryFilter)
@@ -51,6 +69,14 @@ export default function DashboardClient({
       setCopiedToken(token);
       window.setTimeout(() => setCopiedToken(null), 1800);
     }
+  }
+
+  function resetFilters() {
+    setSearchQuery("");
+    setRegionFilter("");
+    setCountryFilter("");
+    setCategoryFilter("");
+    setSortBy("event-newest");
   }
 
   return (
@@ -73,6 +99,7 @@ export default function DashboardClient({
         <section className="dashboard-title">
           <p className="chapter-kicker">Creator dashboard</p>
           <h1>Your chapters</h1>
+          <p className="dashboard-mobile-usage">{usageLabel}</p>
         </section>
         {chapters.length >= MAX_CHAPTERS_PER_USER ? (
           <span className="new-chapter-limit">Chapter limit reached</span>
@@ -85,44 +112,86 @@ export default function DashboardClient({
       </div>
 
       {chapters.length > 0 && (
-        <section className="chapter-filter-bar" aria-label="Filter and sort chapters">
-          <label>
-            Region
-            <select value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}>
-              <option value="">All</option>
-              {regions.map((region) => <option key={region} value={region!}>{region}</option>)}
-            </select>
-          </label>
-          <label>
-            Country
-            <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}>
-              <option value="">All</option>
-              {countries.map((country) => <option key={country} value={country!}>{country}</option>)}
-            </select>
-          </label>
-          <label>
-            Category
-            <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-              <option value="">All</option>
-              {categories.map((category) => <option key={category} value={category!}>{category}</option>)}
-            </select>
-          </label>
-          <label>
-            Sort
-            <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
-              <option value="event-newest">Event Date (Newest)</option>
-              <option value="event-oldest">Event Date (Oldest)</option>
-              <option value="created">Recently Created</option>
-            </select>
-          </label>
-          {filtersActive && (
-            <button type="button" onClick={() => {
-              setRegionFilter("");
-              setCountryFilter("");
-              setCategoryFilter("");
-            }}>Clear</button>
+        <div className="dashboard-filters">
+          <div className="dashboard-filter-toolbar">
+            <button
+              className="dashboard-filter-toggle"
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls="dashboard-filter-panel"
+              onClick={() => setFiltersOpen((current) => !current)}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3 5h14M5.5 10h9M8 15h4" />
+              </svg>
+              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </button>
+            {filtersActive && (
+              <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
+                Reset
+              </button>
+            )}
+            <span className="dashboard-filter-count">
+              {filteredChapters.length} {filteredChapters.length === 1 ? "chapter" : "chapters"}
+            </span>
+          </div>
+          {filtersOpen && (
+            <section
+              className="chapter-filter-panel"
+              id="dashboard-filter-panel"
+              aria-label="Filter and sort chapters"
+            >
+              <div className="chapter-filter-bar">
+                <label className="chapter-search-field">
+                  Search
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Search chapters..."
+                  />
+                </label>
+                <label>
+                  Region
+                  <select value={regionFilter} onChange={(event) => setRegionFilter(event.target.value)}>
+                    <option value="">All</option>
+                    {regions.map((region) => <option key={region} value={region!}>{region}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Country
+                  <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}>
+                    <option value="">All</option>
+                    {countries.map((country) => <option key={country} value={country!}>{country}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Category
+                  <select value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+                    <option value="">All</option>
+                    {categories.map((category) => <option key={category} value={category!}>{category}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Sort
+                  <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                    <option value="event-newest">Event Date (Newest)</option>
+                    <option value="event-oldest">Event Date (Oldest)</option>
+                    <option value="created">Recently Created</option>
+                  </select>
+                </label>
+              </div>
+              <div className="chapter-filter-panel-footer">
+                <span>
+                  {filteredChapters.length === 0
+                    ? "No chapters match your filters"
+                    : `${filteredChapters.length} ${filteredChapters.length === 1 ? "chapter" : "chapters"} shown`}
+                </span>
+                <button type="button" onClick={() => setFiltersOpen(false)}>Done</button>
+              </div>
+            </section>
           )}
-        </section>
+        </div>
       )}
 
       <section className="chapter-list dashboard-card-grid" aria-label="Your chapters">
@@ -134,60 +203,64 @@ export default function DashboardClient({
           ) : (
             filteredChapters.map((chapter) => (
               <article className="chapter-card" key={chapter.id}>
-                <Link className="chapter-card-cover" href={`/c/${chapter.share_token}`} aria-label={`View ${chapter.title}`}>
-                  {chapter.coverUrl ? (
-                    <Image
-                      src={chapter.coverUrl}
-                      alt=""
-                      fill
-                      sizes="(min-width: 1280px) 28vw, (min-width: 720px) 45vw, 100vw"
-                      unoptimized
-                    />
-                  ) : (
-                    <span className="chapter-cover-placeholder">
-                      <span aria-hidden="true">◇</span>
-                      No photos yet
-                    </span>
-                  )}
-                </Link>
-                <div className="chapter-card-body">
-                  <Link className="chapter-card-title" href={`/c/${chapter.share_token}`}>
-                    <h2>{chapter.title}</h2>
-                  </Link>
-                  {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
-                  {(chapter.country || chapter.category) && (
-                    <div className="chapter-taxonomy">
-                      {chapter.country && <span>{chapter.country}</span>}
-                      {chapter.category && <span>{chapter.category}</span>}
-                    </div>
-                  )}
-                  <div className="chapter-card-meta">
-                    <span className="visibility-badge">
-                      {chapter.visibility === "link_only" ? "Shareable" : "Private"}
-                    </span>
-                    {chapter.event_date ? (
-                    <time dateTime={chapter.event_date}>
-                      {new Date(`${chapter.event_date}T00:00:00`).toLocaleDateString("en", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </time>
+                <div className="chapter-card-main">
+                  <Link className="chapter-card-cover" href={`/c/${chapter.share_token}`} aria-label={`View ${chapter.title}`}>
+                    {chapter.coverUrl ? (
+                      <Image
+                        src={chapter.coverUrl}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1280px) 28vw, (min-width: 720px) 45vw, 112px"
+                        unoptimized
+                      />
                     ) : (
-                      <span>Undated</span>
+                      <span className="chapter-cover-placeholder">
+                        <span aria-hidden="true">◇</span>
+                        <span className="chapter-cover-placeholder-copy">No photos yet</span>
+                      </span>
                     )}
-                    <span>{chapter.photoCount} {chapter.photoCount === 1 ? "photo" : "photos"}</span>
-                    {chapter.subchapterCount > 0 && (
-                      <span>{chapter.subchapterCount} {chapter.subchapterCount === 1 ? "subchapter" : "subchapters"}</span>
+                  </Link>
+                  <div className="chapter-card-body">
+                    <Link className="chapter-card-title" href={`/c/${chapter.share_token}`}>
+                      <h2>{chapter.title}</h2>
+                    </Link>
+                    {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
+                    <div className="chapter-card-status-row">
+                      <span className="visibility-badge">
+                        {chapter.visibility === "link_only" ? "Shareable" : "Private"}
+                      </span>
+                      {chapter.event_date ? (
+                        <time dateTime={chapter.event_date}>
+                          {new Date(`${chapter.event_date}T00:00:00`).toLocaleDateString("en", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </time>
+                      ) : (
+                        <span>Undated</span>
+                      )}
+                    </div>
+                    <div className="chapter-card-counts">
+                      <span>{chapter.photoCount} {chapter.photoCount === 1 ? "photo" : "photos"}</span>
+                      {chapter.subchapterCount > 0 && (
+                        <span>{chapter.subchapterCount} {chapter.subchapterCount === 1 ? "subchapter" : "subchapters"}</span>
+                      )}
+                      <span>{chapter.view_count} {chapter.view_count === 1 ? "view" : "views"}</span>
+                    </div>
+                    {(chapter.country || chapter.category) && (
+                      <div className="chapter-taxonomy">
+                        {chapter.country && <span>{chapter.country}</span>}
+                        {chapter.category && <span>{chapter.category}</span>}
+                      </div>
                     )}
-                    <span>{chapter.view_count} {chapter.view_count === 1 ? "view" : "views"}</span>
                   </div>
-                  <div className="chapter-card-actions">
-                    <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
-                    <button type="button" onClick={() => copyLink(chapter.share_token)}>
-                      {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
-                    </button>
-                  </div>
+                </div>
+                <div className="chapter-card-actions">
+                  <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
+                  <button type="button" onClick={() => copyLink(chapter.share_token)}>
+                    {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
+                  </button>
                 </div>
               </article>
             ))

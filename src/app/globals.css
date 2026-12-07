@@ -14,12 +14,20 @@
   --font-serif: var(--font-playfair);
 }
 
+.chapter-filter-bar select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .builder-title {
   scroll-margin-top: 96px;
 }
 
 .chapter-filter-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: end;
   gap: 10px;
   margin: 24px 0 18px;
@@ -59,7 +67,8 @@
 
 .chapter-filter-bar label {
   display: grid;
-  min-width: 125px;
+  width: 100%;
+  min-width: 0;
   gap: 5px;
   color: var(--paper-faint);
   font-size: 8px;
@@ -129,9 +138,45 @@
 }
 
 .subchapter-form-actions {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.subchapter-form-actions button {
+  min-height: 36px;
+  padding: 8px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.subchapter-form-actions button:first-child {
+  border: 1px solid #e8dfc8;
+  background: #e8dfc8;
+  color: #121212;
+}
+
+.subchapter-form-actions button:first-child:hover {
+  background: #ded3b8;
+}
+
+.subchapter-form-actions button:last-child {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #181818;
+  color: #d4d4d4;
+}
+
+.subchapter-form-actions button:last-child:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.subchapter-form-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .standalone-subchapter-control {
@@ -1443,6 +1488,18 @@ a:focus-visible,
   padding-block: 6px 10px;
 }
 
+.main-chapter-title-input {
+  min-width: 0;
+  font-size: clamp(1.75rem, 7vw, 3.25rem);
+}
+
+.subchapter-title-input {
+  min-width: 0;
+  font-size: clamp(1.5rem, 6vw, 2.75rem);
+  line-height: 1.25;
+  padding-bottom: 6px;
+}
+
 .instant-subtitle-input {
   margin-top: 12px;
   color: var(--paper-muted);
@@ -1563,6 +1620,9 @@ a:focus-visible,
 
 .subchapter-metadata-grid label {
   display: grid;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
   color: var(--paper-faint);
   font-size: 8px;
@@ -1574,6 +1634,7 @@ a:focus-visible,
 .subchapter-metadata-grid select {
   width: 100%;
   min-width: 0;
+  max-width: 100%;
   height: 38px;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -2312,7 +2373,7 @@ a:focus-visible,
   .subchapter-edit-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .builder-workspace .subchapter-order { display: none; }
   .subchapter-metadata-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .chapter-filter-bar { overflow-x: auto; }
+  .chapter-filter-bar { overflow: visible; }
   .subchapter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .subchapter-form > button { grid-column: 1 / -1; }
 }
@@ -2370,8 +2431,10 @@ a:focus-visible,
   .chapter-details-editor { padding: 18px; }
   .chapter-details-editor form { grid-template-columns: 1fr; }
   .chapter-details-editor form > button { grid-column: auto; }
-  .chapter-filter-bar { align-items: stretch; flex-wrap: wrap; }
-  .chapter-filter-bar label { flex: 1 1 calc(50% - 5px); min-width: 0; }
+  .chapter-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
   .upload-dropzone { min-height: 170px; padding: 20px; }
   .upload-queue-item { grid-template-columns: 1fr; gap: 13px; }
   .builder-photo-grid { grid-template-columns: 1fr; margin-top: 34px; }
@@ -2551,6 +2614,8 @@ a:focus-visible,
   cursor: pointer;
   font-size: 10px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 200ms ease, border-color 200ms ease;
 }
 
@@ -3218,6 +3283,351 @@ a:focus-visible,
     width: 100%;
     aspect-ratio: 16 / 10;
     scroll-snap-align: center;
+  }
+}
+
+.dashboard-mobile-usage {
+  display: none;
+}
+
+.dashboard-filters {
+  margin: 0 0 18px;
+}
+
+.dashboard-filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+
+.dashboard-filter-toggle,
+.dashboard-filter-reset,
+.chapter-filter-panel-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #181818;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.dashboard-filter-toggle {
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--accent-bright);
+}
+
+.dashboard-filter-toggle svg {
+  width: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+.dashboard-filter-reset {
+  min-height: auto;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dashboard-filter-count {
+  margin-left: auto;
+  color: var(--paper-faint);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chapter-filter-panel {
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #181818;
+  animation: panel-in 200ms ease-out both;
+}
+
+.chapter-filter-panel .chapter-filter-bar {
+  grid-template-columns: minmax(220px, 1.5fr) repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chapter-filter-panel .chapter-filter-bar input,
+.chapter-filter-panel .chapter-filter-bar select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #1a1a1a;
+  color: var(--paper-muted);
+  font: inherit;
+  font-size: 10px;
+}
+
+.chapter-filter-panel .chapter-filter-bar input {
+  padding: 0 11px;
+  text-transform: none;
+}
+
+.chapter-filter-panel .chapter-filter-bar input::placeholder {
+  color: var(--paper-faint);
+}
+
+.chapter-filter-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.chapter-filter-panel-footer span {
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.chapter-filter-panel-footer button {
+  padding: 0 13px;
+  color: var(--accent-bright);
+}
+
+.chapter-card-main {
+  min-width: 0;
+}
+
+.chapter-card-status-row,
+.chapter-card-counts {
+  display: flex;
+  align-items: center;
+}
+
+.chapter-card-status-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 19px;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+.chapter-card-status-row time,
+.chapter-card-status-row > span:not(.visibility-badge) {
+  line-height: 1;
+}
+
+.chapter-card-counts {
+  flex-wrap: wrap;
+  gap: 0;
+  margin-top: 9px;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chapter-card-counts > span {
+  display: inline-flex;
+  margin: 0;
+  color: inherit;
+  line-height: 1.4;
+}
+
+.chapter-card-counts > span + span::before {
+  content: "·";
+  margin: 0 7px;
+  color: var(--paper-faint);
+}
+
+.chapter-card .visibility-badge {
+  display: inline-flex;
+  min-height: 0;
+  height: auto;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 10px;
+  line-height: 1;
+}
+
+@media (min-width: 640px) {
+  .dashboard-usage {
+    display: block;
+  }
+}
+
+@media (max-width: 639px) {
+  .dashboard-usage {
+    display: none;
+  }
+
+  .dashboard-mobile-usage {
+    display: block;
+    margin: 8px 0 0;
+    color: var(--paper-faint);
+    font-size: 9px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.03em;
+  }
+
+  .dashboard-filter-toolbar {
+    min-height: 36px;
+  }
+
+  .dashboard-filter-count {
+    font-size: 7px;
+  }
+
+  .chapter-filter-panel {
+    padding: 14px;
+  }
+
+  .chapter-filter-panel .chapter-filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .chapter-search-field {
+    grid-column: 1 / -1;
+  }
+
+  .dashboard-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .dashboard-card-grid .chapter-card {
+    display: block;
+    padding: 0;
+  }
+
+  .chapter-card-main {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    min-height: 112px;
+  }
+
+  .chapter-card-cover {
+    width: 112px;
+    height: 112px;
+    min-height: 112px;
+    aspect-ratio: 1;
+  }
+
+  .chapter-card-cover img {
+    object-fit: cover;
+  }
+
+  .chapter-cover-placeholder {
+    position: absolute;
+    gap: 0;
+  }
+
+  .chapter-cover-placeholder > span {
+    margin: 0;
+    font-size: 24px;
+  }
+
+  .chapter-cover-placeholder-copy {
+    display: none !important;
+  }
+
+  .chapter-card-body {
+    min-width: 0;
+    padding: 13px 13px 10px;
+  }
+
+  .chapter-card-title {
+    display: block;
+    min-width: 0;
+  }
+
+  .chapter-card-title h2 {
+    overflow: hidden;
+    font-size: 18px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chapter-card-subtitle {
+    min-height: 0;
+    margin: 5px 0 0 !important;
+    overflow: hidden;
+    color: var(--paper-muted) !important;
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-line-clamp: 1;
+  }
+
+  .chapter-card-status-row {
+    gap: 8px;
+    margin-top: 9px;
+    font-size: 7px;
+  }
+
+  .chapter-card-counts {
+    display: block;
+    margin-top: 5px;
+    overflow: hidden;
+    font-size: 7px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chapter-card-counts > span {
+    line-height: 1.2;
+  }
+
+  .chapter-card-counts > span + span::before {
+    margin: 0 5px;
+  }
+
+  .chapter-card .chapter-taxonomy {
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 5px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+
+  .chapter-card .chapter-taxonomy span {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 7px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chapter-card-actions {
+    margin: 0;
+    padding: 10px 13px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .chapter-card-actions a,
+  .chapter-card-actions button {
+    min-height: 20px;
+    align-items: center;
+    font-size: 9px;
   }
 }
 
