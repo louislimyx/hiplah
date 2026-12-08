@@ -39,7 +39,7 @@ async function DashboardContent() {
         .order("created_at", { ascending: false }),
       supabase
         .from("profiles")
-        .select("display_name")
+        .select("display_name, username, avatar_key")
         .eq("id", user.id)
         .maybeSingle(),
     ]);
@@ -112,6 +112,11 @@ async function DashboardContent() {
       chapters={dashboardChapters}
       usageLabel={usageLabel}
       displayName={profile?.display_name?.trim() || null}
+      username={profile?.username ?? null}
+      avatarUrl={
+        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
+      }
+      email={user.email ?? null}
     />
   );
 }

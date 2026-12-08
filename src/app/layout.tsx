@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 
@@ -21,6 +21,11 @@ export const metadata: Metadata = {
   ),
   title: "hiplah | Your highlights, in widescreen",
   description,
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "hiplah",
+  },
   openGraph: {
     title: "hiplah | Your highlights, in widescreen",
     description,
@@ -32,6 +37,10 @@ export const metadata: Metadata = {
     title: "hiplah | Your highlights, in widescreen",
     description,
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#121212",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

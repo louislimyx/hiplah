@@ -40,6 +40,13 @@ async function HomeContent() {
             <Link className="landing-secondary" href="/demo">
               View Sample Chapter <span aria-hidden="true">↗</span>
             </Link>
+            <Link className="landing-install" href="/install">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="6.25" y="2.75" width="7.5" height="14.5" rx="1.5" />
+                <path d="M9 14.75h2" />
+              </svg>
+              Install on Mobile
+            </Link>
           </div>
         </section>
 
@@ -81,6 +88,7 @@ async function HomeContent() {
         </div>
         <nav aria-label="Footer">
           <Link href="/about">About</Link>
+          <Link href="/install">Install</Link>
           <Link href="/terms">Terms &amp; Conditions</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/login">Sign in</Link>

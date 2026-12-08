@@ -3,10 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { signOut } from "@/app/actions/auth";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
+import ProfileMenu from "@/components/ProfileMenu";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -20,10 +20,16 @@ export default function DashboardClient({
   chapters,
   usageLabel,
   displayName,
+  username,
+  avatarUrl,
+  email,
 }: {
   chapters: DashboardChapter[];
   usageLabel: string;
   displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+  email: string | null;
 }) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -99,10 +105,12 @@ export default function DashboardClient({
         </Link>
         <nav className="dashboard-nav-links" aria-label="Dashboard navigation">
           <span className="dashboard-usage">{usageLabel}</span>
-          <Link className="dashboard-profile-link" href="/dashboard/profile">Profile</Link>
-        <form action={signOut}>
-          <button className="text-button" type="submit">Sign out</button>
-        </form>
+          <ProfileMenu
+            displayName={displayName}
+            username={username}
+            avatarUrl={avatarUrl}
+            email={email}
+          />
         </nav>
       </header>
 
