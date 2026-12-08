@@ -3,9 +3,11 @@ import {
   getAccessibleChapter,
   getChapterPhoto,
   getReactionCounts,
-  reactionEmojis,
+  isUuid,
 } from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { HEART_REACTION } from "@/lib/reactions";
+import { isLinkAccessible } from "@/lib/visibility";
 
 type ReactionInput = {
   photoId?: unknown;
@@ -38,29 +40,28 @@ export async function POST(
     typeof input.visitorId === "string" ? input.visitorId.trim() : "";
   const emoji = input.emoji;
   if (
-    !photoId ||
+    !isUuid(photoId) ||
     !visitorId ||
     visitorId.length > 128 ||
-    !reactionEmojis.includes(
-      emoji as (typeof reactionEmojis)[number],
-    )
+    emoji !== HEART_REACTION
   ) {
     return apiError("Invalid reaction.", 400);
   }
 
   const { shareToken } = await params;
   const { supabase, chapter, chapterIds } = await getAccessibleChapter(shareToken);
-  if (!chapter) return apiError("Chapter not found.", 404);
+  if (!chapter || !isLinkAccessible(chapter.visibility)) {
+    return apiError("Chapter not found.", 404);
+  }
   if (!(await getChapterPhoto(supabase, chapterIds, photoId))) {
     return apiError("Photo not found.", 404);
   }
 
-  const safeEmoji = emoji as (typeof reactionEmojis)[number];
   const { data: existing, error: lookupError } = await supabase
     .from("photo_reactions")
     .select("id")
     .eq("photo_id", photoId)
-    .eq("emoji", safeEmoji)
+    .eq("emoji", HEART_REACTION)
     .eq("visitor_id", visitorId)
     .maybeSingle();
   if (lookupError) return apiError(lookupError.message, 500);
@@ -72,7 +73,7 @@ export async function POST(
         .eq("id", existing.id)
     : await supabase.from("photo_reactions").insert({
         photo_id: photoId,
-        emoji: safeEmoji,
+        emoji: HEART_REACTION,
         visitor_id: visitorId,
       });
   if (result.error) return apiError(result.error.message, 500);

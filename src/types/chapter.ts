@@ -15,6 +15,8 @@ export interface Photo {
   orientation: "landscape" | "portrait";
   isCover: boolean;
   caption: string;
+  width?: number;
+  height?: number;
   exif: ExifData;
 }
 
@@ -30,7 +32,7 @@ export interface GuestNote {
 export interface Reaction {
   id: string;
   photoId: string;
-  emoji: string;
+  emoji: "❤️";
   count: number;
   reacted?: boolean;
 }

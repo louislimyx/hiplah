@@ -6,7 +6,11 @@ export default function DemoPage() {
   return (
     <>
       <Header />
-      <ChapterViewer chapter={mockChapter} eyebrow="SAMPLE CHAPTER" />
+      <ChapterViewer
+        chapter={mockChapter}
+        eyebrow="SAMPLE CHAPTER"
+        isDemo
+      />
     </>
   );
 }

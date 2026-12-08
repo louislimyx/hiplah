@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { HEART_REACTION } from "@/lib/reactions";
 
 interface InteractionInput {
   chapterId: string;
@@ -25,7 +26,9 @@ export async function addInteraction(input: InteractionInput) {
 
   if (!user && !guestName) return { error: "Add your name to leave a note or reaction." };
   if (input.kind === "note" && !body) return { error: "Write a margin note first." };
-  if (input.kind === "reaction" && !emoji) return { error: "Choose an emoji." };
+  if (input.kind === "reaction" && emoji !== HEART_REACTION) {
+    return { error: "Only heart reactions are available." };
+  }
 
   const { error } = await supabase.from("interactions").insert({
     chapter_id: input.chapterId,
@@ -34,7 +37,7 @@ export async function addInteraction(input: InteractionInput) {
     guest_name: user ? null : guestName,
     kind: input.kind,
     body: input.kind === "note" ? body : null,
-    emoji: input.kind === "reaction" ? emoji : null,
+    emoji: input.kind === "reaction" ? HEART_REACTION : null,
   });
 
   if (error) return { error: error.message };

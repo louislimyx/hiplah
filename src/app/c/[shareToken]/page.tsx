@@ -9,6 +9,7 @@ import {
   resolveChapterCover,
 } from "@/lib/data/chapters";
 import { generateMediaUrl } from "@/lib/r2";
+import { HEART_REACTION } from "@/lib/reactions";
 import { createClient } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
@@ -16,7 +17,6 @@ import { isLinkAccessible } from "@/lib/visibility";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
-const reactionChoices = ["❤️", "🔥", "✨", "👏"];
 
 export async function generateMetadata({
   params,
@@ -240,13 +240,13 @@ async function toViewerChapter(
   );
 
   const reactions: Reaction[] = viewerPhotos.flatMap((photo) => {
-    return reactionChoices.map((emoji) => ({
-      id: `${photo.id}-${encodeURIComponent(emoji)}`,
+    return [{
+      id: `${photo.id}-${encodeURIComponent(HEART_REACTION)}`,
       photoId: photo.id,
-      emoji,
+      emoji: HEART_REACTION,
       count: 0,
       reacted: false,
-    }));
+    }];
   });
 
   return {

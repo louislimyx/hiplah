@@ -3,12 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { HEART_REACTION } from "@/lib/reactions";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
 interface ChapterViewerProps {
   chapter: Chapter;
   eyebrow?: string;
   interactionsEnabled?: boolean;
+  isDemo?: boolean;
   isOwner?: boolean;
   shareToken?: string;
   creatorProfile?: {
@@ -151,6 +153,7 @@ export default function ChapterViewer({
   chapter,
   eyebrow = "A visual chapter",
   interactionsEnabled = false,
+  isDemo = false,
   isOwner = false,
   shareToken = "",
   creatorProfile = null,
@@ -203,13 +206,20 @@ export default function ChapterViewer({
     availableSubchapters.find((subchapter) => subchapter.id === activeChapterId) ??
     chapter;
   const activePhoto = activeChapter.photos[activeIndex] ?? activeChapter.photos[0]!;
-  const visibleNotes = interactionsEnabled
+  const visibleNotes = interactionsEnabled || isDemo
     ? notes.filter((note) => note.photoId === activePhoto.id)
     : notes;
   const activeReactions = reactionsByPhoto[activePhoto.id] ?? [];
+  const heartReaction = activeReactions.find(
+    (reaction) => reaction.emoji === HEART_REACTION,
+  ) ?? {
+    emoji: HEART_REACTION,
+    count: 0,
+    reacted: false,
+  };
 
   useEffect(() => {
-    if (!interactionsEnabled || !shareToken) return;
+    if (isDemo || !interactionsEnabled || !shareToken) return;
 
     let cancelled = false;
     const storedVisitorId = window.localStorage.getItem("hiplah_visitor_id");
@@ -231,7 +241,9 @@ export default function ChapterViewer({
         if (!response.ok) throw new Error(payload.error ?? "Unable to load interactions.");
         if (cancelled) return;
         setReactionsByPhoto(
-          isReactionMap(payload.reactions) ? payload.reactions : {},
+          isReactionMap(payload.reactions)
+            ? normalizeReactionMap(payload.reactions)
+            : {},
         );
         setNotes(
           Object.values(payload.notes ?? {}).flatMap((photoNotes) =>
@@ -250,10 +262,10 @@ export default function ChapterViewer({
     return () => {
       cancelled = true;
     };
-  }, [interactionsEnabled, shareToken]);
+  }, [interactionsEnabled, isDemo, shareToken]);
 
   useEffect(() => {
-    if (!shareToken || isOwner) return;
+    if (isDemo || !shareToken || isOwner) return;
     const storageKey = `hiplah_viewed_${shareToken}`;
     if (window.sessionStorage.getItem(storageKey)) return;
     window.sessionStorage.setItem(storageKey, "true");
@@ -262,7 +274,7 @@ export default function ChapterViewer({
     }).then((response) => {
       if (!response.ok) window.sessionStorage.removeItem(storageKey);
     }).catch(() => window.sessionStorage.removeItem(storageKey));
-  }, [isOwner, shareToken]);
+  }, [isDemo, isOwner, shareToken]);
 
   useEffect(() => {
     if (!shareCopied) return;
@@ -355,25 +367,23 @@ export default function ChapterViewer({
     return () => landscapeQuery.removeEventListener("change", enterCinemaWhenLandscape);
   }, []);
 
-  async function toggleReaction(emoji: string) {
-    const current = activeReactions.find((reaction) => reaction.emoji === emoji);
-    if (!current) return;
-    const previous = activeReactions;
-    const optimistic = previous.map((reaction) =>
-      reaction.emoji === emoji
-        ? {
-            ...reaction,
-            reacted: !reaction.reacted,
-            count: Math.max(0, reaction.count + (reaction.reacted ? -1 : 1)),
-          }
-        : reaction,
-    );
+  async function toggleReaction() {
+    const previous = [heartReaction];
+    const optimistic = [{
+      ...heartReaction,
+      reacted: !heartReaction.reacted,
+      count: Math.max(
+        0,
+        heartReaction.count + (heartReaction.reacted ? -1 : 1),
+      ),
+    }];
     setReactionsByPhoto((state) => ({
       ...state,
       [activePhoto.id]: optimistic,
     }));
     setInteractionMessage("");
 
+    if (isDemo) return;
     if (!interactionsEnabled || !shareToken) return;
     if (!visitorIdRef.current) {
       setReactionsByPhoto((state) => ({ ...state, [activePhoto.id]: previous }));
@@ -389,7 +399,7 @@ export default function ChapterViewer({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             photoId: activePhoto.id,
-            emoji,
+            emoji: HEART_REACTION,
             visitorId: visitorIdRef.current,
           }),
         },
@@ -399,7 +409,7 @@ export default function ChapterViewer({
       setReactionsByPhoto((state) => ({
         ...state,
         [activePhoto.id]: Array.isArray(payload.reactions)
-          ? payload.reactions
+          ? normalizeReactions(payload.reactions)
           : previous,
       }));
     } catch (error) {
@@ -411,9 +421,40 @@ export default function ChapterViewer({
   }
 
   async function submitNote(formData: FormData) {
-    if (!interactionsEnabled || !shareToken) return;
-    const body = String(formData.get("body") ?? "");
-    const authorName = String(formData.get("guestName") ?? "");
+    if (!interactionsEnabled && !isDemo) return;
+    const body = String(formData.get("body") ?? "").trim();
+    const authorName = String(formData.get("guestName") ?? "").trim();
+    if (isDemo) {
+      if (!body || !authorName) {
+        setInteractionMessage("Add your name and a note first.");
+        return;
+      }
+      const initials = authorName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0].toUpperCase())
+        .join("");
+      setNotes((current) => [
+        ...current,
+        {
+          id: `demo-note-${window.crypto.randomUUID()}`,
+          photoId: activePhoto.id,
+          author: authorName,
+          initials,
+          body,
+          date: new Date().toLocaleString("en", {
+            day: "numeric",
+            month: "short",
+            hour: "numeric",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+      setNoteBody("");
+      setInteractionMessage("Note added to this demo.");
+      return;
+    }
+    if (!shareToken) return;
     const website = String(formData.get("website") ?? "");
     setInteractionPending(true);
     setInteractionMessage("");
@@ -451,7 +492,7 @@ export default function ChapterViewer({
   }
 
   async function deleteNote(noteId: string) {
-    if (!isOwner || !shareToken || deletingNoteId) return;
+    if (isDemo || !isOwner || !shareToken || deletingNoteId) return;
     setDeletingNoteId(noteId);
     setInteractionMessage("");
 
@@ -474,11 +515,14 @@ export default function ChapterViewer({
   }
 
   async function copyMagicLink() {
+    const shareUrl = isDemo
+      ? `${window.location.origin}/demo`
+      : window.location.href;
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(shareUrl);
     } catch {
       const textArea = document.createElement("textarea");
-      textArea.value = window.location.href;
+      textArea.value = shareUrl;
       document.body.appendChild(textArea);
       textArea.select();
       document.execCommand("copy");
@@ -622,24 +666,11 @@ export default function ChapterViewer({
 
             <div className="portrait-interactions">
               <div className="reactions-block">
-                <p className="sidebar-label">Reactions</p>
-                <div className="reaction-list">
-                  {activeReactions.map((reaction) => {
-                    return (
-                      <button
-                        className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`}
-                        type="button"
-                        key={reaction.emoji}
-                        onClick={() => toggleReaction(reaction.emoji)}
-                        aria-pressed={reaction.reacted}
-                        aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
-                      >
-                        <span aria-hidden="true">{reaction.emoji}</span>
-                        <span>{reaction.count}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <p className="sidebar-label">Reaction</p>
+                <HeartReactionButton
+                  reaction={heartReaction}
+                  onClick={() => void toggleReaction()}
+                />
               </div>
             </div>
           </aside>
@@ -665,12 +696,13 @@ export default function ChapterViewer({
                 />
               ))}
             </div>
-            {interactionsEnabled && (
+            {(interactionsEnabled || isDemo) && (
               <InteractionForm
                 guestName={guestName}
                 noteBody={noteBody}
                 message={interactionMessage}
                 pending={interactionPending}
+                isDemo={isDemo}
                 onGuestNameChange={setGuestName}
                 onNoteBodyChange={setNoteBody}
                 onSubmit={submitNote}
@@ -768,26 +800,13 @@ export default function ChapterViewer({
         </div>
       </section>
 
-      <aside className="notes-sidebar" aria-label="Guest notes and reactions">
+      <aside className="notes-sidebar" aria-label="Guest notes and heart reaction">
           <div className="reactions-block">
-            <p className="sidebar-label">Reactions</p>
-            <div className="reaction-list">
-              {activeReactions.map((reaction) => {
-                return (
-                  <button
-                    className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`}
-                    type="button"
-                    key={reaction.emoji}
-                    onClick={() => toggleReaction(reaction.emoji)}
-                    aria-pressed={reaction.reacted}
-                    aria-label={`${reaction.emoji} reaction, ${reaction.count}`}
-                  >
-                    <span aria-hidden="true">{reaction.emoji}</span>
-                    <span>{reaction.count}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <p className="sidebar-label">Reaction</p>
+            <HeartReactionButton
+              reaction={heartReaction}
+              onClick={() => void toggleReaction()}
+            />
           </div>
 
           <div className="notes-heading">
@@ -809,12 +828,13 @@ export default function ChapterViewer({
               />
             ))}
           </div>
-        {interactionsEnabled && (
+        {(interactionsEnabled || isDemo) && (
           <InteractionForm
             guestName={guestName}
             noteBody={noteBody}
             message={interactionMessage}
             pending={interactionPending}
+            isDemo={isDemo}
             onGuestNameChange={setGuestName}
             onNoteBodyChange={setNoteBody}
             onSubmit={submitNote}
@@ -829,16 +849,10 @@ export default function ChapterViewer({
         </button>
         {notesOpen && (
           <div className="mobile-notes-content">
-            <div className="reaction-list">
-              {activeReactions.map((reaction) => {
-                return (
-                  <button className={`reaction-pill ${reaction.reacted ? "reaction-selected" : ""}`} type="button" key={reaction.emoji} onClick={() => toggleReaction(reaction.emoji)} aria-pressed={reaction.reacted}>
-                    <span aria-hidden="true">{reaction.emoji}</span>
-                    <span>{reaction.count}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <HeartReactionButton
+              reaction={heartReaction}
+              onClick={() => void toggleReaction()}
+            />
             {visibleNotes.map((note) => (
               <GuestNoteCard
                 key={note.id}
@@ -851,12 +865,13 @@ export default function ChapterViewer({
                 onConfirmDelete={deleteNote}
               />
             ))}
-            {interactionsEnabled && (
+            {(interactionsEnabled || isDemo) && (
               <InteractionForm
                 guestName={guestName}
                 noteBody={noteBody}
                 message={interactionMessage}
                 pending={interactionPending}
+                isDemo={isDemo}
                 onGuestNameChange={setGuestName}
                 onNoteBodyChange={setNoteBody}
                 onSubmit={submitNote}
@@ -870,10 +885,49 @@ export default function ChapterViewer({
         <section className="cinema-shell" aria-label="Fullscreen photo viewer">
           <button className="cinema-exit" type="button" onClick={() => setCinema(false)} aria-label="Exit cinema mode">Esc <span aria-hidden="true">×</span></button>
           <PhotoStage {...stageProps} cinema />
+          <div className="cinema-reaction">
+            <HeartReactionButton
+              reaction={heartReaction}
+              onClick={() => void toggleReaction()}
+            />
+          </div>
           <div className="cinema-hint" aria-hidden="true">Swipe or use arrow keys · tap photo to exit</div>
         </section>
       )}
     </main>
+  );
+}
+
+function HeartReactionButton({
+  reaction,
+  onClick,
+}: {
+  reaction: LiveReaction;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`reaction-pill heart-reaction ${reaction.reacted ? "reaction-selected" : ""}`}
+      type="button"
+      onClick={onClick}
+      aria-pressed={reaction.reacted}
+      aria-label={`${reaction.reacted ? "Unlike" : "Like"} photo, ${reaction.count} ${reaction.count === 1 ? "heart" : "hearts"}`}
+    >
+      <svg
+        width="17"
+        height="17"
+        viewBox="0 0 24 24"
+        fill={reaction.reacted ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+      </svg>
+      <span>{reaction.count}</span>
+    </button>
   );
 }
 
@@ -1004,6 +1058,7 @@ function InteractionForm({
   noteBody,
   message,
   pending,
+  isDemo,
   onGuestNameChange,
   onNoteBodyChange,
   onSubmit,
@@ -1012,6 +1067,7 @@ function InteractionForm({
   noteBody: string;
   message: string;
   pending: boolean;
+  isDemo: boolean;
   onGuestNameChange: (value: string) => void;
   onNoteBodyChange: (value: string) => void;
   onSubmit: (formData: FormData) => Promise<void>;
@@ -1053,6 +1109,11 @@ function InteractionForm({
       <button type="submit" disabled={pending}>
         {pending ? "Adding..." : "Add note"}
       </button>
+      {isDemo && (
+        <p className="demo-preview-notice">
+          Sample chapter preview. Notes added here stay on your screen and are not saved.
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
     </form>
   );
@@ -1118,6 +1179,7 @@ function GuestNoteCard({
 
 function groupInitialReactions(reactions: Reaction[]) {
   return reactions.reduce<Record<string, LiveReaction[]>>((grouped, reaction) => {
+    if (reaction.emoji !== HEART_REACTION) return grouped;
     (grouped[reaction.photoId] ??= []).push({
       emoji: reaction.emoji,
       count: reaction.count,
@@ -1125,6 +1187,24 @@ function groupInitialReactions(reactions: Reaction[]) {
     });
     return grouped;
   }, {});
+}
+
+function normalizeReactions(reactions: LiveReaction[]) {
+  const heart = reactions.find((reaction) => reaction.emoji === HEART_REACTION);
+  return heart ? [heart] : [{
+    emoji: HEART_REACTION,
+    count: 0,
+    reacted: false,
+  }];
+}
+
+function normalizeReactionMap(reactions: Record<string, LiveReaction[]>) {
+  return Object.fromEntries(
+    Object.entries(reactions).map(([photoId, photoReactions]) => [
+      photoId,
+      normalizeReactions(photoReactions),
+    ]),
+  );
 }
 
 function toGuestNote(note: ApiNote): GuestNote {

@@ -1,5 +1,11 @@
-import { apiError, getAccessibleChapter, getChapterPhoto } from "@/lib/chapter-interactions";
+import {
+  apiError,
+  getAccessibleChapter,
+  getChapterPhoto,
+  isUuid,
+} from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { isLinkAccessible } from "@/lib/visibility";
 
 type NoteInput = {
   photoId?: unknown;
@@ -36,7 +42,7 @@ export async function POST(
     typeof input.authorName === "string" ? input.authorName.trim() : "";
   const body = typeof input.body === "string" ? input.body.trim() : "";
   if (
-    !photoId ||
+    !isUuid(photoId) ||
     authorName.length < 1 ||
     authorName.length > 40 ||
     body.length < 1 ||
@@ -47,7 +53,9 @@ export async function POST(
 
   const { shareToken } = await params;
   const { supabase, chapter, chapterIds } = await getAccessibleChapter(shareToken);
-  if (!chapter) return apiError("Chapter not found.", 404);
+  if (!chapter || !isLinkAccessible(chapter.visibility)) {
+    return apiError("Chapter not found.", 404);
+  }
   if (!(await getChapterPhoto(supabase, chapterIds, photoId))) {
     return apiError("Photo not found.", 404);
   }

@@ -65,7 +65,7 @@ export default function PrivacyPage() {
             <h2>Guest Interactions</h2>
             <p>
               Guests viewing a shared chapter do not need an account. Margin
-              notes store the name and text submitted. Emoji reactions use a
+              notes store the name and text submitted. Heart reactions use a
               random identifier stored in the browser&apos;s localStorage to
               remember reaction toggles. IP addresses are held temporarily in
               server memory only for rate limiting and spam prevention.

@@ -14,6 +14,7 @@ export default function Header({
 }) {
   const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(isSignedIn);
+  const isDemo = pathname === "/demo";
   const isViewer = pathname.startsWith("/c/") || pathname === "/demo";
   const showChapterBack = signedIn && isViewer;
 
@@ -56,7 +57,21 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        {showChapterBack ? (
+        {isDemo ? (
+          <>
+            {!signedIn && (
+              <a className="header-auth-link" href="/login">
+                Sign in
+              </a>
+            )}
+            <Link
+              className="header-create-link"
+              href={signedIn ? "/dashboard/chapters/new" : "/login"}
+            >
+              Start a Chapter
+            </Link>
+          </>
+        ) : showChapterBack ? (
           <Link
             className="viewer-back"
             href="/dashboard"

@@ -1,13 +1,12 @@
 import type { Database } from "@/types/database";
 import { createClient } from "@/lib/supabase/server";
 import { getAccessibleChapterScope } from "@/lib/data/chapters";
+import { HEART_REACTION } from "@/lib/reactions";
 
 type ChapterRow = Pick<
   Database["public"]["Tables"]["chapters"]["Row"],
   "id" | "owner_id" | "visibility"
 >;
-
-export const reactionEmojis = ["❤️", "🔥", "✨", "👏"] as const;
 
 export async function getAccessibleChapter(shareToken: string) {
   const supabase = await createClient();
@@ -22,6 +21,13 @@ export async function getAccessibleChapter(shareToken: string) {
     chapterIds,
     user: userData.user,
   };
+}
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string) {
+  return UUID_PATTERN.test(value);
 }
 
 export async function getChapterPhoto(
@@ -50,7 +56,8 @@ export async function getReactionCounts(
   const { data, error } = await supabase
     .from("photo_reactions")
     .select("photo_id, emoji, visitor_id")
-    .in("photo_id", photoIds);
+    .in("photo_id", photoIds)
+    .eq("emoji", HEART_REACTION);
 
   if (error) throw new Error(`Unable to load reactions: ${error.message}`);
 
@@ -59,17 +66,14 @@ export async function getReactionCounts(
       const rows = (data ?? []).filter((row) => row.photo_id === photoId);
       return [
         photoId,
-        reactionEmojis.map((emoji) => {
-          const matching = rows.filter((row) => row.emoji === emoji);
-          return {
-            emoji,
-            count: matching.length,
-            reacted: Boolean(
-              visitorId &&
-                matching.some((row) => row.visitor_id === visitorId),
-            ),
-          };
-        }),
+        [{
+          emoji: HEART_REACTION,
+          count: rows.length,
+          reacted: Boolean(
+            visitorId &&
+              rows.some((row) => row.visitor_id === visitorId),
+          ),
+        }],
       ];
     }),
   );

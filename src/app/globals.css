@@ -503,6 +503,25 @@ a:focus-visible,
   color: var(--accent-bright);
 }
 
+.header-create-link {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  background: #181818;
+  color: var(--accent);
+  font-size: 10px;
+  text-decoration: none;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.header-create-link:hover {
+  border-color: rgba(232, 223, 200, 0.35);
+  background: #1a1a1a;
+}
+
 .share-button:hover svg {
   transform: translateX(3px);
 }
@@ -781,7 +800,7 @@ a:focus-visible,
   min-width: 58px;
   height: 32px;
   padding: 0 11px;
-  border: 1px solid var(--line);
+  border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 999px;
   background: transparent;
   cursor: pointer;
@@ -794,10 +813,23 @@ a:focus-visible,
   font-size: 10px;
 }
 
+.heart-reaction {
+  min-width: 66px;
+  height: 36px;
+  justify-content: center;
+  color: rgba(232, 223, 200, 0.72);
+  background: #181818;
+}
+
+.heart-reaction:hover {
+  color: #e8dfc8;
+}
+
 .reaction-pill:hover { border-color: var(--line-strong); }
 .reaction-selected {
-  border-color: rgba(200, 166, 106, 0.7);
-  background: rgba(200, 166, 106, 0.1);
+  border-color: rgba(232, 223, 200, 0.42);
+  background: rgba(232, 223, 200, 0.08);
+  color: #e8dfc8;
 }
 
 .notes-heading {
@@ -940,6 +972,19 @@ a:focus-visible,
 }
 
 .cinema-exit span { font-size: 17px; }
+.cinema-reaction {
+  position: fixed;
+  right: 22px;
+  bottom: 20px;
+  z-index: 105;
+}
+
+.cinema-reaction .heart-reaction {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: rgba(18, 18, 18, 0.72);
+  backdrop-filter: blur(8px);
+}
+
 .cinema-hint {
   position: fixed;
   bottom: 22px;
@@ -1304,6 +1349,12 @@ a:focus-visible,
   color: var(--paper-muted);
   font-size: 10px;
   line-height: 1.45;
+}
+
+.margin-note-form .demo-preview-notice {
+  color: var(--paper-faint);
+  font-size: 9px;
+  line-height: 1.4;
 }
 
 .margin-note-form > button {
@@ -2398,6 +2449,14 @@ a:focus-visible,
   .download-button { margin-top: 17px; min-height: 52px; }
   .mobile-notes { margin-top: 22px; }
   .cinema-hint { display: none; }
+  .cinema-reaction {
+    right: 16px;
+    bottom: 16px;
+  }
+  .heart-reaction {
+    min-width: 70px;
+    min-height: 44px;
+  }
   .metadata-cinema { bottom: 14px; }
   .metadata-overlay { max-width: calc(100% - 70px); gap: 7px; }
   .metadata-overlay button { font-size: 7px; }
