@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { NextResponse } from "next/server";
 import { generateOriginalDownloadUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
+import { isLinkAccessible } from "@/lib/visibility";
 
 export async function GET(
   _request: Request,
@@ -35,7 +36,10 @@ export async function GET(
   if (chapterError) {
     return NextResponse.json({ error: chapterError.message }, { status: 500 });
   }
-  if (!chapter || (chapter.visibility !== "link_only" && chapter.owner_id !== user?.id)) {
+  if (
+    !chapter ||
+    (!isLinkAccessible(chapter.visibility) && chapter.owner_id !== user?.id)
+  ) {
     return NextResponse.json({ error: "Photo unavailable." }, { status: 403 });
   }
 

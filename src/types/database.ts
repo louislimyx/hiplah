@@ -6,6 +6,8 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
+export type ChapterVisibility = "private" | "shareable" | "profile";
+
 export type Database = {
   public: {
     Tables: {
@@ -42,7 +44,7 @@ export type Database = {
           title: string;
           subtitle: string | null;
           event_date: string | null;
-          visibility: "link_only" | "private";
+          visibility: ChapterVisibility;
           view_count: number;
           share_token: string;
           created_at: string;
@@ -59,7 +61,7 @@ export type Database = {
           title: string;
           subtitle?: string | null;
           event_date?: string | null;
-          visibility?: "link_only" | "private";
+          visibility?: ChapterVisibility;
           view_count?: number;
           share_token?: string;
           created_at?: string;
@@ -75,7 +77,7 @@ export type Database = {
           title?: string;
           subtitle?: string | null;
           event_date?: string | null;
-          visibility?: "link_only" | "private";
+          visibility?: ChapterVisibility;
           view_count?: number;
           share_token?: string;
           created_at?: string;
@@ -96,6 +98,35 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      profiles: {
+        Row: {
+          id: string;
+          username: string | null;
+          display_name: string | null;
+          bio: string | null;
+          avatar_key: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          username?: string | null;
+          display_name?: string | null;
+          bio?: string | null;
+          avatar_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          username?: string | null;
+          display_name?: string | null;
+          bio?: string | null;
+          avatar_key?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
       photos: {
         Row: {

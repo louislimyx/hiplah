@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
+  MAX_CHAPTER_SUBTITLE_LENGTH,
+  MAX_CHAPTER_TITLE_LENGTH,
   MAX_CHAPTERS_PER_USER,
   MAX_SUBCHAPTERS_PER_CHAPTER,
 } from "@/lib/quotas";
@@ -29,7 +31,19 @@ export async function createChapter(
   const category = String(formData.get("category") ?? "").trim() || null;
 
   if (!title) return { message: "A chapter title is required." };
-  if (visibility !== "link_only" && visibility !== "private") {
+  if (title.length > MAX_CHAPTER_TITLE_LENGTH) {
+    return { message: `Title must be ${MAX_CHAPTER_TITLE_LENGTH} characters or fewer.` };
+  }
+  if (subtitle.length > MAX_CHAPTER_SUBTITLE_LENGTH) {
+    return {
+      message: `Subtitle must be ${MAX_CHAPTER_SUBTITLE_LENGTH} characters or fewer.`,
+    };
+  }
+  if (
+    visibility !== "private" &&
+    visibility !== "shareable" &&
+    !(visibility === "profile" && !parentChapterId)
+  ) {
     return { message: "Choose a valid visibility." };
   }
 
@@ -89,7 +103,8 @@ export async function createChapter(
       title,
       subtitle: subtitle || null,
       event_date: eventDate || null,
-      visibility,
+      visibility:
+        parentChapterId && visibility === "profile" ? "shareable" : visibility,
       parent_chapter_id: parentChapterId,
       sort_order: count,
       country,

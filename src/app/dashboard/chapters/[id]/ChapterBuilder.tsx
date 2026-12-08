@@ -7,8 +7,13 @@ import { useEffect, useRef, useState } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { resolveChapterCover } from "@/lib/data/chapters";
 import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
+import {
+  MAX_CHAPTER_SUBTITLE_LENGTH,
+  MAX_CHAPTER_TITLE_LENGTH,
+} from "@/lib/quotas";
 import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
 import type { Database } from "@/types/database";
+import type { ChapterVisibility } from "@/types/database";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -25,7 +30,7 @@ type ChapterDetails = {
   title: string;
   subtitle: string;
   eventDate: string;
-  visibility: "link_only" | "private";
+  visibility: ChapterVisibility;
   country: string;
   city: string;
   category: string;
@@ -38,6 +43,7 @@ export default function ChapterBuilder({
   subchapters: initialSubchapters,
   draft = false,
   initialSection,
+  profileUsername,
 }: {
   chapter: ChapterRow;
   photos: BuilderPhoto[];
@@ -45,6 +51,7 @@ export default function ChapterBuilder({
   subchapters: BuilderSubchapter[];
   draft?: boolean;
   initialSection?: string;
+  profileUsername: string | null;
 }) {
   const router = useRouter();
   const initialDetails: ChapterDetails = {
@@ -831,6 +838,7 @@ export default function ChapterBuilder({
           className="instant-title-input main-chapter-title-input"
           aria-label="Chapter title"
           value={details.title}
+          maxLength={MAX_CHAPTER_TITLE_LENGTH}
           onChange={(event) => {
             setDetails((current) => ({ ...current, title: event.target.value }));
             setDetailsStatus("idle");
@@ -847,10 +855,15 @@ export default function ChapterBuilder({
           placeholder="Add a caption..."
           autoFocus={isDraft}
         />
+        <ChapterLengthCounter
+          length={details.title.length}
+          max={MAX_CHAPTER_TITLE_LENGTH}
+        />
         <input
           className="instant-subtitle-input"
           aria-label="Chapter subtitle"
           value={details.subtitle}
+          maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
           onChange={(event) => {
             setDetails((current) => ({ ...current, subtitle: event.target.value }));
             setDetailsStatus("idle");
@@ -859,6 +872,10 @@ export default function ChapterBuilder({
             if (!isDraft) void saveChapterDetails();
           }}
           placeholder="Set the scene..."
+        />
+        <ChapterLengthCounter
+          length={details.subtitle.length}
+          max={MAX_CHAPTER_SUBTITLE_LENGTH}
         />
       </section>
 
@@ -945,11 +962,19 @@ export default function ChapterBuilder({
               }
               onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
-              <option value="link_only">Shareable</option>
               <option value="private">Private</option>
+              <option value="shareable">Link-only</option>
+              <option value="profile">On Profile</option>
             </select>
           </label>
         </section>
+        {details.visibility === "profile" && !profileUsername && (
+          <p className="chapter-profile-visibility-note">
+            Set a username in{" "}
+            <Link href="/dashboard/profile">Profile Settings</Link> so this chapter
+            appears on your profile.
+          </p>
+        )}
         <span className="builder-save-status" aria-live="polite">
           {detailsStatus === "saving" && "Saving..."}
           {detailsStatus === "saved" && !detailsDirty && "Saved"}
@@ -1483,21 +1508,31 @@ function EditorialSubchapterForm({
       <input
         className="instant-title-input subchapter-title-input"
         value={details.title}
+        maxLength={MAX_CHAPTER_TITLE_LENGTH}
         onChange={(event) => onChange({ ...details, title: event.target.value })}
         placeholder="Name this subchapter..."
         autoFocus
       />
+      <ChapterLengthCounter
+        length={details.title.length}
+        max={MAX_CHAPTER_TITLE_LENGTH}
+      />
       <input
         className="instant-subtitle-input"
         value={details.subtitle}
+        maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
         onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
         placeholder="Set the scene..."
+      />
+      <ChapterLengthCounter
+        length={details.subtitle.length}
+        max={MAX_CHAPTER_SUBTITLE_LENGTH}
       />
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
         <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} /></label>
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="link_only">Shareable</option><option value="private">Private</option></select></label>
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <div className="subchapter-form-actions">
         <button type="button" disabled={pending || !details.title.trim()} onClick={() => void onSubmit()}>{pending ? "Creating..." : "Create Subchapter"}</button>
@@ -1537,22 +1572,32 @@ function SubchapterEditor({
       <input
         className="instant-title-input subchapter-title-input"
         value={details.title}
+        maxLength={MAX_CHAPTER_TITLE_LENGTH}
         onChange={(event) => onChange({ ...details, title: event.target.value })}
         onBlur={onSave}
         placeholder="Name this subchapter..."
       />
+      <ChapterLengthCounter
+        length={details.title.length}
+        max={MAX_CHAPTER_TITLE_LENGTH}
+      />
       <input
         className="instant-subtitle-input"
         value={details.subtitle}
+        maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
         onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
         onBlur={onSave}
         placeholder="Set the scene..."
+      />
+      <ChapterLengthCounter
+        length={details.subtitle.length}
+        max={MAX_CHAPTER_SUBTITLE_LENGTH}
       />
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
         <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} onBlur={onSave} /></label>
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="link_only">Shareable</option><option value="private">Private</option></select></label>
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <PhotoDropzone
         targetChapterId={targetChapterId}
@@ -1645,6 +1690,21 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.country === right.country &&
     left.city === right.city &&
     left.category === right.category
+  );
+}
+
+function ChapterLengthCounter({
+  length,
+  max,
+}: {
+  length: number;
+  max: number;
+}) {
+  if (max - length > 15) return null;
+  return (
+    <span className="chapter-length-counter" aria-live="polite">
+      {length} / {max}
+    </span>
   );
 }
 

@@ -2,10 +2,13 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
+  MAX_CHAPTER_SUBTITLE_LENGTH,
+  MAX_CHAPTER_TITLE_LENGTH,
   MAX_CHAPTERS_PER_USER,
   MAX_SUBCHAPTERS_PER_CHAPTER,
 } from "@/lib/quotas";
 import { getRegionForCountry } from "@/lib/taxonomy";
+import type { ChapterVisibility } from "@/types/database";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -25,15 +28,18 @@ export async function POST(request: Request) {
     visibility?: unknown;
   };
   const title = typeof input.title === "string" ? input.title.trim() : "";
-  if (!title || title.length > 120) {
-    return Response.json({ error: "Title must be 1–120 characters." }, { status: 400 });
+  if (!title || title.length > MAX_CHAPTER_TITLE_LENGTH) {
+    return Response.json(
+      { error: `Title must be 1-${MAX_CHAPTER_TITLE_LENGTH} characters.` },
+      { status: 400 },
+    );
   }
 
   const parentChapterId =
     typeof input.parentChapterId === "string" && input.parentChapterId
       ? input.parentChapterId
       : null;
-  let inheritedVisibility: "link_only" | "private" = "private";
+  let inheritedVisibility: ChapterVisibility = "private";
   let inheritedCountry: string | null =
     typeof input.country === "string" ? input.country.trim() || null : null;
 
@@ -52,7 +58,8 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    inheritedVisibility = parent.visibility;
+    inheritedVisibility =
+      parent.visibility === "profile" ? "shareable" : parent.visibility;
     inheritedCountry = parent.country;
   }
 
@@ -95,10 +102,18 @@ export async function POST(request: Request) {
       : null;
   const subtitle =
     typeof input.subtitle === "string" ? input.subtitle.trim() || null : null;
-  const requestedVisibility =
-    input.visibility === "private" || input.visibility === "link_only"
+  if (subtitle && subtitle.length > MAX_CHAPTER_SUBTITLE_LENGTH) {
+    return Response.json(
+      { error: `Subtitle must be ${MAX_CHAPTER_SUBTITLE_LENGTH} characters or fewer.` },
+      { status: 400 },
+    );
+  }
+  const requestedVisibility: ChapterVisibility =
+    input.visibility === "private" ||
+    input.visibility === "shareable" ||
+    input.visibility === "profile"
       ? input.visibility
-      : "link_only";
+      : "shareable";
 
   const { data: chapter, error } = await supabase
     .from("chapters")

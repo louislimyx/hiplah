@@ -12,6 +12,7 @@ import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
+import { isLinkAccessible } from "@/lib/visibility";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
@@ -30,9 +31,9 @@ export async function generateMetadata({
     shareToken,
     userData.user?.id,
   );
-  if (!chapter || chapter.visibility !== "link_only") {
+  if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return {
-      title: "Private Chapter — hiplah",
+      title: "Private Chapter | hiplah",
       description: "This chapter is private.",
       robots: { index: false, follow: false },
     };
@@ -56,7 +57,7 @@ export async function generateMetadata({
     : undefined;
 
   return {
-    title: `${chapter.title} — hiplah`,
+    title: `${chapter.title} | hiplah`,
     description,
     robots: { index: false, follow: false },
     openGraph: {
@@ -142,7 +143,7 @@ async function SharedChapterContent({
       .maybeSingle();
     if (
       parent &&
-      (parent.visibility === "link_only" || parent.owner_id === userData.user?.id)
+      (isLinkAccessible(parent.visibility) || parent.owner_id === userData.user?.id)
     ) {
       viewerChapter.parent = {
         id: parent.id,
@@ -157,10 +158,16 @@ async function SharedChapterContent({
       (total, subchapter) => total + subchapter.photos.length,
       0,
     );
+  const creatorProfile =
+    chapterRow.visibility === "profile"
+      ? await getChapterCreatorProfile(supabase, chapterRow.owner_id)
+      : null;
 
   return (
     <>
-      <Header isSignedIn={Boolean(userData.user)} />
+      <Header
+        isSignedIn={Boolean(userData.user)}
+      />
       {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
           <section className="empty-chapter">
@@ -175,10 +182,34 @@ async function SharedChapterContent({
           interactionsEnabled
           isOwner={chapterRow.owner_id === userData.user?.id}
           shareToken={shareToken}
+          creatorProfile={creatorProfile}
         />
       )}
     </>
   );
+}
+
+async function getChapterCreatorProfile(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ownerId: string,
+) {
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("username, display_name, avatar_key")
+    .eq("id", ownerId)
+    .not("username", "is", null)
+    .maybeSingle();
+  if (error) {
+    throw new Error(`Unable to load chapter creator: ${error.message}`);
+  }
+  if (!profile?.username) return null;
+  return {
+    username: profile.username,
+    displayName: profile.display_name?.trim() || null,
+    avatarUrl: profile.avatar_key
+      ? await generateMediaUrl(profile.avatar_key)
+      : null,
+  };
 }
 
 async function toViewerChapter(
@@ -201,8 +232,8 @@ async function toViewerChapter(
       caption: photo.caption ?? "",
       exif: {
         camera: photo.camera ?? "Camera unavailable",
-        lens: photo.lens ?? "—",
-        aperture: photo.aperture ?? "—",
+        lens: photo.lens ?? "Unavailable",
+        aperture: photo.aperture ?? "Unavailable",
         iso: photo.iso,
       },
     })),

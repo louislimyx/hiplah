@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
@@ -10,6 +11,11 @@ interface ChapterViewerProps {
   interactionsEnabled?: boolean;
   isOwner?: boolean;
   shareToken?: string;
+  creatorProfile?: {
+    username: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+  } | null;
 }
 
 type LiveReaction = {
@@ -147,6 +153,7 @@ export default function ChapterViewer({
   interactionsEnabled = false,
   isOwner = false,
   shareToken = "",
+  creatorProfile = null,
 }: ChapterViewerProps) {
   const availableSubchapters = chapter.subchapters?.filter(
     (subchapter) => isOwner || subchapter.photos.length > 0,
@@ -495,6 +502,34 @@ export default function ChapterViewer({
       id="chapter"
       className={`chapter-shell ${activePhoto.orientation === "portrait" ? "chapter-shell-portrait" : ""}`}
     >
+      {creatorProfile && (
+        <Link
+          className="viewer-creator-attribution"
+          href={`/u/${creatorProfile.username}`}
+          title={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
+          aria-label={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
+        >
+          <span className="viewer-creator-avatar">
+            {creatorProfile.avatarUrl ? (
+              <Image
+                src={creatorProfile.avatarUrl}
+                alt=""
+                width={24}
+                height={24}
+                unoptimized
+              />
+            ) : (
+              <span aria-hidden="true">
+                {(creatorProfile.displayName || creatorProfile.username)
+                  .replace(/^@/, "")
+                  .charAt(0)
+                  .toUpperCase()}
+              </span>
+            )}
+          </span>
+          <span>By {creatorProfile.displayName || `@${creatorProfile.username}`}</span>
+        </Link>
+      )}
       {availableSubchapters.length > 0 && (
         <nav className="subchapter-switcher" aria-label="Chapter sections">
           {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
@@ -1132,7 +1167,7 @@ function formatExifDetails(photo: Photo) {
   const { lens, aperture, iso } = photo.exif;
   const aperturePart =
     lens.toLowerCase().includes(aperture.toLowerCase()) ? null : aperture;
-  return [lens, aperturePart, `ISO ${iso ?? "—"}`]
+  return [lens, aperturePart, `ISO ${iso ?? "unavailable"}`]
     .filter(Boolean)
     .join(" · ");
 }

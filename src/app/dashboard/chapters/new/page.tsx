@@ -14,6 +14,11 @@ export default async function NewChapterPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
 
   const quota = await getUserQuotaUsage(supabase);
   if (quota.topLevelChapterCount >= MAX_CHAPTERS_PER_USER) {
@@ -43,7 +48,7 @@ export default async function NewChapterPage() {
     title: "",
     subtitle: null,
     event_date: null,
-    visibility: "link_only",
+    visibility: "shareable",
     view_count: 0,
     share_token: "",
     created_at: new Date().toISOString(),
@@ -55,6 +60,7 @@ export default async function NewChapterPage() {
       photos={[]}
       parent={null}
       subchapters={[]}
+      profileUsername={profile?.username ?? null}
       draft
     />
   );

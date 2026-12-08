@@ -19,17 +19,17 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://hiplah.vercel.app",
   ),
-  title: "hiplah — Your highlights, in widescreen",
+  title: "hiplah | Your highlights, in widescreen",
   description,
   openGraph: {
-    title: "hiplah — Your highlights, in widescreen",
+    title: "hiplah | Your highlights, in widescreen",
     description,
     type: "website",
     siteName: "hiplah",
   },
   twitter: {
     card: "summary_large_image",
-    title: "hiplah — Your highlights, in widescreen",
+    title: "hiplah | Your highlights, in widescreen",
     description,
   },
 };

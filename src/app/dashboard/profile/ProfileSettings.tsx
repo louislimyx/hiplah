@@ -1,0 +1,272 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
+import { validateUsername } from "@/lib/username";
+
+export type ProfileSettingsData = {
+  username: string | null;
+  displayName: string;
+  bio: string;
+  avatarUrl: string | null;
+};
+
+export default function ProfileSettings({
+  initialProfile,
+}: {
+  initialProfile: ProfileSettingsData;
+}) {
+  const [username, setUsername] = useState(initialProfile.username ?? "");
+  const [displayName, setDisplayName] = useState(initialProfile.displayName);
+  const [bio, setBio] = useState(initialProfile.bio);
+  const [avatarUrl, setAvatarUrl] = useState(initialProfile.avatarUrl);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const usernameError = username ? validateUsername(username) : null;
+
+  async function saveProfile() {
+    if (saving || usernameError) return;
+    setSaving(true);
+    setSaved(false);
+    setError("");
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, displayName, bio }),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        profile?: ProfileSettingsData;
+      };
+      if (!response.ok || !payload.profile) {
+        throw new Error(payload.error ?? "Unable to save profile.");
+      }
+      setUsername(payload.profile.username ?? "");
+      setDisplayName(payload.profile.displayName);
+      setBio(payload.profile.bio);
+      setAvatarUrl(payload.profile.avatarUrl);
+      setSaved(true);
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Unable to save profile.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function uploadAvatar(file: File | undefined) {
+    if (!file || avatarBusy) return;
+    setAvatarBusy(true);
+    setError("");
+    try {
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error("Avatar images must be 5 MB or smaller.");
+      }
+      const preparedFile = isHeicFile(file) ? await convertHeicToJpeg(file) : file;
+      if (preparedFile.size > 5 * 1024 * 1024) {
+        throw new Error("Avatar images must be 5 MB or smaller.");
+      }
+      const formData = new FormData();
+      formData.set("avatar", preparedFile);
+      const response = await fetch("/api/profile/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        avatarUrl?: string;
+      };
+      if (!response.ok || !payload.avatarUrl) {
+        throw new Error(payload.error ?? "Unable to upload avatar.");
+      }
+      setAvatarUrl(payload.avatarUrl);
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "Unable to upload avatar.",
+      );
+    } finally {
+      setAvatarBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  async function removeAvatar() {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/profile/avatar", { method: "DELETE" });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to remove avatar.");
+      }
+      setAvatarUrl(null);
+    } catch (removeError) {
+      setError(
+        removeError instanceof Error
+          ? removeError.message
+          : "Unable to remove avatar.",
+      );
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function copyProfileLink() {
+    if (!username) return;
+    await copyText(`${window.location.origin}/u/${username}`);
+    setSaved(true);
+  }
+
+  return (
+    <main className="profile-settings-shell">
+      <header className="profile-settings-header">
+        <Link className="auth-brand" href="/dashboard" aria-label="Back to dashboard">
+          <svg className="brand-mark" viewBox="0 0 38 26" aria-hidden="true">
+            <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
+            <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
+          </svg>
+          <span>hiplah</span>
+        </Link>
+        <Link className="profile-back-link" href="/dashboard">Back to Dashboard</Link>
+      </header>
+
+      <section className="profile-settings-title">
+        <h1>Profile Settings</h1>
+        <p>Choose how you appear when you share chapters on your profile.</p>
+      </section>
+
+      <section className="profile-settings-card" aria-label="Profile settings">
+        <div className="profile-avatar-section">
+          <div className="profile-avatar-preview">
+            {avatarUrl ? (
+              <Image src={avatarUrl} alt="" width={64} height={64} unoptimized />
+            ) : (
+              <span aria-hidden="true">{displayName.trim().charAt(0).toUpperCase() || "h"}</span>
+            )}
+          </div>
+          <div className="profile-avatar-actions">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
+              onChange={(event) => {
+                void uploadAvatar(event.currentTarget.files?.[0]);
+              }}
+            />
+            <button
+              type="button"
+              disabled={avatarBusy}
+              onClick={() => inputRef.current?.click()}
+            >
+              {avatarBusy ? "Working..." : avatarUrl ? "Change Photo" : "Upload Photo"}
+            </button>
+            {avatarUrl && (
+              <button type="button" disabled={avatarBusy} onClick={() => void removeAvatar()}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+
+        <label className="profile-settings-field">
+          <span>Username</span>
+          <input
+            className={usernameError ? "profile-field-invalid" : ""}
+            value={username}
+            onChange={(event) => {
+              setUsername(event.target.value.toLowerCase());
+              setSaved(false);
+            }}
+            placeholder="Your username..."
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <small className={usernameError ? "profile-validation-error" : undefined}>
+            {usernameError ?? "3 to 24 lowercase letters, numbers, underscores, or hyphens."}
+          </small>
+        </label>
+
+        <label className="profile-settings-field">
+          <span>Display Name</span>
+          <input
+            value={displayName}
+            maxLength={60}
+            onChange={(event) => {
+              setDisplayName(event.target.value);
+              setSaved(false);
+            }}
+            placeholder="How your name appears on your profile..."
+          />
+        </label>
+
+        <label className="profile-settings-field">
+          <span>About</span>
+          <textarea
+            value={bio}
+            maxLength={240}
+            onChange={(event) => {
+              setBio(event.target.value);
+              setSaved(false);
+            }}
+            placeholder="A short note about your travels or photography..."
+          />
+          <small className="profile-character-count">{bio.length} / 240</small>
+        </label>
+
+        {error && <p className="profile-settings-error" role="alert">{error}</p>}
+
+        <div className="profile-save-row">
+          <button
+            type="button"
+            disabled={saving || Boolean(usernameError)}
+            onClick={() => void saveProfile()}
+          >
+            {saving ? "Saving..." : "Save Profile"}
+          </button>
+          <span aria-live="polite">{saved ? "Saved" : ""}</span>
+        </div>
+      </section>
+
+      {username && !usernameError && (
+        <section className="profile-link-card" aria-label="Your profile link">
+          <div>
+            <span>Your profile</span>
+            <strong>/u/{username}</strong>
+          </div>
+          <div>
+            <button type="button" onClick={() => void copyProfileLink()}>
+              Copy Profile Link
+            </button>
+            <Link href={`/u/${username}`}>View Profile</Link>
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = value;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    textarea.remove();
+  }
+}

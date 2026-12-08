@@ -1,5 +1,6 @@
 import { apiError, getAccessibleChapter } from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { isLinkAccessible } from "@/lib/visibility";
 
 export async function POST(
   request: Request,
@@ -25,7 +26,7 @@ export async function POST(
     .eq("id", chapter.id)
     .single();
   if (visibilityError) return apiError(visibilityError.message, 500);
-  if (visibility.visibility !== "link_only") {
+  if (!isLinkAccessible(visibility.visibility)) {
     return apiError("Chapter not found.", 404);
   }
 

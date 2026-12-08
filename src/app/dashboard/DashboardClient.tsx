@@ -6,6 +6,7 @@ import { useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
+import { formatVisibilityLabel } from "@/lib/visibility";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -18,9 +19,11 @@ export type DashboardChapter = ChapterRow & {
 export default function DashboardClient({
   chapters,
   usageLabel,
+  displayName,
 }: {
   chapters: DashboardChapter[];
   usageLabel: string;
+  displayName: string | null;
 }) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -40,6 +43,11 @@ export default function DashboardClient({
     Number(Boolean(categoryFilter)) +
     Number(sortBy !== "event-newest");
   const filtersActive = activeFilterCount > 0;
+  const dashboardTitle = displayName
+    ? /s$/i.test(displayName)
+      ? `${displayName}' Chapters`
+      : `${displayName}'s Chapters`
+    : "Your Chapters";
   const filteredChapters = chapters
     .filter((chapter) => {
       if (!normalizedSearch) return true;
@@ -89,31 +97,26 @@ export default function DashboardClient({
           </svg>
           <span>hiplah</span>
         </Link>
-        <span className="dashboard-usage">{usageLabel}</span>
+        <nav className="dashboard-nav-links" aria-label="Dashboard navigation">
+          <span className="dashboard-usage">{usageLabel}</span>
+          <Link className="dashboard-profile-link" href="/dashboard/profile">Profile</Link>
         <form action={signOut}>
           <button className="text-button" type="submit">Sign out</button>
         </form>
+        </nav>
       </header>
 
       <div className="dashboard-title-row">
         <section className="dashboard-title">
-          <p className="chapter-kicker">Creator dashboard</p>
-          <h1>Your chapters</h1>
+          <h1>{dashboardTitle}</h1>
+          <p className="dashboard-heading-count">
+            {chapters.length} {chapters.length === 1 ? "chapter" : "chapters"}
+          </p>
           <p className="dashboard-mobile-usage">{usageLabel}</p>
         </section>
-        {chapters.length >= MAX_CHAPTERS_PER_USER ? (
-          <span className="new-chapter-limit">Chapter limit reached</span>
-        ) : (
-          <Link className="new-chapter-toggle" href="/dashboard/chapters/new">
-            <span aria-hidden="true">+</span>
-            New Chapter
-          </Link>
-        )}
-      </div>
-
-      {chapters.length > 0 && (
-        <div className="dashboard-filters">
-          <div className="dashboard-filter-toolbar">
+        <div className="dashboard-header-controls">
+          {chapters.length > 0 && (
+            <div className="dashboard-filter-toolbar">
             <button
               className="dashboard-filter-toggle"
               type="button"
@@ -131,10 +134,21 @@ export default function DashboardClient({
                 Reset
               </button>
             )}
-            <span className="dashboard-filter-count">
-              {filteredChapters.length} {filteredChapters.length === 1 ? "chapter" : "chapters"}
-            </span>
-          </div>
+            </div>
+          )}
+          {chapters.length >= MAX_CHAPTERS_PER_USER ? (
+            <span className="new-chapter-limit">Chapter limit reached</span>
+          ) : (
+            <Link className="new-chapter-toggle" href="/dashboard/chapters/new">
+              <span aria-hidden="true">+</span>
+              New Chapter
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {chapters.length > 0 && (
+        <div className="dashboard-filters">
           {filtersOpen && (
             <section
               className="chapter-filter-panel"
@@ -226,8 +240,10 @@ export default function DashboardClient({
                     </Link>
                     {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
                     <div className="chapter-card-status-row">
-                      <span className="visibility-badge">
-                        {chapter.visibility === "link_only" ? "Shareable" : "Private"}
+                      <span
+                        className={`visibility-badge ${chapter.visibility === "profile" ? "visibility-badge-profile" : ""}`}
+                      >
+                        {formatVisibilityLabel(chapter.visibility)}
                       </span>
                       {chapter.event_date ? (
                         <time dateTime={chapter.event_date}>

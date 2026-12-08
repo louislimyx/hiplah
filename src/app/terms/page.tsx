@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions — hiplah",
+  title: "Terms & Conditions | hiplah",
   description: "Terms and Conditions for the hiplah photo chapter platform.",
 };
 
@@ -242,9 +242,9 @@ export default function TermsPage() {
               reasonably believe there is a Terms violation, security concern,
               legal requirement, or risk to the Service or others. You may stop
               using the Service at any time. Provisions that by their nature
-              should survive termination—including ownership, licenses,
+              should survive termination, including ownership, licenses,
               disclaimers, liability limits, indemnification, and dispute
-              terms—will survive.
+              terms will survive.
             </p>
             <p>
               We may update these Terms at any time. The “Last Updated” date

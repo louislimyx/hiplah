@@ -75,11 +75,17 @@ export default function PrivacyPage() {
           <section>
             <h2>Sharing &amp; Visibility</h2>
             <p>
-              Private chapters are visible only to you. Shareable chapters can
-              be viewed by anyone with the magic link. Shareable chapter pages
-              include noindex metadata to discourage search engine indexing.
-              Anyone with a shareable link may download or redistribute its
-              photos, so share links carefully.
+              Private chapters are visible only to you. Link-only chapters can
+              be viewed by anyone with the magic link. On Profile chapters can
+              be opened by link and also appear on your public creator profile.
+              Shared chapter pages include noindex metadata to discourage
+              search engine indexing, and anyone with a link may download or
+              redistribute the photos.
+            </p>
+            <p>
+              A profile username, display name, bio, and avatar are optional.
+              These details are shown publicly only after you set a username,
+              and chapters appear there only when you choose On Profile.
             </p>
           </section>
 

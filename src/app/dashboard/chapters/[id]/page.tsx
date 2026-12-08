@@ -55,6 +55,14 @@ async function BuilderContent({
       `/dashboard/chapters/${chapter.parent_chapter_id}?section=${chapter.id}`,
     );
   }
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) {
+    throw new Error(`Unable to load profile: ${profileError.message}`);
+  }
 
   const { data: photos, error: photoError } = await supabase
     .from("photos")
@@ -134,6 +142,7 @@ async function BuilderContent({
       photos={signedPhotos}
       parent={parent}
       subchapters={builderSubchapters}
+      profileUsername={profile?.username ?? null}
       initialSection={(await searchParams).section}
     />
   );

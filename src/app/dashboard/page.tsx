@@ -29,14 +29,25 @@ async function DashboardContent() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: chapters, error } = await supabase
-    .from("chapters")
-    .select("*")
-    .eq("owner_id", user.id)
-    .is("parent_chapter_id", null)
-    .order("created_at", { ascending: false });
+  const [{ data: chapters, error }, { data: profile, error: profileError }] =
+    await Promise.all([
+      supabase
+        .from("chapters")
+        .select("*")
+        .eq("owner_id", user.id)
+        .is("parent_chapter_id", null)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", user.id)
+        .maybeSingle(),
+    ]);
 
   if (error) throw new Error(`Unable to load chapters: ${error.message}`);
+  if (profileError) {
+    throw new Error(`Unable to load profile: ${profileError.message}`);
+  }
 
   const quotaUsage = await getUserQuotaUsage(supabase);
   const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} used`;
@@ -96,5 +107,11 @@ async function DashboardContent() {
     }),
   );
 
-  return <DashboardClient chapters={dashboardChapters} usageLabel={usageLabel} />;
+  return (
+    <DashboardClient
+      chapters={dashboardChapters}
+      usageLabel={usageLabel}
+      displayName={profile?.display_name?.trim() || null}
+    />
+  );
 }

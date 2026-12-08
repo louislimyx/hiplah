@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
+import { isLinkAccessible } from "@/lib/visibility";
 
 type CoverPhoto = {
   is_cover: boolean;
@@ -58,7 +59,7 @@ export async function getAccessibleChapterScope(
   if (error) throw new Error(`Unable to load chapter: ${error.message}`);
   if (
     !chapter ||
-    (chapter.visibility !== "link_only" && chapter.owner_id !== userId)
+    (!isLinkAccessible(chapter.visibility) && chapter.owner_id !== userId)
   ) {
     return { chapter: null, subchapters: [] as AccessibleChapter[], chapterIds: [] };
   }
@@ -82,7 +83,7 @@ export async function getAccessibleChapterScope(
   }
   const accessibleSubchapters = (subchapters ?? []).filter(
     (subchapter) =>
-      subchapter.visibility === "link_only" || subchapter.owner_id === userId,
+      isLinkAccessible(subchapter.visibility) || subchapter.owner_id === userId,
   );
 
   return {

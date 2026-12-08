@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { resolveChapterCover } from "@/lib/data/chapters";
 import { getAccessibleChapter } from "@/lib/chapter-interactions";
 import { getR2ObjectBuffer } from "@/lib/r2";
+import { isLinkAccessible } from "@/lib/visibility";
 
 export const runtime = "nodejs";
 
@@ -12,7 +13,7 @@ export async function GET(
   const { shareToken } = await params;
   const { supabase, chapter, chapterIds, subchapters } =
     await getAccessibleChapter(shareToken);
-  if (!chapter || chapter.visibility !== "link_only") {
+  if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return new Response("Not found", { status: 404 });
   }
 

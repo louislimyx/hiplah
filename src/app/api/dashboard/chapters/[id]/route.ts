@@ -2,6 +2,11 @@ import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
 import { getRegionForCountry } from "@/lib/taxonomy";
+import type { ChapterVisibility } from "@/types/database";
+import {
+  MAX_CHAPTER_SUBTITLE_LENGTH,
+  MAX_CHAPTER_TITLE_LENGTH,
+} from "@/lib/quotas";
 
 type ChapterUpdateInput = {
   title?: unknown;
@@ -57,15 +62,15 @@ export async function PATCH(
         ? input.category.trim() || null
         : null;
 
-  if (title.length < 1 || title.length > 120) {
+  if (title.length < 1 || title.length > MAX_CHAPTER_TITLE_LENGTH) {
     return Response.json(
-      { error: "Title must be between 1 and 120 characters." },
+      { error: `Title must be between 1 and ${MAX_CHAPTER_TITLE_LENGTH} characters.` },
       { status: 400 },
     );
   }
-  if (subtitle.length > 300) {
+  if (subtitle.length > MAX_CHAPTER_SUBTITLE_LENGTH) {
     return Response.json(
-      { error: "Subtitle must be 300 characters or fewer." },
+      { error: `Subtitle must be ${MAX_CHAPTER_SUBTITLE_LENGTH} characters or fewer.` },
       { status: 400 },
     );
   }
@@ -77,7 +82,13 @@ export async function PATCH(
   }
   if (!visibility) {
     return Response.json(
-      { error: "Visibility must be Shareable or Private." },
+      { error: "Choose Private, Link-only, or On Profile." },
+      { status: 400 },
+    );
+  }
+  if (chapter.parent_chapter_id && visibility === "profile") {
+    return Response.json(
+      { error: "Subchapters can only be Private or Link-only." },
       { status: 400 },
     );
   }
@@ -166,9 +177,10 @@ export async function DELETE(
   return Response.json({ deleted: true });
 }
 
-function mapVisibility(value: unknown): "link_only" | "private" | null {
-  if (value === "Shareable" || value === "link_only") return "link_only";
+function mapVisibility(value: unknown): ChapterVisibility | null {
+  if (value === "Link-only" || value === "shareable") return "shareable";
   if (value === "Private" || value === "private") return "private";
+  if (value === "On Profile" || value === "profile") return "profile";
   return null;
 }
 

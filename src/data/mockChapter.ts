@@ -212,7 +212,7 @@ export const mockChapter: Chapter = {
   id: "melbourne-between-stops",
   title: "A City, Between Stops",
   subtitle: "Three days in Melbourne, kept as one chapter and three quieter detours.",
-  dateRange: "12 NOV — 14 NOV 2026",
+  dateRange: "12 NOV - 14 NOV 2026",
   location: "Melbourne, Australia",
   country: "Australia",
   category: "City Break",
