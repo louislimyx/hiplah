@@ -50,7 +50,7 @@ async function DashboardContent() {
   }
 
   const quotaUsage = await getUserQuotaUsage(supabase);
-  const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} used`;
+  const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage`;
 
   const dashboardChapters: DashboardChapter[] = await Promise.all(
     (chapters ?? []).map(async (chapter) => {

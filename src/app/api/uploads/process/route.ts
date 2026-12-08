@@ -6,7 +6,12 @@ import {
 import exifr from "exifr";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
-import { MAX_FILE_SIZE_BYTES } from "@/lib/quotas";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import {
+  MAX_FILE_SIZE_BYTES,
+  MAX_STORAGE_BYTES_PER_USER,
+  formatBytes,
+} from "@/lib/quotas";
 import { deleteR2Objects, generateMediaUrl, r2 } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,6 +56,16 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "The uploaded original is missing or exceeds 25 MB." },
         { status: 413 },
+      );
+    }
+    const { totalStorageBytes } = await getUserQuotaUsage(supabase);
+    if (totalStorageBytes + originalSize > MAX_STORAGE_BYTES_PER_USER) {
+      await deleteR2Objects([input.originalKey]);
+      return NextResponse.json(
+        {
+          error: `Your account has reached the Friends Beta ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage limit.`,
+        },
+        { status: 403 },
       );
     }
 

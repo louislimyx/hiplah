@@ -1207,12 +1207,22 @@ a:focus-visible,
 }
 
 .dashboard-usage {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
   margin-left: auto;
   margin-right: 20px;
   color: var(--paper-faint);
   font-size: 9px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
+  line-height: 1.5;
+}
+
+.dashboard-usage-label {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .dashboard-title {
@@ -4527,7 +4537,7 @@ a:focus-visible,
 
 @media (min-width: 640px) {
   .dashboard-usage {
-    display: block;
+    display: inline-flex;
   }
 }
 
@@ -4660,6 +4670,12 @@ a:focus-visible,
     font-size: 9px;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.03em;
+    line-height: 1.6;
+  }
+
+  .dashboard-mobile-usage .dashboard-usage-label {
+    display: inline;
+    margin-right: 6px;
   }
 
   .dashboard-filter-toolbar {

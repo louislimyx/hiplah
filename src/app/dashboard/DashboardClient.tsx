@@ -104,7 +104,10 @@ export default function DashboardClient({
           <span>hiplah</span>
         </Link>
         <nav className="dashboard-nav-links" aria-label="Dashboard navigation">
-          <span className="dashboard-usage">{usageLabel}</span>
+          <span className="dashboard-usage">
+            <span className="dashboard-usage-label">Quota:</span>
+            <span>{usageLabel}</span>
+          </span>
           <ProfileMenu
             displayName={displayName}
             username={username}
@@ -120,7 +123,10 @@ export default function DashboardClient({
           <p className="dashboard-heading-count">
             {chapters.length} {chapters.length === 1 ? "chapter" : "chapters"}
           </p>
-          <p className="dashboard-mobile-usage">{usageLabel}</p>
+          <p className="dashboard-mobile-usage">
+            <span className="dashboard-usage-label">Quota:</span>
+            <span>{usageLabel}</span>
+          </p>
         </section>
         <div className="dashboard-header-controls">
           {chapters.length > 0 && (

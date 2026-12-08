@@ -4,6 +4,7 @@ import {
   MAX_FILE_SIZE_BYTES,
   MAX_PHOTOS_PER_CHAPTER,
   MAX_STORAGE_BYTES_PER_USER,
+  formatBytes,
 } from "@/lib/quotas";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { generatePresignedPutUrl } from "@/lib/r2";
@@ -88,7 +89,9 @@ export async function POST(request: Request) {
   }
   if (totalStorageBytes + input.fileSize > MAX_STORAGE_BYTES_PER_USER) {
     return NextResponse.json(
-      { error: "Your account has reached the Friends Beta 1 GB storage limit." },
+      {
+        error: `Your account has reached the Friends Beta ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage limit.`,
+      },
       { status: 403 },
     );
   }
