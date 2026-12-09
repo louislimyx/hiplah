@@ -76,6 +76,8 @@ function PhotoStage({
         fill
         sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
         priority={index === 0}
+        loading="eager"
+        decoding="sync"
         unoptimized
       />
 

@@ -613,6 +613,8 @@ a:focus-visible,
 
 .photo-stage {
   position: relative;
+  width: 100%;
+  flex-shrink: 0;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #090909;
@@ -3339,6 +3341,8 @@ a:focus-visible,
     grid-column: 1;
     grid-row: 1;
     height: 72vh;
+    height: 72dvh;
+    min-height: 420px;
     max-height: none;
     aspect-ratio: auto;
   }
@@ -4973,12 +4977,15 @@ a:focus-visible,
   }
 }
 
-@media (max-width: 1023px) {
+@media (min-width: 641px) and (max-width: 1023px) {
   .viewer-main > .photo-stage:not(.photo-stage-cinema) {
-    height: auto;
+    height: min(60vh, calc(56.25vw - 22.5px));
+    height: min(60dvh, calc(56.25vw - 22.5px));
+    min-height: min(420px, 50vh);
+    min-height: min(420px, 50dvh);
     max-height: 70vh;
-    aspect-ratio: var(--photo-aspect-ratio, 16 / 9);
-    transition: max-height 200ms ease, aspect-ratio 200ms ease;
+    max-height: 70dvh;
+    aspect-ratio: auto;
   }
 }
 
@@ -5336,6 +5343,8 @@ a:focus-visible,
     grid-row: 1;
     width: auto;
     height: 76vh;
+    height: 76dvh;
+    min-height: 420px;
     max-width: 100%;
     aspect-ratio: var(--photo-aspect-ratio);
     justify-self: start;
