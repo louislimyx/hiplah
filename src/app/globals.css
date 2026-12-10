@@ -624,7 +624,12 @@ a:focus-visible,
 }
 
 .photo-main {
+  position: absolute;
+  inset: 0;
   z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   transition: opacity 180ms ease;
 }
@@ -2451,7 +2456,6 @@ a:focus-visible,
   .chapter-intro h1 { font-size: 43px; }
   .chapter-summary > p { font-size: 16px; line-height: 1.5; }
   .chapter-meta { flex-direction: column; gap: 7px; }
-  .photo-stage { aspect-ratio: 16 / 10; }
   .photo-stage-cinema { aspect-ratio: auto; }
   .stage-nav { display: none; }
   .photo-counter { top: 11px; left: 11px; }
@@ -5864,6 +5868,50 @@ a:focus-visible,
 }
 
 @media (max-width: 767px) {
+  .chapter-shell {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .chapter-intro,
+  .photo-caption-row {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .filmstrip {
+    padding-inline: 18px;
+  }
+
+  .photo-stage:not(.photo-stage-cinema) {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+    overflow: hidden;
+    background: #0e0d0c;
+    overflow-anchor: none;
+  }
+
+  .photo-stage:not(.photo-stage-cinema) .photo-main {
+    position: static;
+    inset: auto;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+  }
+
+  .viewer-main {
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+
   .install-header {
     min-height: 70px;
     padding-inline: 18px;
@@ -5938,7 +5986,7 @@ a:focus-visible,
   }
 }
 
-@media (min-width: 641px) and (max-width: 1023px) {
+@media (min-width: 768px) and (max-width: 1023px) {
   .viewer-main > .photo-stage:not(.photo-stage-cinema) {
     height: min(60vh, calc(56.25vw - 22.5px));
     height: min(60dvh, calc(56.25vw - 22.5px));

@@ -56,6 +56,8 @@ function PhotoStage({
   onTouchStart,
   onTouchEnd,
 }: PhotoStageProps) {
+  const imageDimensions = photoImageDimensions(photo.aspectRatio);
+
   return (
     <div
       className={`photo-stage ${photo.orientation === "portrait" ? "photo-stage-portrait" : ""} ${cinema ? "photo-stage-cinema" : ""}`}
@@ -74,7 +76,8 @@ function PhotoStage({
         className="photo-main"
         src={photo.src}
         alt={photo.alt}
-        fill
+        width={imageDimensions.width}
+        height={imageDimensions.height}
         sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
         priority={index === 0}
         loading="eager"
@@ -203,6 +206,7 @@ export default function ChapterViewer({
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
+  const initialFilmstripScroll = useRef(true);
   const visitorIdRef = useRef("");
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
@@ -358,8 +362,24 @@ export default function ChapterViewer({
   }, [cinema, showNext, showPrevious]);
 
   useEffect(() => {
-    const activeThumbnail = filmstripRef.current?.querySelector<HTMLElement>(`[data-photo-id="${activePhoto.id}"]`);
-    activeThumbnail?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    const strip = filmstripRef.current;
+    const activeThumbnail = strip?.querySelector<HTMLElement>(
+      `[data-photo-id="${activePhoto.id}"]`,
+    );
+    if (!strip || !activeThumbnail) return;
+
+    const stripRect = strip.getBoundingClientRect();
+    const thumbRect = activeThumbnail.getBoundingClientRect();
+    const targetLeft =
+      strip.scrollLeft +
+      (thumbRect.left - stripRect.left) -
+      (stripRect.width / 2 - thumbRect.width / 2);
+
+    strip.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: initialFilmstripScroll.current ? "auto" : "smooth",
+    });
+    initialFilmstripScroll.current = false;
   }, [activePhoto.id]);
 
   useEffect(() => {
@@ -1298,6 +1318,14 @@ function aspectRatioWidthFactor(aspectRatio: string) {
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
     ? width / height
     : 1;
+}
+
+function photoImageDimensions(aspectRatio: string) {
+  const widthFactor = aspectRatioWidthFactor(aspectRatio);
+  return {
+    width: 1200,
+    height: Math.round(1200 / widthFactor),
+  };
 }
 
 function flattenDemoPhotos(chapter: Chapter) {
