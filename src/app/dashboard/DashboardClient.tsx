@@ -10,6 +10,7 @@ import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
 import ShareQrModal from "@/components/ShareQrModal";
 import ChaptersCalendarModal from "@/components/ChaptersCalendarModal";
+import ChaptersMapModal from "@/components/ChaptersMapModal";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -42,6 +43,7 @@ export default function DashboardClient({
   } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
@@ -91,6 +93,17 @@ export default function DashboardClient({
     startDate: chapter.event_date,
     endDate: chapter.end_date,
     coverUrl: chapter.coverUrl,
+    href: `/c/${chapter.share_token}`,
+  }));
+  const mapChapters = filteredChapters.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    coverUrl: chapter.coverUrl,
+    startDate: chapter.event_date,
+    endDate: chapter.end_date,
+    city: chapter.city,
+    region: chapter.region,
+    country: chapter.country,
     href: `/c/${chapter.share_token}`,
   }));
 
@@ -177,6 +190,17 @@ export default function DashboardClient({
                 <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
               </svg>
               Calendar
+            </button>
+            <button
+              className="dashboard-filter-toggle"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setMapOpen(true)}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
+              </svg>
+              Map
             </button>
             {filtersActive && (
               <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
@@ -338,6 +362,11 @@ export default function DashboardClient({
         isOpen={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         chapters={calendarChapters}
+      />
+      <ChaptersMapModal
+        isOpen={mapOpen}
+        onClose={() => setMapOpen(false)}
+        chapters={mapChapters}
       />
     </main>
   );

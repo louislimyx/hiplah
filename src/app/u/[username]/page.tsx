@@ -44,7 +44,7 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
   const { data: chapterRows, error: chapterError } = await supabase
     .from("chapters")
     .select(
-      "id, owner_id, title, subtitle, share_token, country, category, event_date, end_date, sort_order, created_at",
+      "id, owner_id, title, subtitle, share_token, city, region, country, category, event_date, end_date, sort_order, created_at",
     )
     .eq("owner_id", profile.id)
     .eq("visibility", "profile")
