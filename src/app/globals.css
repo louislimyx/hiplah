@@ -5868,29 +5868,47 @@ a:focus-visible,
 }
 
 @media (max-width: 767px) {
+  .chapter-shell {
+    padding-right: 0;
+    padding-left: 0;
+  }
+
+  .chapter-intro,
+  .photo-caption-row {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .filmstrip {
+    padding-inline: 18px;
+  }
+
   .photo-stage:not(.photo-stage-cinema) {
-    display: flex;
+    display: block;
     width: 100%;
     height: auto;
-    min-height: 1px;
-    align-items: center;
-    justify-content: center;
+    min-height: 0;
+    max-height: none;
     aspect-ratio: auto;
     overflow: hidden;
     background: #0e0d0c;
   }
 
   .photo-stage:not(.photo-stage-cinema) .photo-main {
-    position: relative;
+    position: static;
     inset: auto;
     display: block;
-    width: min(100%, calc(82svh * var(--photo-width-factor)));
-    width: min(100%, calc(82dvh * var(--photo-width-factor)));
+    width: 100%;
     max-width: 100%;
     height: auto;
-    max-height: 82svh;
-    max-height: 82dvh;
+    max-height: none;
     object-fit: contain;
+  }
+
+  .viewer-main {
+    width: 100%;
+    min-height: 0;
+    max-height: none;
   }
 
   .install-header {
