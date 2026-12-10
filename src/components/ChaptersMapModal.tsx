@@ -44,6 +44,21 @@ type PinCluster = {
   y: number;
   chapters: MappedChapter[];
 };
+type PointerPosition = { x: number; y: number };
+type GestureState =
+  | {
+      mode: "pan";
+      last: PointerPosition;
+      origin: PointerPosition;
+      transform: ViewTransform;
+      moved: boolean;
+    }
+  | {
+      mode: "pinch";
+      distance: number;
+      midpoint: PointerPosition;
+      transform: ViewTransform;
+    };
 
 const REGIONS: RegionName[] = [
   "World",
@@ -81,12 +96,9 @@ export default function ChaptersMapModal({
     getServerSnapshot,
   );
   const viewportRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    transform: ViewTransform;
-  } | null>(null);
+  const activePointersRef = useRef(new Map<number, PointerPosition>());
+  const gestureRef = useRef<GestureState | null>(null);
+  const transformRef = useRef(INITIAL_TRANSFORM);
   const [size, setSize] = useState({ width: 760, height: 410 });
   const [transform, setTransform] = useState(INITIAL_TRANSFORM);
   const [activeRegion, setActiveRegion] = useState<RegionName>("World");
@@ -220,24 +232,36 @@ export default function ChaptersMapModal({
   useEffect(() => {
     if (!isOpen) return;
     queueMicrotask(() => {
+      transformRef.current = INITIAL_TRANSFORM;
+      activePointersRef.current.clear();
+      gestureRef.current = null;
       setTransform(INITIAL_TRANSFORM);
+      setDragging(false);
       setActiveRegion("World");
       setSelectedClusterId(null);
       setHoveredClusterId(null);
     });
   }, [chapters, isOpen]);
 
+  useEffect(() => {
+    transformRef.current = transform;
+  }, [transform]);
+
   if (!isOpen || !isClient || !geography) return null;
 
+  function applyTransform(next: ViewTransform) {
+    transformRef.current = next;
+    setTransform(next);
+  }
+
   function zoomAt(factor: number, centerX = size.width / 2, centerY = size.height / 2) {
-    setTransform((current) => {
-      const k = clamp(current.k * factor, 1, 8);
-      const ratio = k / current.k;
-      return {
-        k,
-        x: centerX - (centerX - current.x) * ratio,
-        y: centerY - (centerY - current.y) * ratio,
-      };
+    const current = transformRef.current;
+    const k = clamp(current.k * factor, 1, 8);
+    const ratio = k / current.k;
+    applyTransform({
+      k,
+      x: centerX - (centerX - current.x) * ratio,
+      y: centerY - (centerY - current.y) * ratio,
     });
     setSelectedClusterId(null);
   }
@@ -254,28 +278,126 @@ export default function ChaptersMapModal({
 
   function handlePointerDown(event: ReactPointerEvent<SVGSVGElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
-    dragRef.current = {
-      pointerId: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      transform,
+    const point = toViewportPoint(event, event.currentTarget);
+    activePointersRef.current.set(event.pointerId, point);
+    if (activePointersRef.current.size === 1) {
+      gestureRef.current = {
+        mode: "pan",
+        last: point,
+        origin: point,
+        transform: transformRef.current,
+        moved: false,
+      };
+    } else if (activePointersRef.current.size === 2) {
+      const [first, second] = [...activePointersRef.current.values()];
+      gestureRef.current = {
+        mode: "pinch",
+        distance: Math.max(pointerDistance(first, second), 1),
+        midpoint: pointerMidpoint(first, second),
+        transform: transformRef.current,
+      };
+      setDragging(true);
+      setSelectedClusterId(null);
+    }
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
+    if (!activePointersRef.current.has(event.pointerId)) return;
+    const point = toViewportPoint(event, event.currentTarget);
+    activePointersRef.current.set(event.pointerId, point);
+    const gesture = gestureRef.current;
+    if (!gesture) return;
+
+    if (activePointersRef.current.size >= 2) {
+      const [first, second] = [...activePointersRef.current.values()];
+      const distance = Math.max(pointerDistance(first, second), 1);
+      const midpoint = pointerMidpoint(first, second);
+      const pinch =
+        gesture.mode === "pinch"
+          ? gesture
+          : {
+              mode: "pinch" as const,
+              distance,
+              midpoint,
+              transform: transformRef.current,
+            };
+      const nextK = clamp(
+        pinch.transform.k * (distance / pinch.distance),
+        1,
+        8,
+      );
+      const ratio = nextK / pinch.transform.k;
+      const next = {
+        k: nextK,
+        x:
+          midpoint.x -
+          (pinch.midpoint.x - pinch.transform.x) * ratio,
+        y:
+          midpoint.y -
+          (pinch.midpoint.y - pinch.transform.y) * ratio,
+      };
+      applyTransform(next);
+      gestureRef.current = {
+        mode: "pinch",
+        distance,
+        midpoint,
+        transform: next,
+      };
+      setDragging(true);
+      return;
+    }
+
+    if (gesture.mode !== "pan") return;
+    const distanceFromOrigin = Math.hypot(
+      point.x - gesture.origin.x,
+      point.y - gesture.origin.y,
+    );
+    if (!gesture.moved && distanceFromOrigin < 5) return;
+    const next = {
+      ...gesture.transform,
+      x:
+        gesture.transform.x +
+        point.x -
+        gesture.origin.x,
+      y:
+        gesture.transform.y +
+        point.y -
+        gesture.origin.y,
+    };
+    applyTransform(next);
+    gestureRef.current = {
+      ...gesture,
+      last: point,
+      moved: true,
     };
     setDragging(true);
   }
 
-  function handlePointerMove(event: ReactPointerEvent<SVGSVGElement>) {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    setTransform({
-      ...drag.transform,
-      x: drag.transform.x + event.clientX - drag.x,
-      y: drag.transform.y + event.clientY - drag.y,
-    });
-  }
-
   function handlePointerUp(event: ReactPointerEvent<SVGSVGElement>) {
-    if (dragRef.current?.pointerId !== event.pointerId) return;
-    dragRef.current = null;
+    activePointersRef.current.delete(event.pointerId);
+    if (activePointersRef.current.size === 1) {
+      const remaining = [...activePointersRef.current.values()][0];
+      gestureRef.current = {
+        mode: "pan",
+        last: remaining,
+        origin: remaining,
+        transform: transformRef.current,
+        moved: true,
+      };
+      setDragging(false);
+      return;
+    }
+    if (activePointersRef.current.size >= 2) {
+      const [first, second] = [...activePointersRef.current.values()];
+      gestureRef.current = {
+        mode: "pinch",
+        distance: Math.max(pointerDistance(first, second), 1),
+        midpoint: pointerMidpoint(first, second),
+        transform: transformRef.current,
+      };
+      return;
+    }
+    gestureRef.current = null;
     setDragging(false);
   }
 
@@ -283,7 +405,7 @@ export default function ChaptersMapModal({
     setActiveRegion(region);
     setSelectedClusterId(null);
     if (region === "World") {
-      setTransform(INITIAL_TRANSFORM);
+      applyTransform(INITIAL_TRANSFORM);
       return;
     }
     const [[minLon, minLat], [maxLon, maxLat]] = REGION_BOUNDS[region];
@@ -301,7 +423,7 @@ export default function ChaptersMapModal({
     );
     const centerX = (points[0][0] + points[1][0]) / 2;
     const centerY = (points[0][1] + points[1][1]) / 2;
-    setTransform({
+    applyTransform({
       k,
       x: size.width / 2 - centerX * k,
       y: size.height / 2 - centerY * k,
@@ -469,7 +591,7 @@ export default function ChaptersMapModal({
               <button
                 type="button"
                 onClick={() => {
-                  setTransform(INITIAL_TRANSFORM);
+                  applyTransform(INITIAL_TRANSFORM);
                   setActiveRegion("World");
                 }}
               >
@@ -548,6 +670,28 @@ function clusterPoints(
     chapters: [...cluster.chapters].sort(compareMapChapters),
     id: cluster.chapters.map(({ id }) => id).sort().join(":"),
   }));
+}
+
+function toViewportPoint(
+  event: ReactPointerEvent<SVGSVGElement>,
+  element: SVGSVGElement,
+) {
+  const bounds = element.getBoundingClientRect();
+  return {
+    x: event.clientX - bounds.left,
+    y: event.clientY - bounds.top,
+  };
+}
+
+function pointerDistance(left: PointerPosition, right: PointerPosition) {
+  return Math.hypot(right.x - left.x, right.y - left.y);
+}
+
+function pointerMidpoint(left: PointerPosition, right: PointerPosition) {
+  return {
+    x: (left.x + right.x) / 2,
+    y: (left.y + right.y) / 2,
+  };
 }
 
 function compareMapChapters(left: MappedChapter, right: MappedChapter) {
