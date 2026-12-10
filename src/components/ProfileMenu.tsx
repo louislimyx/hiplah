@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { signOut } from "@/app/actions/auth";
+import SignOutButton from "@/components/SignOutButton";
 
 export default function ProfileMenu({
   displayName,
@@ -84,11 +84,7 @@ export default function ProfileMenu({
             Install on Mobile
           </Link>
           <div className="profile-menu-divider" />
-          <form action={signOut}>
-            <button role="menuitem" type="submit" onClick={() => setOpen(false)}>
-              Sign out
-            </button>
-          </form>
+          <SignOutButton menuItem />
         </div>
       )}
     </div>

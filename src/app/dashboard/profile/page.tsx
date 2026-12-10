@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
+import { isProfileComplete } from "@/lib/profile";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import ProfileSettings, { type ProfileSettingsData } from "./ProfileSettings";
 
-export default async function ProfileSettingsPage() {
+export default async function ProfileSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ onboarding?: string }>;
+}) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -26,5 +31,12 @@ export default async function ProfileSettingsPage() {
       : null,
   };
 
-  return <ProfileSettings initialProfile={initialProfile} />;
+  return (
+    <ProfileSettings
+      initialProfile={initialProfile}
+      onboarding={
+        (await searchParams).onboarding === "1" || !isProfileComplete(profile)
+      }
+    />
+  );
 }

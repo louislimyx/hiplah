@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { validateUsername } from "@/lib/username";
 import ShareQrModal from "@/components/ShareQrModal";
+import SignOutButton from "@/components/SignOutButton";
 
 export type ProfileSettingsData = {
   username: string | null;
@@ -16,9 +18,12 @@ export type ProfileSettingsData = {
 
 export default function ProfileSettings({
   initialProfile,
+  onboarding,
 }: {
   initialProfile: ProfileSettingsData;
+  onboarding: boolean;
 }) {
+  const router = useRouter();
   const [username, setUsername] = useState(initialProfile.username ?? "");
   const [displayName, setDisplayName] = useState(initialProfile.displayName);
   const [bio, setBio] = useState(initialProfile.bio);
@@ -29,11 +34,30 @@ export default function ProfileSettings({
   const [error, setError] = useState("");
   const [profileQrUrl, setProfileQrUrl] = useState("");
   const [profileLinkCopied, setProfileLinkCopied] = useState(false);
+  const [usernameTouched, setUsernameTouched] = useState(false);
+  const [displayNameTouched, setDisplayNameTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [usernameServerError, setUsernameServerError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const usernameError = username ? validateUsername(username) : null;
+  const usernameValidationError = username.trim()
+    ? validateUsername(username)
+    : "Enter a username.";
+  const displayNameValidationError = displayName.trim()
+    ? null
+    : "Enter a display name.";
+  const usernameError =
+    usernameServerError ||
+    (usernameTouched || submitted ? usernameValidationError : null);
+  const displayNameError =
+    displayNameTouched || submitted ? displayNameValidationError : null;
 
   async function saveProfile() {
-    if (saving || usernameError) return;
+    if (saving) return;
+    setSubmitted(true);
+    setUsernameTouched(true);
+    setDisplayNameTouched(true);
+    setUsernameServerError("");
+    if (usernameValidationError || displayNameValidationError) return;
     setSaving(true);
     setSaved(false);
     setError("");
@@ -45,9 +69,16 @@ export default function ProfileSettings({
       });
       const payload = (await response.json()) as {
         error?: string;
+        field?: "username" | "displayName";
         profile?: ProfileSettingsData;
       };
       if (!response.ok || !payload.profile) {
+        if (payload.field === "username") {
+          setUsernameServerError(
+            payload.error ?? "Unable to save username. Please pick another one.",
+          );
+          return;
+        }
         throw new Error(payload.error ?? "Unable to save profile.");
       }
       setUsername(payload.profile.username ?? "");
@@ -55,6 +86,9 @@ export default function ProfileSettings({
       setBio(payload.profile.bio);
       setAvatarUrl(payload.profile.avatarUrl);
       setSaved(true);
+      if (onboarding) {
+        router.replace("/dashboard");
+      }
     } catch (saveError) {
       setError(
         saveError instanceof Error ? saveError.message : "Unable to save profile.",
@@ -144,7 +178,14 @@ export default function ProfileSettings({
           </svg>
           <span>hiplah</span>
         </Link>
-        <Link className="profile-back-link" href="/dashboard">Back to Dashboard</Link>
+        <div className="profile-header-actions">
+          {!onboarding && (
+            <Link className="profile-back-link" href="/dashboard">
+              Back to Dashboard
+            </Link>
+          )}
+          <SignOutButton className="profile-sign-out" />
+        </div>
       </header>
 
       <section className="profile-settings-title">
@@ -152,7 +193,15 @@ export default function ProfileSettings({
         <p>Choose how you appear when you share chapters on your profile.</p>
       </section>
 
-      <section className="profile-settings-card" aria-label="Profile settings">
+      <form
+        className="profile-settings-card"
+        aria-label="Profile settings"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          void saveProfile();
+        }}
+      >
         <div className="profile-avatar-section">
           <div className="profile-avatar-preview">
             {avatarUrl ? (
@@ -191,16 +240,26 @@ export default function ProfileSettings({
             className={usernameError ? "profile-field-invalid" : ""}
             value={username}
             onChange={(event) => {
-              setUsername(event.target.value.toLowerCase());
+              const nextUsername = event.target.value.toLowerCase();
+              setUsername(nextUsername);
+              setUsernameServerError("");
+              if (username && !nextUsername.trim()) setUsernameTouched(true);
               setSaved(false);
             }}
-            placeholder="Your username..."
+            onBlur={() => {
+              setUsername((current) => current.trim().toLowerCase());
+              setUsernameTouched(true);
+            }}
+            placeholder="Unique username for your profile link"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
+            aria-required="true"
+            aria-invalid={Boolean(usernameError)}
           />
           <small className={usernameError ? "profile-validation-error" : undefined}>
-            {usernameError ?? "3 to 24 lowercase letters, numbers, underscores, or hyphens."}
+            {usernameError ??
+              "Unique handle used for your shared profile link (/u/yourname)."}
           </small>
         </label>
 
@@ -210,11 +269,24 @@ export default function ProfileSettings({
             value={displayName}
             maxLength={60}
             onChange={(event) => {
-              setDisplayName(event.target.value);
+              const nextDisplayName = event.target.value;
+              setDisplayName(nextDisplayName);
+              if (displayName && !nextDisplayName.trim()) {
+                setDisplayNameTouched(true);
+              }
               setSaved(false);
             }}
+            onBlur={() => {
+              setDisplayName((current) => current.trim());
+              setDisplayNameTouched(true);
+            }}
             placeholder="How your name appears on your profile..."
+            aria-required="true"
+            aria-invalid={Boolean(displayNameError)}
           />
+          <small className={displayNameError ? "profile-validation-error" : undefined}>
+            {displayNameError ?? "Shown on your public profile and shared chapters."}
+          </small>
         </label>
 
         <label className="profile-settings-field">
@@ -235,17 +307,16 @@ export default function ProfileSettings({
 
         <div className="profile-save-row">
           <button
-            type="button"
-            disabled={saving || Boolean(usernameError)}
-            onClick={() => void saveProfile()}
+            type="submit"
+            disabled={saving}
           >
             {saving ? "Saving..." : "Save Profile"}
           </button>
           <span aria-live="polite">{saved ? "Saved" : ""}</span>
         </div>
-      </section>
+      </form>
 
-      {username && !usernameError && (
+      {username && !usernameValidationError && !usernameServerError && (
         <section className="profile-link-card" aria-label="Your profile link">
           <div>
             <span>Your profile</span>
