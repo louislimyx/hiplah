@@ -3411,6 +3411,7 @@ a:focus-visible,
 .dashboard-filter-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   min-height: 38px;
 }
@@ -4109,6 +4110,7 @@ a:focus-visible,
 .public-profile-tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -4482,6 +4484,353 @@ a:focus-visible,
 .chapters-calendar-picker small {
   color: var(--paper-faint);
   font-size: 9px;
+}
+
+.chapters-map-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 32px 24px;
+  background: rgba(18, 16, 15, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.chapters-map-shell {
+  width: min(100%, 980px);
+  max-height: 90vh;
+  min-width: 0;
+}
+
+.chapters-map-card {
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid rgba(232, 223, 200, 0.22);
+  background: #181818;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+}
+
+.chapters-map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.chapters-map-header h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 28px;
+  font-weight: 400;
+}
+
+.chapters-map-header > div:first-child > p:last-child {
+  margin: 5px 0 0;
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.chapters-map-header-controls,
+.chapters-map-regions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.chapters-map-regions button,
+.chapters-map-close,
+.chapters-map-zoom button {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #1d1d1d;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.chapters-map-regions button:hover,
+.chapters-map-regions .chapters-map-region-active,
+.chapters-map-close:hover,
+.chapters-map-zoom button:hover {
+  border-color: rgba(232, 223, 200, 0.28);
+  color: var(--accent-bright);
+}
+
+.chapters-map-close {
+  width: 32px;
+  padding: 0;
+  font-size: 21px;
+  line-height: 1;
+}
+
+.chapters-map-viewport {
+  position: relative;
+  height: min(49vh, 420px);
+  min-height: 300px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #11100f;
+  touch-action: none;
+  user-select: none;
+}
+
+.chapters-map-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+.chapters-map-dragging .chapters-map-svg {
+  cursor: grabbing;
+}
+
+.chapters-map-svg path {
+  fill: #1e1c1a;
+  stroke: #2e2b27;
+  stroke-width: 0.45;
+  vector-effect: non-scaling-stroke;
+  transition: fill 160ms ease;
+}
+
+.chapters-map-svg path:hover {
+  fill: #292622;
+}
+
+.chapters-map-viewport:not(.chapters-map-dragging) .chapters-map-svg g,
+.chapters-map-viewport:not(.chapters-map-dragging) .chapters-map-pin {
+  transition: transform 220ms ease, left 220ms ease, top 220ms ease;
+}
+
+.chapters-map-pins {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.chapters-map-pin {
+  position: absolute;
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 2px solid;
+  border-radius: 4px;
+  background: #1d1b19;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translate(-50%, calc(-100% - 8px));
+  transform-origin: 50% 100%;
+}
+
+.chapters-map-pin:hover,
+.chapters-map-pin-hovered,
+.chapters-map-pin-selected {
+  z-index: 4;
+  transform: translate(-50%, calc(-100% - 10px)) scale(1.08);
+}
+
+.chapters-map-pin-selected {
+  box-shadow: 0 0 0 2px rgba(247, 246, 242, 0.25), 0 7px 20px rgba(0, 0, 0, 0.5);
+}
+
+.chapters-map-pin img {
+  object-fit: cover;
+}
+
+.chapters-map-pin-placeholder {
+  position: absolute;
+  inset: 0;
+  background: rgba(232, 223, 200, 0.12);
+}
+
+.chapters-map-pin-count {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -7px;
+  display: grid;
+  min-width: 19px;
+  height: 18px;
+  padding: 0 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: #181818;
+  color: currentColor;
+  font-size: 8px;
+}
+
+.chapters-map-pin-stem {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 9px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.chapters-map-pin-stem::after {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+  transform: translateX(-50%);
+}
+
+.chapters-map-pin-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: 180px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(18, 18, 18, 0.96);
+  color: var(--paper);
+  font-size: 9px;
+  line-height: 1.4;
+  pointer-events: none;
+  text-align: left;
+  transform: translateX(-50%);
+}
+
+.chapters-map-pin-tooltip strong,
+.chapters-map-pin-tooltip > span {
+  display: block;
+}
+
+.chapters-map-pin-tooltip strong {
+  color: var(--accent-bright);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.chapters-map-pin-tooltip > span {
+  margin-top: 2px;
+  color: var(--paper-muted);
+}
+
+.chapters-map-pin:hover .chapters-map-pin-tooltip,
+.chapters-map-pin:focus-visible .chapters-map-pin-tooltip {
+  display: block;
+}
+
+.chapters-map-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+}
+
+.chapters-map-zoom button {
+  min-width: 32px;
+  background: rgba(24, 24, 24, 0.92);
+}
+
+.chapters-map-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(82%, 360px);
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(18, 18, 18, 0.82);
+  color: var(--paper-muted);
+  font-family: var(--font-serif), serif;
+  font-size: 18px;
+  line-height: 1.45;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.chapters-map-picker {
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.chapters-map-picker > p {
+  margin: 0 0 9px;
+  color: var(--paper-faint);
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.chapters-map-picker > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.chapters-map-picker button {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-left: 3px solid;
+  background: #151515;
+  color: var(--paper);
+  cursor: pointer;
+  text-align: left;
+}
+
+.chapters-map-picker button:hover {
+  border-color: rgba(232, 223, 200, 0.22);
+  background: #1d1d1d;
+}
+
+.chapters-map-picker-cover {
+  position: relative;
+  width: 52px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #242424;
+}
+
+.chapters-map-picker-cover img {
+  object-fit: cover;
+}
+
+.chapters-map-picker button > span:last-child {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.chapters-map-picker strong {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapters-map-picker small {
+  overflow: hidden;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .share-qr-modal {
@@ -5157,6 +5506,54 @@ a:focus-visible,
     min-width: 19px;
     height: 18px;
     font-size: 8px;
+  }
+
+  .chapters-map-backdrop {
+    place-items: start center;
+    padding: 18px 10px;
+  }
+
+  .chapters-map-card {
+    padding: 16px 10px;
+  }
+
+  .chapters-map-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .chapters-map-header h2 {
+    font-size: 23px;
+  }
+
+  .chapters-map-header-controls {
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .chapters-map-regions {
+    justify-content: flex-start;
+  }
+
+  .chapters-map-regions button {
+    min-height: 29px;
+    padding-inline: 7px;
+    font-size: 8px;
+  }
+
+  .chapters-map-viewport {
+    height: 360px;
+    min-height: 280px;
+  }
+
+  .chapters-map-pin {
+    width: 38px;
+    height: 28px;
+  }
+
+  .chapters-map-picker > div {
+    grid-template-columns: 1fr;
   }
 
   .public-profile-bar {
