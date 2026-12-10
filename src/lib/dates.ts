@@ -15,6 +15,15 @@ const monthFormatter = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
+export function getLocalTodayDateString() {
+  const today = new Date();
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export function formatDateRange(
   startDate: string | null | undefined,
   endDate: string | null | undefined,
@@ -71,6 +80,21 @@ export function normalizeDateRange(
     return { start, end, error: "End date cannot be earlier than the start date." };
   }
   return { start, end: start && end && start !== end ? end : null, error: null };
+}
+
+export function normalizeCreationDateRange(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+) {
+  const fallback = getLocalTodayDateString();
+  const start = startDate?.trim() || fallback;
+  const end = endDate?.trim() || start;
+  const normalized = normalizeDateRange(start, end);
+  return {
+    start: normalized.start,
+    end: normalized.error ? normalized.end : end,
+    error: normalized.error,
+  };
 }
 
 function parseDate(value: string | null | undefined) {

@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { normalizeDateRange } from "@/lib/dates";
+import { normalizeCreationDateRange } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
   const city = typeof input.city === "string" ? input.city.trim() || null : null;
   const category =
     typeof input.category === "string" ? input.category.trim() || null : null;
-  const dateRange = normalizeDateRange(
+  const dateRange = normalizeCreationDateRange(
     typeof input.eventDate === "string" ? input.eventDate : null,
     typeof input.endDate === "string" ? input.endDate : null,
   );

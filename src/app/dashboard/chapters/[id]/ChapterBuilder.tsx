@@ -4,7 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { formatDateRange, normalizeDateRange } from "@/lib/dates";
+import {
+  formatDateRange,
+  getLocalTodayDateString,
+  normalizeCreationDateRange,
+  normalizeDateRange,
+} from "@/lib/dates";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { resolveChapterCover } from "@/lib/data/chapters";
 import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
@@ -57,6 +62,8 @@ export default function ChapterBuilder({
   profileUsername: string | null;
 }) {
   const router = useRouter();
+  const draftDateDefaultsApplied = useRef(false);
+  const subchapterDateDefaultsApplied = useRef(false);
   const initialDetails: ChapterDetails = {
     title: chapter.title,
     subtitle: chapter.subtitle ?? "",
@@ -121,6 +128,37 @@ export default function ChapterBuilder({
     category: "",
   });
 
+  useEffect(() => {
+    if (!draft || draftDateDefaultsApplied.current) return;
+    draftDateDefaultsApplied.current = true;
+    const today = getLocalTodayDateString();
+    queueMicrotask(() => {
+      setDetails((current) => ({
+        ...current,
+        eventDate: current.eventDate || today,
+        endDate: current.endDate || today,
+      }));
+      setSavedDetails((current) => ({
+        ...current,
+        eventDate: current.eventDate || today,
+        endDate: current.endDate || today,
+      }));
+    });
+  }, [draft]);
+
+  useEffect(() => {
+    if (!isCreatingSubchapter || subchapterDateDefaultsApplied.current) return;
+    subchapterDateDefaultsApplied.current = true;
+    const today = getLocalTodayDateString();
+    queueMicrotask(() =>
+      setNewSubchapterDetails((current) => ({
+        ...current,
+        eventDate: current.eventDate || today,
+        endDate: current.endDate || today,
+      })),
+    );
+  }, [isCreatingSubchapter]);
+
   async function copyAndOpenQr(url: string, title: string) {
     setShareQr({ title, url, linkCopied: false });
     const copied = await copyText(url);
@@ -133,12 +171,18 @@ export default function ChapterBuilder({
 
   async function ensureChapter() {
     if (!isDraft && chapterId) return chapterId;
+    const dateRange = normalizeCreationDateRange(
+      details.eventDate,
+      details.endDate,
+    );
+    if (dateRange.error) throw new Error(dateRange.error);
     const response = await fetch("/api/dashboard/chapters", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...details,
-        endDate: normalizeDateRange(details.eventDate, details.endDate).end,
+        eventDate: dateRange.start,
+        endDate: dateRange.end,
         title: details.title.trim() || "Untitled Chapter",
       }),
     });
@@ -646,7 +690,7 @@ export default function ChapterBuilder({
 
   async function createSubchapter() {
     if (subchapterPending) return;
-    const dateRange = normalizeDateRange(
+    const dateRange = normalizeCreationDateRange(
       newSubchapterDetails.eventDate,
       newSubchapterDetails.endDate,
     );
@@ -689,6 +733,17 @@ export default function ChapterBuilder({
       setSelectedSubchapterId(created.id);
       setSubchapterDetails(toChapterDetails(created));
       setIsCreatingSubchapter(false);
+      subchapterDateDefaultsApplied.current = false;
+      setNewSubchapterDetails({
+        title: "",
+        subtitle: "",
+        eventDate: "",
+        endDate: "",
+        visibility: chapter.visibility,
+        country: chapter.country ?? "",
+        city: "",
+        category: "",
+      });
     } catch (error) {
       setSubchapterError(
         error instanceof Error ? error.message : "Unable to add subchapter.",
@@ -1007,6 +1062,13 @@ export default function ChapterBuilder({
                   setDetails((current) => ({
                     ...current,
                     eventDate: event.target.value,
+                    ...(isDraft
+                      ? syncStartDate(
+                          current.eventDate,
+                          current.endDate,
+                          event.target.value,
+                        )
+                      : {}),
                   }));
                   setDetailsError("");
                   setDetailsStatus("idle");
@@ -1642,7 +1704,7 @@ function EditorialSubchapterForm({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} /></label>
+        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, ...syncStartDate(details.eventDate, details.endDate, event.target.value) })} /></label>
         <label>End Date (optional)<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange({ ...details, endDate: event.target.value })} /></label>
         <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
@@ -1807,6 +1869,20 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.city === right.city &&
     left.category === right.category
   );
+}
+
+function syncStartDate(
+  previousStart: string,
+  previousEnd: string,
+  nextStart: string,
+) {
+  const endWasUnmodified =
+    !previousEnd || previousEnd === previousStart;
+  const endDate =
+    endWasUnmodified || (nextStart && previousEnd < nextStart)
+      ? nextStart
+      : previousEnd;
+  return { eventDate: nextStart, endDate };
 }
 
 function ChapterLengthCounter({

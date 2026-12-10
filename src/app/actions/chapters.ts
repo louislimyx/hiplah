@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { normalizeDateRange } from "@/lib/dates";
+import { normalizeCreationDateRange } from "@/lib/dates";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
@@ -41,7 +41,7 @@ export async function createChapter(
       message: `Subtitle must be ${MAX_CHAPTER_SUBTITLE_LENGTH} characters or fewer.`,
     };
   }
-  const dateRange = normalizeDateRange(eventDate, endDate);
+  const dateRange = normalizeCreationDateRange(eventDate, endDate);
   if (dateRange.error) return { message: dateRange.error };
   if (
     visibility !== "private" &&
