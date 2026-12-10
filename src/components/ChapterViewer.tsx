@@ -56,6 +56,8 @@ function PhotoStage({
   onTouchStart,
   onTouchEnd,
 }: PhotoStageProps) {
+  const imageDimensions = photoImageDimensions(photo.aspectRatio);
+
   return (
     <div
       className={`photo-stage ${photo.orientation === "portrait" ? "photo-stage-portrait" : ""} ${cinema ? "photo-stage-cinema" : ""}`}
@@ -74,7 +76,8 @@ function PhotoStage({
         className="photo-main"
         src={photo.src}
         alt={photo.alt}
-        fill
+        width={imageDimensions.width}
+        height={imageDimensions.height}
         sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
         priority={index === 0}
         loading="eager"
@@ -1298,6 +1301,14 @@ function aspectRatioWidthFactor(aspectRatio: string) {
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
     ? width / height
     : 1;
+}
+
+function photoImageDimensions(aspectRatio: string) {
+  const widthFactor = aspectRatioWidthFactor(aspectRatio);
+  return {
+    width: 1200,
+    height: Math.round(1200 / widthFactor),
+  };
 }
 
 function flattenDemoPhotos(chapter: Chapter) {
