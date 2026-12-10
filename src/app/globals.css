@@ -4186,19 +4186,6 @@ a:focus-visible,
   opacity: 0.5;
 }
 
-.share-qr-link {
-  display: block;
-  margin: 12px auto 0;
-  padding: 2px 4px;
-  border: 0;
-  background: transparent;
-  color: var(--paper-faint);
-  cursor: pointer;
-  font-size: 9px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .share-qr-feedback {
   min-height: 14px;
   margin: 8px 0 0;

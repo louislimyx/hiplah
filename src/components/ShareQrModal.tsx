@@ -14,7 +14,6 @@ interface ShareQrModalProps {
 }
 
 type GeneratedQr = {
-  blob: Blob;
   file: File;
   filename: string;
   imageUrl: string;
@@ -42,10 +41,10 @@ export default function ShareQrModal({
   const [generated, setGenerated] = useState<GeneratedQr | null>(null);
   const [generationError, setGenerationError] = useState("");
   const [feedback, setFeedback] = useState("");
-  const [primaryFeedback, setPrimaryFeedback] = useState("");
+  const [linkButtonCopied, setLinkButtonCopied] = useState(false);
   const [canShareFile, setCanShareFile] = useState(false);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const primaryFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const linkCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentImageUrl = useRef("");
   const generatedForUrl = generated?.sourceUrl === url;
 
@@ -57,7 +56,7 @@ export default function ShareQrModal({
       if (!active) return;
       setGenerationError("");
       setFeedback("");
-      setPrimaryFeedback("");
+      setLinkButtonCopied(false);
       setCanShareFile(false);
     });
 
@@ -109,7 +108,7 @@ export default function ShareQrModal({
   useEffect(() => {
     return () => {
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-      if (primaryFeedbackTimer.current) clearTimeout(primaryFeedbackTimer.current);
+      if (linkCopiedTimer.current) clearTimeout(linkCopiedTimer.current);
       if (currentImageUrl.current) URL.revokeObjectURL(currentImageUrl.current);
     };
   }, []);
@@ -118,54 +117,39 @@ export default function ShareQrModal({
 
   function showFeedback(message: string) {
     setFeedback(message);
-    setPrimaryFeedback("");
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-    if (primaryFeedbackTimer.current) clearTimeout(primaryFeedbackTimer.current);
     feedbackTimer.current = setTimeout(() => setFeedback(""), 2200);
-  }
-
-  function showQrCopied() {
-    setFeedback("QR copied");
-    setPrimaryFeedback("QR copied");
-    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-    if (primaryFeedbackTimer.current) clearTimeout(primaryFeedbackTimer.current);
-    feedbackTimer.current = setTimeout(() => setFeedback(""), 2000);
-    primaryFeedbackTimer.current = setTimeout(() => setPrimaryFeedback(""), 2000);
   }
 
   async function handleShareQr() {
     if (!generatedForUrl || !generated) return;
 
-    if (canShareFile) {
-      try {
-        await navigator.share({ files: [generated.file] });
-      } catch (error) {
-        if (!isAbortError(error)) {
-          showFeedback("Unable to share QR code.");
-        }
-      }
-      return;
-    }
-
-    if (
-      typeof ClipboardItem !== "undefined" &&
-      navigator.clipboard?.write
-    ) {
-      try {
-        await navigator.clipboard.write([
-          new ClipboardItem({ "image/png": generated.blob }),
-        ]);
-        showQrCopied();
-        return;
-      } catch {
-        downloadQr(generated.imageUrl, generated.filename);
-        showFeedback("QR saved");
-        return;
+    try {
+      await navigator.share({ files: [generated.file] });
+    } catch (error) {
+      if (!isAbortError(error)) {
+        showFeedback("Unable to share QR code.");
       }
     }
+  }
 
-    downloadQr(generated.imageUrl, generated.filename);
-    showFeedback("QR saved");
+  async function handleShareLink() {
+    try {
+      await navigator.share({ title, url });
+    } catch (error) {
+      if (!isAbortError(error)) showFeedback("Unable to share link.");
+    }
+  }
+
+  async function handleCopyLink() {
+    try {
+      await copyLink(url);
+      setLinkButtonCopied(true);
+      if (linkCopiedTimer.current) clearTimeout(linkCopiedTimer.current);
+      linkCopiedTimer.current = setTimeout(() => setLinkButtonCopied(false), 2000);
+    } catch {
+      showFeedback("Unable to copy link.");
+    }
   }
 
   function handleSaveQr() {
@@ -223,14 +207,21 @@ export default function ShareQrModal({
           className="share-qr-actions"
           onClick={(event) => event.stopPropagation()}
         >
-          <button
-            className="share-qr-primary"
-            type="button"
-            onClick={() => void handleShareQr()}
-            disabled={!generatedForUrl}
-          >
-            {primaryFeedback || (canShareFile ? "Send QR" : "Copy QR")}
-          </button>
+          {canShareFile && (
+            <>
+              <button
+                className="share-qr-primary"
+                type="button"
+                onClick={() => void handleShareQr()}
+                disabled={!generatedForUrl}
+              >
+                Send QR
+              </button>
+              <button type="button" onClick={() => void handleShareLink()}>
+                Send link
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={handleSaveQr}
@@ -238,19 +229,10 @@ export default function ShareQrModal({
           >
             Save QR
           </button>
+          <button type="button" onClick={() => void handleCopyLink()}>
+            {linkButtonCopied ? "Copied" : "Copy link"}
+          </button>
         </div>
-        <button
-          className="share-qr-link"
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            void copyLink(url)
-              .then(() => showFeedback("Link copied"))
-              .catch(() => showFeedback("Unable to copy link."));
-          }}
-        >
-          Copy link
-        </button>
         <p className="share-qr-feedback" aria-live="polite">{feedback}</p>
       </section>
     </div>,
@@ -343,7 +325,6 @@ async function generateQrPng(url: string, title: string): Promise<GeneratedQr> {
   const blob = await canvasToBlob(canvas);
   const filename = makeFilename(title, url);
   return {
-    blob,
     file: new File([blob], filename, { type: "image/png" }),
     filename,
     imageUrl: URL.createObjectURL(blob),
