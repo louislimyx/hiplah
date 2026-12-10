@@ -360,7 +360,9 @@ export default function ChapterViewer({
   }, [activePhoto.id]);
 
   useEffect(() => {
-    const landscapeQuery = window.matchMedia("(max-width: 1024px) and (orientation: landscape)");
+    const landscapeQuery = window.matchMedia(
+      "(max-height: 500px) and (orientation: landscape) and (pointer: coarse)",
+    );
     const enterCinemaWhenLandscape = () => {
       if (landscapeQuery.matches) setCinema(true);
     };
@@ -605,6 +607,9 @@ export default function ChapterViewer({
       )}
       <section
         className={`viewer-main ${activePhoto.orientation === "portrait" ? "viewer-main-portrait" : ""}`}
+        style={{
+          "--active-photo-width-factor": aspectRatioWidthFactor(activePhoto.aspectRatio),
+        } as CSSProperties}
         aria-label="Chapter photos"
       >
         <PhotoStage {...stageProps} />
@@ -1263,6 +1268,15 @@ function sanitizeFilename(value: string) {
       .slice(0, 100)
       .trim() || "hiplah-chapter"
   );
+}
+
+function aspectRatioWidthFactor(aspectRatio: string) {
+  const [width, height] = aspectRatio
+    .split("/")
+    .map((value) => Number(value.trim()));
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
+    ? width / height
+    : 1;
 }
 
 function flattenDemoPhotos(chapter: Chapter) {

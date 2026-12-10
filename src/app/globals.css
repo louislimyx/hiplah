@@ -5329,26 +5329,35 @@ a:focus-visible,
 
 @media (min-width: 1024px) {
   .viewer-main-portrait {
-    grid-template-columns: auto clamp(260px, 21vw, 320px) minmax(0, 1fr) 104px;
-    grid-template-rows: auto;
+    grid-template-columns: calc(76vh * var(--active-photo-width-factor, 0.5625)) clamp(260px, 21vw, 320px) minmax(0, 1fr) 104px;
+    grid-template-rows: 76vh;
     column-gap: 12px;
+  }
+
+  @supports (height: 76dvh) {
+    .viewer-main-portrait {
+      grid-template-columns: calc(76dvh * var(--active-photo-width-factor, 0.5625)) clamp(260px, 21vw, 320px) minmax(0, 1fr) 104px;
+      grid-template-rows: 76dvh;
+    }
   }
 
   .viewer-main-portrait > * {
     min-width: 0;
+    min-height: 0;
   }
 
-  .viewer-main-portrait > .photo-stage {
+  .viewer-main-portrait > .photo-stage-portrait {
     grid-column: 1;
     grid-row: 1;
-    width: auto;
+    width: 100%;
     height: 76vh;
     height: 76dvh;
     min-height: 420px;
-    max-width: 100%;
-    aspect-ratio: var(--photo-aspect-ratio);
-    justify-self: start;
     min-width: 0;
+    max-width: none;
+    aspect-ratio: auto;
+    justify-self: start;
+    align-self: stretch;
   }
 
   .viewer-main-portrait > .photo-caption-row,
