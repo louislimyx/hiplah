@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { formatDateRange, normalizeDateRange } from "@/lib/dates";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { resolveChapterCover } from "@/lib/data/chapters";
 import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
@@ -31,6 +32,7 @@ type ChapterDetails = {
   title: string;
   subtitle: string;
   eventDate: string;
+  endDate: string;
   visibility: ChapterVisibility;
   country: string;
   city: string;
@@ -59,6 +61,7 @@ export default function ChapterBuilder({
     title: chapter.title,
     subtitle: chapter.subtitle ?? "",
     eventDate: chapter.event_date ?? "",
+    endDate: chapter.end_date ?? "",
     visibility: chapter.visibility,
     country: chapter.country ?? "",
     city: chapter.city ?? "",
@@ -111,6 +114,7 @@ export default function ChapterBuilder({
     title: "",
     subtitle: "",
     eventDate: "",
+    endDate: "",
     visibility: chapter.visibility,
     country: chapter.country ?? "",
     city: "",
@@ -134,6 +138,7 @@ export default function ChapterBuilder({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...details,
+        endDate: normalizeDateRange(details.eventDate, details.endDate).end,
         title: details.title.trim() || "Untitled Chapter",
       }),
     });
@@ -144,6 +149,9 @@ export default function ChapterBuilder({
     if (!response.ok || !payload.chapter) {
       throw new Error(payload.error ?? "Unable to create chapter.");
     }
+    const createdDetails = toChapterDetails(payload.chapter);
+    setDetails(createdDetails);
+    setSavedDetails(createdDetails);
     setChapterId(payload.chapter.id);
     setChapterShareToken(payload.chapter.share_token);
     setIsDraft(false);
@@ -213,6 +221,12 @@ export default function ChapterBuilder({
 
   async function saveChapterDetails() {
     if ((!detailsDirty && !isDraft) || detailsStatus === "saving") return;
+    const dateRange = normalizeDateRange(details.eventDate, details.endDate);
+    if (dateRange.error) {
+      setDetailsError(dateRange.error);
+      setDetailsStatus("idle");
+      return;
+    }
     setDetailsStatus("saving");
     setDetailsError("");
 
@@ -240,6 +254,7 @@ export default function ChapterBuilder({
         title: payload.chapter.title,
         subtitle: payload.chapter.subtitle ?? "",
         eventDate: payload.chapter.event_date ?? "",
+        endDate: payload.chapter.end_date ?? "",
         visibility: payload.chapter.visibility,
         country: payload.chapter.country ?? "",
         city: payload.chapter.city ?? "",
@@ -631,6 +646,14 @@ export default function ChapterBuilder({
 
   async function createSubchapter() {
     if (subchapterPending) return;
+    const dateRange = normalizeDateRange(
+      newSubchapterDetails.eventDate,
+      newSubchapterDetails.endDate,
+    );
+    if (dateRange.error) {
+      setSubchapterError(dateRange.error);
+      return;
+    }
     setSubchapterPending(true);
     setSubchapterError("");
     try {
@@ -644,7 +667,8 @@ export default function ChapterBuilder({
           subtitle: newSubchapterDetails.subtitle,
           city: newSubchapterDetails.city,
           category: newSubchapterDetails.category,
-          eventDate: newSubchapterDetails.eventDate || null,
+          eventDate: dateRange.start,
+          endDate: dateRange.end,
           visibility: newSubchapterDetails.visibility,
         }),
       });
@@ -744,31 +768,50 @@ export default function ChapterBuilder({
 
   async function saveSubchapterDetails() {
     if (!selectedSubchapter || !subchapterDetails) return;
-    setDetailsStatus("saving");
-    const response = await fetch(
-      `/api/dashboard/chapters/${selectedSubchapter.id}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(subchapterDetails),
-      },
+    const dateRange = normalizeDateRange(
+      subchapterDetails.eventDate,
+      subchapterDetails.endDate,
     );
-    const payload = (await response.json()) as {
-      error?: string;
-      chapter?: ChapterRow;
-    };
-    if (!response.ok || !payload.chapter) {
-      setDetailsStatus("idle");
-      throw new Error(payload.error ?? "Unable to save subchapter.");
+    if (dateRange.error) {
+      setSubchapterError(dateRange.error);
+      return;
     }
-    const saved = payload.chapter;
-    setSubchapters((current) =>
-      current.map((subchapter) =>
-        subchapter.id === saved.id ? { ...subchapter, ...saved } : subchapter,
-      ),
-    );
-    setSubchapterDetails(toChapterDetails(saved));
-    setDetailsStatus("saved");
+    setDetailsStatus("saving");
+    setSubchapterError("");
+    try {
+      const response = await fetch(
+        `/api/dashboard/chapters/${selectedSubchapter.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...subchapterDetails,
+            eventDate: dateRange.start,
+            endDate: dateRange.end,
+          }),
+        },
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        chapter?: ChapterRow;
+      };
+      if (!response.ok || !payload.chapter) {
+        throw new Error(payload.error ?? "Unable to save subchapter.");
+      }
+      const saved = payload.chapter;
+      setSubchapters((current) =>
+        current.map((subchapter) =>
+          subchapter.id === saved.id ? { ...subchapter, ...saved } : subchapter,
+        ),
+      );
+      setSubchapterDetails(toChapterDetails(saved));
+      setDetailsStatus("saved");
+    } catch (error) {
+      setSubchapterError(
+        error instanceof Error ? error.message : "Unable to save subchapter.",
+      );
+      setDetailsStatus("idle");
+    }
   }
 
   async function mutateSubchapterPhoto(
@@ -965,10 +1008,30 @@ export default function ChapterBuilder({
                     ...current,
                     eventDate: event.target.value,
                   }));
+                  setDetailsError("");
                   setDetailsStatus("idle");
                 }
               }
               onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
+            />
+          </label>
+          <label>
+            End Date (optional)
+            <input
+              type="date"
+              value={details.endDate}
+              min={details.eventDate || undefined}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  endDate: event.target.value,
+                }));
+                setDetailsError("");
+                setDetailsStatus("idle");
+              }}
+              onBlur={() => {
+                if (!isDraft) void saveChapterDetails();
+              }}
             />
           </label>
           <label>
@@ -1113,7 +1176,15 @@ export default function ChapterBuilder({
         <div className="active-section-bar">
           <div>
             <strong>{selectedSubchapter.title}</strong>
-            <span>{[selectedSubchapter.city, selectedSubchapter.category, selectedSubchapter.event_date].filter(Boolean).join(" · ")}</span>
+            <span>{[
+              selectedSubchapter.city,
+              selectedSubchapter.category,
+              formatDateRange(
+                selectedSubchapter.event_date,
+                selectedSubchapter.end_date,
+                "",
+              ),
+            ].filter(Boolean).join(" · ")}</span>
           </div>
           <div className="active-section-actions">
             <button
@@ -1522,6 +1593,7 @@ function toChapterDetails(chapter: ChapterRow): ChapterDetails {
     title: chapter.title,
     subtitle: chapter.subtitle ?? "",
     eventDate: chapter.event_date ?? "",
+    endDate: chapter.end_date ?? "",
     visibility: chapter.visibility,
     country: chapter.country ?? "",
     city: chapter.city ?? "",
@@ -1570,7 +1642,8 @@ function EditorialSubchapterForm({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} /></label>
+        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} /></label>
+        <label>End Date (optional)<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange({ ...details, endDate: event.target.value })} /></label>
         <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <div className="subchapter-form-actions">
@@ -1635,7 +1708,8 @@ function SubchapterEditor({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} onBlur={onSave} /></label>
+        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} onBlur={onSave} /></label>
+        <label>End Date (optional)<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange({ ...details, endDate: event.target.value })} onBlur={onSave} /></label>
         <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <PhotoDropzone
@@ -1727,6 +1801,7 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.title === right.title &&
     left.subtitle === right.subtitle &&
     left.eventDate === right.eventDate &&
+    left.endDate === right.endDate &&
     left.visibility === right.visibility &&
     left.country === right.country &&
     left.city === right.city &&

@@ -48,6 +48,7 @@ export default async function NewChapterPage() {
     title: "",
     subtitle: null,
     event_date: null,
+    end_date: null,
     visibility: "shareable",
     view_count: 0,
     share_token: "",

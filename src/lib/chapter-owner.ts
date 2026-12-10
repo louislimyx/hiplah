@@ -10,7 +10,7 @@ export async function getOwnedChapter(chapterId: string) {
 
   const { data: chapter, error } = await supabase
     .from("chapters")
-    .select("id, owner_id, parent_chapter_id")
+    .select("id, owner_id, parent_chapter_id, event_date, end_date")
     .eq("id", chapterId)
     .eq("owner_id", user.id)
     .maybeSingle();

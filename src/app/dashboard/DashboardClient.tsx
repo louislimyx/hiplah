@@ -3,11 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { formatDateRange } from "@/lib/dates";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
 import ShareQrModal from "@/components/ShareQrModal";
+import ChaptersCalendarModal from "@/components/ChaptersCalendarModal";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -39,6 +41,7 @@ export default function DashboardClient({
     linkCopied: boolean;
   } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
@@ -82,6 +85,14 @@ export default function DashboardClient({
       }
       return (right.event_date ?? "").localeCompare(left.event_date ?? "");
     });
+  const calendarChapters = filteredChapters.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    startDate: chapter.event_date,
+    endDate: chapter.end_date,
+    coverUrl: chapter.coverUrl,
+    href: `/c/${chapter.share_token}`,
+  }));
 
   async function copyLink(token: string, title: string) {
     const url = `${window.location.origin}/c/${token}`;
@@ -155,6 +166,17 @@ export default function DashboardClient({
                 <path d="M3 5h14M5.5 10h9M8 15h4" />
               </svg>
               Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+            </button>
+            <button
+              className="dashboard-filter-toggle"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setCalendarOpen(true)}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
+              </svg>
+              Calendar
             </button>
             {filtersActive && (
               <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
@@ -274,11 +296,7 @@ export default function DashboardClient({
                       </span>
                       {chapter.event_date ? (
                         <time dateTime={chapter.event_date}>
-                          {new Date(`${chapter.event_date}T00:00:00`).toLocaleDateString("en", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {formatDateRange(chapter.event_date, chapter.end_date)}
                         </time>
                       ) : (
                         <span>Undated</span>
@@ -315,6 +333,11 @@ export default function DashboardClient({
         url={shareQr?.url ?? ""}
         title={shareQr?.title}
         linkCopied={shareQr?.linkCopied}
+      />
+      <ChaptersCalendarModal
+        isOpen={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        chapters={calendarChapters}
       />
     </main>
   );

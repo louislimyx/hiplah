@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { normalizeDateRange } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
     city?: unknown;
     category?: unknown;
     eventDate?: unknown;
+    endDate?: unknown;
     subtitle?: unknown;
     visibility?: unknown;
   };
@@ -96,10 +98,13 @@ export async function POST(request: Request) {
   const city = typeof input.city === "string" ? input.city.trim() || null : null;
   const category =
     typeof input.category === "string" ? input.category.trim() || null : null;
-  const eventDate =
-    typeof input.eventDate === "string" && input.eventDate
-      ? input.eventDate
-      : null;
+  const dateRange = normalizeDateRange(
+    typeof input.eventDate === "string" ? input.eventDate : null,
+    typeof input.endDate === "string" ? input.endDate : null,
+  );
+  if (dateRange.error) {
+    return Response.json({ error: dateRange.error }, { status: 400 });
+  }
   const subtitle =
     typeof input.subtitle === "string" ? input.subtitle.trim() || null : null;
   if (subtitle && subtitle.length > MAX_CHAPTER_SUBTITLE_LENGTH) {
@@ -128,7 +133,8 @@ export async function POST(request: Request) {
       region: getRegionForCountry(inheritedCountry),
       city,
       category,
-      event_date: eventDate,
+      event_date: dateRange.start,
+      end_date: dateRange.end,
     })
     .select("*")
     .single();

@@ -47,6 +47,7 @@ export interface Chapter {
   city?: string | null;
   category?: string | null;
   eventDate?: string | null;
+  endDate?: string | null;
   shareToken?: string;
   parent?: { id: string; title: string; shareToken: string } | null;
   subchapters?: Chapter[];

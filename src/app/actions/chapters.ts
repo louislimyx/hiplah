@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { normalizeDateRange } from "@/lib/dates";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
@@ -23,6 +24,7 @@ export async function createChapter(
   const title = String(formData.get("title") ?? "").trim();
   const subtitle = String(formData.get("subtitle") ?? "").trim();
   const eventDate = String(formData.get("eventDate") ?? "").trim();
+  const endDate = String(formData.get("endDate") ?? "").trim();
   const visibility = String(formData.get("visibility") ?? "private");
   const parentChapterId =
     String(formData.get("parentChapterId") ?? "").trim() || null;
@@ -39,6 +41,8 @@ export async function createChapter(
       message: `Subtitle must be ${MAX_CHAPTER_SUBTITLE_LENGTH} characters or fewer.`,
     };
   }
+  const dateRange = normalizeDateRange(eventDate, endDate);
+  if (dateRange.error) return { message: dateRange.error };
   if (
     visibility !== "private" &&
     visibility !== "shareable" &&
@@ -102,7 +106,8 @@ export async function createChapter(
       owner_id: user.id,
       title,
       subtitle: subtitle || null,
-      event_date: eventDate || null,
+      event_date: dateRange.start,
+      end_date: dateRange.end,
       visibility:
         parentChapterId && visibility === "profile" ? "shareable" : visibility,
       parent_chapter_id: parentChapterId,
