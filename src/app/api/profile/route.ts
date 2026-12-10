@@ -2,6 +2,9 @@ import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeUsername, validateUsername } from "@/lib/username";
 
+const USERNAME_TAKEN_ERROR =
+  "That username is already taken. Please pick another one.";
+
 export async function GET() {
   const supabase = await createClient();
   const {
@@ -55,7 +58,10 @@ export async function PATCH(request: Request) {
   if (usernameValue) {
     const usernameError = validateUsername(usernameValue);
     if (usernameError) {
-      return Response.json({ error: usernameError }, { status: 400 });
+      return Response.json(
+        { error: usernameError, field: "username" },
+        { status: 400 },
+      );
     }
   }
   if (
@@ -76,6 +82,12 @@ export async function PATCH(request: Request) {
     typeof input.bio === "string"
       ? input.bio.trim() || null
       : existingProfile?.bio ?? null;
+  if (!usernameValue) {
+    return Response.json({ error: "Enter a username." }, { status: 400 });
+  }
+  if (!displayName) {
+    return Response.json({ error: "Enter a display name." }, { status: 400 });
+  }
   if (displayName && displayName.length > 60) {
     return Response.json(
       { error: "Display name must be 60 characters or fewer." },
@@ -89,12 +101,32 @@ export async function PATCH(request: Request) {
     );
   }
 
+  const { data: usernameOwner, error: usernameLookupError } = await supabase
+    .from("profiles")
+    .select("id")
+    .ilike("username", usernameValue)
+    .neq("id", user.id)
+    .limit(1)
+    .maybeSingle();
+  if (usernameLookupError) {
+    return Response.json(
+      { error: usernameLookupError.message },
+      { status: 500 },
+    );
+  }
+  if (usernameOwner) {
+    return Response.json(
+      { error: USERNAME_TAKEN_ERROR, field: "username" },
+      { status: 409 },
+    );
+  }
+
   const { data: profile, error } = await supabase
     .from("profiles")
     .upsert(
       {
         id: user.id,
-        username: usernameValue || null,
+        username: usernameValue,
         display_name: displayName,
         bio,
       },
@@ -105,7 +137,7 @@ export async function PATCH(request: Request) {
   if (error) {
     if (error.code === "23505") {
       return Response.json(
-        { error: "That username is already taken" },
+        { error: USERNAME_TAKEN_ERROR, field: "username" },
         { status: 409 },
       );
     }

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isProfileComplete } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -24,9 +25,26 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
-  if (error) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.exchangeCodeForSession(code);
+  if (authError || !user) {
     return NextResponse.redirect(new URL("/login?error=auth", redirectOrigin));
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("username, display_name")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) {
+    throw new Error(`Unable to load profile: ${profileError.message}`);
+  }
+  if (!isProfileComplete(profile)) {
+    return NextResponse.redirect(
+      new URL("/dashboard/profile?onboarding=1", redirectOrigin),
+    );
   }
 
   return NextResponse.redirect(new URL(next, redirectOrigin));

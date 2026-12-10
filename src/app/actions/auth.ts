@@ -1,8 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export type MagicLinkState = {
@@ -39,12 +37,4 @@ export async function sendMagicLink(
     message: "Check your inbox. Your magic link is on the way.",
     sent: true,
   };
-}
-
-export async function signOut() {
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signOut();
-  if (error) throw new Error(error.message);
-  revalidatePath("/", "layout");
-  redirect("/login");
 }
