@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { validateUsername } from "@/lib/username";
+import ShareQrModal from "@/components/ShareQrModal";
 
 export type ProfileSettingsData = {
   username: string | null;
@@ -26,6 +27,8 @@ export default function ProfileSettings({
   const [saved, setSaved] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [error, setError] = useState("");
+  const [profileQrUrl, setProfileQrUrl] = useState("");
+  const [profileLinkCopied, setProfileLinkCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const usernameError = username ? validateUsername(username) : null;
 
@@ -123,8 +126,12 @@ export default function ProfileSettings({
 
   async function copyProfileLink() {
     if (!username) return;
-    await copyText(`${window.location.origin}/u/${username}`);
-    setSaved(true);
+    const url = `${window.location.origin}/u/${username}`;
+    setProfileLinkCopied(false);
+    setProfileQrUrl(url);
+    const copied = await copyText(url);
+    setProfileLinkCopied(copied);
+    if (copied) setSaved(true);
   }
 
   return (
@@ -252,6 +259,13 @@ export default function ProfileSettings({
           </div>
         </section>
       )}
+      <ShareQrModal
+        isOpen={Boolean(profileQrUrl)}
+        onClose={() => setProfileQrUrl("")}
+        url={profileQrUrl}
+        title={displayName.trim() || `@${username}`}
+        linkCopied={profileLinkCopied}
+      />
     </main>
   );
 }
@@ -259,6 +273,7 @@ export default function ProfileSettings({
 async function copyText(value: string) {
   try {
     await navigator.clipboard.writeText(value);
+    return true;
   } catch {
     const textarea = document.createElement("textarea");
     textarea.value = value;
@@ -266,7 +281,8 @@ async function copyText(value: string) {
     textarea.style.opacity = "0";
     document.body.appendChild(textarea);
     textarea.select();
-    document.execCommand("copy");
+    const copied = document.execCommand("copy");
     textarea.remove();
+    return copied;
   }
 }

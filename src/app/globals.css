@@ -4088,6 +4088,125 @@ a:focus-visible,
   font-size: 9px;
 }
 
+.share-qr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 56px 24px 36px;
+  background: rgba(18, 16, 15, 0.45);
+  backdrop-filter: blur(4px);
+}
+
+.share-qr-modal {
+  position: relative;
+  width: min(82vw, 360px);
+  min-width: 0;
+}
+
+.share-qr-copied {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  margin: 0;
+  color: rgba(232, 223, 200, 0.84);
+  font-size: 9px;
+  line-height: 24px;
+}
+
+.share-qr-close {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(247, 246, 242, 0.72);
+  cursor: pointer;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.share-qr-close:hover {
+  color: var(--paper);
+}
+
+.share-qr-card {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(232, 223, 200, 0.42);
+  background: #f5f0e8;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+}
+
+.share-qr-card img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-qr-status {
+  display: grid;
+  min-height: 420px;
+  place-items: center;
+  padding: 32px;
+  color: #4f4942;
+  font-size: 11px;
+  text-align: center;
+}
+
+.share-qr-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.share-qr-actions button {
+  min-height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #181818;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.share-qr-actions .share-qr-primary {
+  border-color: var(--accent);
+  background: var(--accent-bright);
+  color: #191813;
+}
+
+.share-qr-actions button:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+
+.share-qr-link {
+  display: block;
+  margin: 12px auto 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font-size: 9px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.share-qr-feedback {
+  min-height: 14px;
+  margin: 8px 0 0;
+  color: var(--accent);
+  font-size: 9px;
+  text-align: center;
+}
+
 .public-profile-main {
   width: min(100%, 1260px);
   margin: 0 auto;

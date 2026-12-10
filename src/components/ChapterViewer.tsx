@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import ShareQrModal from "@/components/ShareQrModal";
 import { HEART_REACTION } from "@/lib/reactions";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
@@ -198,6 +199,8 @@ export default function ChapterViewer({
   const [confirmingNoteId, setConfirmingNoteId] = useState<string | null>(null);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const [shareQrUrl, setShareQrUrl] = useState("");
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
   const visitorIdRef = useRef("");
@@ -522,17 +525,11 @@ export default function ChapterViewer({
     const shareUrl = isDemo
       ? `${window.location.origin}/demo`
       : window.location.href;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-    } catch {
-      const textArea = document.createElement("textarea");
-      textArea.value = shareUrl;
-      document.body.appendChild(textArea);
-      textArea.select();
-      document.execCommand("copy");
-      textArea.remove();
-    }
-    setShareCopied(true);
+    setShareLinkCopied(false);
+    setShareQrUrl(shareUrl);
+    const copied = await copyText(shareUrl);
+    setShareLinkCopied(copied);
+    if (copied) setShareCopied(true);
   }
 
   const stageProps = {
@@ -901,8 +898,32 @@ export default function ChapterViewer({
           <div className="cinema-hint" aria-hidden="true">Swipe or use arrow keys · tap photo to exit</div>
         </section>
       )}
+      <ShareQrModal
+        isOpen={Boolean(shareQrUrl)}
+        onClose={() => setShareQrUrl("")}
+        url={shareQrUrl}
+        title={chapter.title}
+        linkCopied={shareLinkCopied}
+      />
     </main>
   );
+}
+
+async function copyText(value: string) {
+  try {
+    await navigator.clipboard.writeText(value);
+    return true;
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = value;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  }
 }
 
 function HeartReactionButton({

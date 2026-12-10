@@ -14,6 +14,7 @@ import {
 import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
+import ShareQrModal from "@/components/ShareQrModal";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
@@ -94,6 +95,11 @@ export default function ChapterBuilder({
   const [subchapterPending, setSubchapterPending] = useState(false);
   const [isCreatingSubchapter, setIsCreatingSubchapter] = useState(false);
   const [subchapterError, setSubchapterError] = useState("");
+  const [shareQr, setShareQr] = useState<{
+    title: string;
+    url: string;
+    linkCopied: boolean;
+  } | null>(null);
   const detailsDirty = !chapterDetailsEqual(details, savedDetails);
   const selectedSubchapter = subchapters.find(
     (subchapter) => subchapter.id === selectedSubchapterId,
@@ -110,6 +116,16 @@ export default function ChapterBuilder({
     city: "",
     category: "",
   });
+
+  async function copyAndOpenQr(url: string, title: string) {
+    setShareQr({ title, url, linkCopied: false });
+    const copied = await copyText(url);
+    if (copied) {
+      setShareQr((current) =>
+        current?.url === url ? { ...current, linkCopied: true } : current,
+      );
+    }
+  }
 
   async function ensureChapter() {
     if (!isDraft && chapterId) return chapterId;
@@ -881,9 +897,17 @@ export default function ChapterBuilder({
 
       <div className="builder-detail-actions">
         {!isDraft && (
-          <button type="button" onClick={() => void copyText(
-            `${window.location.origin}/c/${chapterShareToken}`,
-          )}>Copy Link</button>
+          <button
+            type="button"
+            onClick={() =>
+              void copyAndOpenQr(
+                `${window.location.origin}/c/${chapterShareToken}`,
+                details.title.trim() || chapter.title,
+              )
+            }
+          >
+            Copy Link
+          </button>
         )}
       </div>
 
@@ -1092,7 +1116,15 @@ export default function ChapterBuilder({
             <span>{[selectedSubchapter.city, selectedSubchapter.category, selectedSubchapter.event_date].filter(Boolean).join(" · ")}</span>
           </div>
           <div className="active-section-actions">
-            <button type="button" onClick={() => void copyText(`${window.location.origin}/c/${selectedSubchapter.share_token}`)}>
+            <button
+              type="button"
+              onClick={() =>
+                void copyAndOpenQr(
+                  `${window.location.origin}/c/${selectedSubchapter.share_token}`,
+                  selectedSubchapter.title,
+                )
+              }
+            >
               Copy Link
             </button>
             {!confirmingSubchapterDelete ? (
@@ -1145,6 +1177,13 @@ export default function ChapterBuilder({
           <Link href={`/c/${chapterShareToken}`}>Done &amp; View Chapter</Link>
         )}
       </div>
+      <ShareQrModal
+        isOpen={Boolean(shareQr)}
+        onClose={() => setShareQr(null)}
+        url={shareQr?.url ?? ""}
+        title={shareQr?.title}
+        linkCopied={shareQr?.linkCopied}
+      />
 
       {!isDraft && <section className="chapter-danger-zone" aria-label="Chapter danger zone">
         <div>
@@ -1669,6 +1708,7 @@ async function responseError(response: Response) {
 async function copyText(value: string) {
   try {
     await navigator.clipboard.writeText(value);
+    return true;
   } catch {
     const textarea = document.createElement("textarea");
     textarea.value = value;
@@ -1676,8 +1716,9 @@ async function copyText(value: string) {
     textarea.style.opacity = "0";
     document.body.appendChild(textarea);
     textarea.select();
-    document.execCommand("copy");
+    const copied = document.execCommand("copy");
     textarea.remove();
+    return copied;
   }
 }
 
