@@ -7,6 +7,7 @@ import { resolveChapterCover } from "@/lib/data/chapters";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import CopyProfileLink from "./CopyProfileLink";
+import PublicProfileChapters from "./PublicProfileChapters";
 
 type ProfileParams = {
   params: Promise<{ username: string }>;
@@ -43,7 +44,7 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
   const { data: chapterRows, error: chapterError } = await supabase
     .from("chapters")
     .select(
-      "id, owner_id, title, subtitle, share_token, country, category, event_date, sort_order, created_at",
+      "id, owner_id, title, subtitle, share_token, country, category, event_date, end_date, sort_order, created_at",
     )
     .eq("owner_id", profile.id)
     .eq("visibility", "profile")
@@ -161,62 +162,7 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
               No chapters published on this profile yet.
             </div>
           ) : (
-            <div className="public-profile-grid">
-              {chapters.map((chapter) => (
-                <article className="public-profile-chapter" key={chapter.id}>
-                  <Link
-                    className="public-profile-chapter-cover"
-                    href={`/c/${chapter.share_token}`}
-                    aria-label={`View ${chapter.title}`}
-                  >
-                    {chapter.coverUrl ? (
-                      <Image
-                        src={chapter.coverUrl}
-                        alt=""
-                        fill
-                        sizes="(min-width: 1100px) 30vw, (min-width: 640px) 46vw, 100vw"
-                        unoptimized
-                      />
-                    ) : (
-                      <span className="public-profile-cover-placeholder" aria-hidden="true">
-                        ◇
-                      </span>
-                    )}
-                  </Link>
-                  <div className="public-profile-chapter-body">
-                    <Link href={`/c/${chapter.share_token}`}>
-                      <h2>{chapter.title}</h2>
-                    </Link>
-                    {chapter.subtitle && <p>{chapter.subtitle}</p>}
-                    {(chapter.country || chapter.category) && (
-                      <div className="chapter-taxonomy">
-                        {chapter.country && <span>{chapter.country}</span>}
-                        {chapter.category && <span>{chapter.category}</span>}
-                      </div>
-                    )}
-                    <div className="public-profile-chapter-meta">
-                      {chapter.event_date ? (
-                        <time dateTime={chapter.event_date}>
-                          {new Date(`${chapter.event_date}T00:00:00`).toLocaleDateString(
-                            "en",
-                            { day: "numeric", month: "short", year: "numeric" },
-                          )}
-                        </time>
-                      ) : (
-                        <span>Undated</span>
-                      )}
-                      <span>{chapter.photoCount} {chapter.photoCount === 1 ? "photo" : "photos"}</span>
-                      {chapter.subchapterCount > 0 && (
-                        <span>
-                          {chapter.subchapterCount}{" "}
-                          {chapter.subchapterCount === 1 ? "subchapter" : "subchapters"}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <PublicProfileChapters chapters={chapters} />
           )}
         </section>
       </main>

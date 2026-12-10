@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { normalizeDateRange } from "@/lib/dates";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
 import { getRegionForCountry } from "@/lib/taxonomy";
@@ -12,6 +13,7 @@ type ChapterUpdateInput = {
   title?: unknown;
   subtitle?: unknown;
   eventDate?: unknown;
+  endDate?: unknown;
   visibility?: unknown;
   country?: unknown;
   city?: unknown;
@@ -36,12 +38,14 @@ export async function PATCH(
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const subtitle =
     typeof input.subtitle === "string" ? input.subtitle.trim() : "";
-  const eventDate =
-    input.eventDate === null || input.eventDate === ""
-      ? null
-      : typeof input.eventDate === "string"
-        ? input.eventDate.trim()
-        : undefined;
+  const dateRange = normalizeDateRange(
+    typeof input.eventDate === "string" || input.eventDate === null
+      ? input.eventDate
+      : chapter.event_date,
+    typeof input.endDate === "string" || input.endDate === null
+      ? input.endDate
+      : chapter.end_date,
+  );
   const visibility = mapVisibility(input.visibility);
   const country =
     input.country === undefined
@@ -74,9 +78,9 @@ export async function PATCH(
       { status: 400 },
     );
   }
-  if (eventDate !== null && !isValidDateString(eventDate)) {
+  if (dateRange.error) {
     return Response.json(
-      { error: "Enter a valid event date in YYYY-MM-DD format." },
+      { error: dateRange.error },
       { status: 400 },
     );
   }
@@ -98,7 +102,8 @@ export async function PATCH(
     .update({
       title,
       subtitle: subtitle || null,
-      event_date: eventDate,
+      event_date: dateRange.start,
+      end_date: dateRange.end,
       visibility,
       country,
       region: country === undefined ? undefined : getRegionForCountry(country),
@@ -182,10 +187,4 @@ function mapVisibility(value: unknown): ChapterVisibility | null {
   if (value === "Private" || value === "private") return "private";
   if (value === "On Profile" || value === "profile") return "profile";
   return null;
-}
-
-function isValidDateString(value: string | undefined): value is string {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().startsWith(value);
 }

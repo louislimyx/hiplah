@@ -8,6 +8,7 @@ import {
   getAccessibleChapterScope,
   resolveChapterCover,
 } from "@/lib/data/chapters";
+import { formatDateRange } from "@/lib/dates";
 import { generateMediaUrl } from "@/lib/r2";
 import { HEART_REACTION } from "@/lib/reactions";
 import { createClient } from "@/lib/supabase/server";
@@ -253,18 +254,17 @@ async function toViewerChapter(
     id: chapter.id,
     title: chapter.title,
     subtitle: chapter.subtitle ?? "A quiet collection of moments.",
-    dateRange: chapter.event_date
-      ? new Date(`${chapter.event_date}T00:00:00`).toLocaleDateString("en", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        }).toUpperCase()
-      : "UNDATED CHAPTER",
+    dateRange: formatDateRange(
+      chapter.event_date,
+      chapter.end_date,
+      "UNDATED CHAPTER",
+    ).toUpperCase(),
     location: "",
     country: chapter.country,
     city: chapter.city,
     category: chapter.category,
     eventDate: chapter.event_date,
+    endDate: chapter.end_date,
     shareToken: chapter.share_token,
     coverPhotoId: resolvedCover?.id,
     photos: viewerPhotos,
