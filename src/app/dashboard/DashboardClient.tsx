@@ -7,6 +7,7 @@ import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
+import ShareQrModal from "@/components/ShareQrModal";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -32,6 +33,11 @@ export default function DashboardClient({
   email: string | null;
 }) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [shareQr, setShareQr] = useState<{
+    title: string;
+    url: string;
+    linkCopied: boolean;
+  } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
@@ -77,8 +83,15 @@ export default function DashboardClient({
       return (right.event_date ?? "").localeCompare(left.event_date ?? "");
     });
 
-  async function copyLink(token: string) {
-    const copied = await copyText(`${window.location.origin}/c/${token}`);
+  async function copyLink(token: string, title: string) {
+    const url = `${window.location.origin}/c/${token}`;
+    setShareQr({ title, url, linkCopied: false });
+    const copied = await copyText(url);
+    if (copied) {
+      setShareQr((current) =>
+        current?.url === url ? { ...current, linkCopied: true } : current,
+      );
+    }
     if (copied) {
       setCopiedToken(token);
       window.setTimeout(() => setCopiedToken(null), 1800);
@@ -288,7 +301,7 @@ export default function DashboardClient({
                 </div>
                 <div className="chapter-card-actions">
                   <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
-                  <button type="button" onClick={() => copyLink(chapter.share_token)}>
+                  <button type="button" onClick={() => copyLink(chapter.share_token, chapter.title)}>
                     {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
                   </button>
                 </div>
@@ -296,6 +309,13 @@ export default function DashboardClient({
             ))
           )}
       </section>
+      <ShareQrModal
+        isOpen={Boolean(shareQr)}
+        onClose={() => setShareQr(null)}
+        url={shareQr?.url ?? ""}
+        title={shareQr?.title}
+        linkCopied={shareQr?.linkCopied}
+      />
     </main>
   );
 }
