@@ -4576,7 +4576,7 @@ a:focus-visible,
   min-height: 300px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.06);
-  background: #11100f;
+  background: #11100F;
   touch-action: none;
   user-select: none;
 }
@@ -4593,15 +4593,15 @@ a:focus-visible,
 }
 
 .chapters-map-svg path {
-  fill: #1e1c1a;
-  stroke: #2e2b27;
-  stroke-width: 0.45;
+  fill: #322E2A;
+  stroke: #4A443E;
+  stroke-width: 0.55;
   vector-effect: non-scaling-stroke;
   transition: fill 160ms ease;
 }
 
 .chapters-map-svg path:hover {
-  fill: #292622;
+  fill: #3E3934;
 }
 
 .chapters-map-viewport:not(.chapters-map-dragging) .chapters-map-svg g,
