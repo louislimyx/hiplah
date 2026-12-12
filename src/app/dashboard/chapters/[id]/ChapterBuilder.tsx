@@ -43,6 +43,7 @@ export type BuilderPhoto = Pick<
   | "aspect_ratio"
   | "orientation"
   | "caption"
+  | "taken_at"
   | "sort_order"
   | "created_at"
 > & { thumbUrl: string };
@@ -50,6 +51,14 @@ export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
   photos: BuilderPhoto[];
+};
+
+type CompletedUpload = {
+  photo: BuilderPhoto;
+  takenAt: string | null;
+  fallbackTakenAt: string;
+  originalName: string;
+  selectionIndex: number;
 };
 
 type ChapterDetails = {
@@ -106,6 +115,8 @@ export default function ChapterBuilder({
   >({});
   const [actionError, setActionError] = useState("");
   const [reordering, setReordering] = useState(false);
+  const [sortingPhotos, setSortingPhotos] = useState(false);
+  const [photoSortStatus, setPhotoSortStatus] = useState("");
   const [confirmingChapterDelete, setConfirmingChapterDelete] = useState(false);
   const [confirmingSubchapterDelete, setConfirmingSubchapterDelete] = useState(false);
   const [deletingChapter, setDeletingChapter] = useState(false);
@@ -386,7 +397,13 @@ export default function ChapterBuilder({
       initialUploads,
     );
 
-    const preparedFiles: { file: File; uploadId: string }[] = [];
+    const preparedFiles: {
+      file: File;
+      uploadId: string;
+      selectionIndex: number;
+      fallbackTakenAt: string;
+      originalName: string;
+    }[] = [];
     for (const [index, file] of imageFiles.entries()) {
       const uploadId = initialUploads[index].id;
       let preparedFile = file;
@@ -410,11 +427,24 @@ export default function ChapterBuilder({
           continue;
         }
       }
-      preparedFiles.push({ file: preparedFile, uploadId });
+      preparedFiles.push({
+        file: preparedFile,
+        uploadId,
+        selectionIndex: index,
+        fallbackTakenAt: new Date(file.lastModified).toISOString(),
+        originalName: file.name,
+      });
     }
 
-    await Promise.all(
-      preparedFiles.map(async ({ file, uploadId }) => {
+    const completedPhotos = (
+      await Promise.all(
+      preparedFiles.map(async ({
+        file,
+        uploadId,
+        selectionIndex,
+        fallbackTakenAt,
+        originalName,
+      }) => {
         updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
           stage: "uploading",
           message: undefined,
@@ -457,70 +487,68 @@ export default function ChapterBuilder({
             body: JSON.stringify({
               targetChapterId: resolvedTargetChapterId,
               originalKey,
+              fallbackTakenAt,
             }),
           });
           if (!processResponse.ok) {
             throw new Error(await responseError(processResponse));
           }
-          const payload = (await processResponse.json()) as { photo?: BuilderPhoto };
+          const payload = (await processResponse.json()) as {
+            photo?: BuilderPhoto;
+            takenAt?: string | null;
+            fallbackTakenAt?: string | null;
+          };
           if (payload.photo) {
             const createdPhoto = payload.photo;
-            if (
-              isParentTarget &&
-              createdPhoto.chapter_id === resolvedTargetChapterId
-            ) {
-              setOrderedPhotos((current) =>
-                current.some((photo) => photo.id === createdPhoto.id)
-                  ? current
-                  : [...current, createdPhoto].sort(
-                      (left, right) => left.sort_order - right.sort_order,
-                    ),
+            updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
+              stage: "complete",
+              message: "Added to chapter",
+            });
+            window.setTimeout(() => {
+              removeUpload(
+                isParentTarget,
+                resolvedTargetChapterId,
+                uploadId,
               );
-              setParentPhotos((current) =>
-                current.some((photo) => photo.id === createdPhoto.id)
-                  ? current
-                  : [...current, createdPhoto],
-              );
-            }
-            setSubchapters((current) =>
-              current.map((subchapter) =>
-                subchapter.id === createdPhoto.chapter_id
-                  ? {
-                      ...subchapter,
-                      photos: subchapter.photos.some(
-                        (photo) => photo.id === createdPhoto.id,
-                      )
-                        ? subchapter.photos
-                        : [...subchapter.photos, createdPhoto],
-                      photoCount: subchapter.photos.some(
-                        (photo) => photo.id === createdPhoto.id,
-                      )
-                        ? subchapter.photoCount
-                        : subchapter.photoCount + 1,
-                    }
-                  : subchapter,
-              ),
-            );
+            }, 2200);
+            return {
+              photo: createdPhoto,
+              takenAt: payload.takenAt ?? createdPhoto.taken_at,
+              fallbackTakenAt: payload.fallbackTakenAt ?? fallbackTakenAt,
+              originalName,
+              selectionIndex,
+            };
           }
-          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-            stage: "complete",
-            message: "Added to chapter",
-          });
-          window.setTimeout(() => {
-            removeUpload(
-              isParentTarget,
-              resolvedTargetChapterId,
-              uploadId,
-            );
-          }, 2200);
         } catch (error) {
           updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
             stage: "error",
             message: error instanceof Error ? error.message : "Upload failed.",
           });
         }
+        return null;
       }),
-    );
+    )).filter((item): item is CompletedUpload => item !== null);
+
+    if (completedPhotos.length > 0) {
+      const sortedBatch = completedPhotos.sort(compareCompletedUploads);
+      const newPhotos = sortedBatch.map((item) => item.photo);
+      if (isParentTarget) {
+        const nextPhotos = [...parentPhotos, ...newPhotos];
+        await persistOrder(nextPhotos);
+      } else {
+        const nextPhotos = [
+          ...(targetSubchapter?.photos ?? []),
+          ...newPhotos,
+        ];
+        const persisted = await persistSubchapterOrder(
+          resolvedTargetChapterId,
+          nextPhotos,
+        );
+        if (!persisted) {
+          setActionError("Photos uploaded but their new order could not be saved.");
+        }
+      }
+    }
     router.refresh();
   }
 
@@ -577,7 +605,7 @@ export default function ChapterBuilder({
   }
 
   async function persistOrder(nextPhotos: BuilderPhoto[]) {
-    if (reordering) return;
+    if (reordering) return false;
     const previous = orderedPhotos;
     setOrderedPhotos(nextPhotos);
     setParentPhotos(nextPhotos);
@@ -596,14 +624,90 @@ export default function ChapterBuilder({
         },
       );
       if (!response.ok) throw new Error(await responseError(response));
+      return true;
     } catch (error) {
       setOrderedPhotos(previous);
+      setParentPhotos(previous);
       setActionError(
         error instanceof Error ? error.message : "Unable to reorder photos.",
       );
+      return false;
     } finally {
       setReordering(false);
     }
+  }
+
+  async function persistSubchapterOrder(
+    targetChapterId: string,
+    nextPhotos: BuilderPhoto[],
+  ) {
+    const target = subchapters.find(
+      (subchapter) => subchapter.id === targetChapterId,
+    );
+    if (!target) return false;
+    const previous = target.photos;
+    setSubchapters((current) =>
+      current.map((subchapter) =>
+        subchapter.id === targetChapterId
+          ? {
+              ...subchapter,
+              photos: nextPhotos,
+              photoCount: nextPhotos.length,
+            }
+          : subchapter,
+      ),
+    );
+    const response = await fetch(
+      `/api/dashboard/chapters/${targetChapterId}/photos/reorder`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderedPhotoIds: nextPhotos.map((photo) => photo.id),
+        }),
+      },
+    );
+    if (response.ok) return true;
+    setSubchapters((current) =>
+      current.map((subchapter) =>
+        subchapter.id === targetChapterId
+          ? { ...subchapter, photos: previous, photoCount: previous.length }
+          : subchapter,
+      ),
+    );
+    setActionError(await responseError(response));
+    return false;
+  }
+
+  async function sortPhotosByTakenTime(
+    chapterToSort: "parent" | "subchapter",
+  ) {
+    if (sortingPhotos || reordering) return;
+    const currentPhotos =
+      chapterToSort === "parent"
+        ? parentPhotos
+        : selectedSubchapter?.photos ?? [];
+    if (currentPhotos.length < 2) return;
+    setSortingPhotos(true);
+    setPhotoSortStatus("");
+    const missingCount = currentPhotos.filter((photo) => !photo.taken_at).length;
+    const sortedPhotos = [...currentPhotos].sort(compareStoredTakenTimes);
+    const sorted =
+      chapterToSort === "parent"
+        ? await persistOrder(sortedPhotos)
+        : await persistSubchapterOrder(
+            selectedSubchapter!.id,
+            sortedPhotos,
+          );
+    if (sorted) {
+      setPhotoSortStatus(
+        missingCount
+          ? `Sorted by time taken (${missingCount} without date kept at end)`
+          : "Sorted by time taken",
+      );
+      window.setTimeout(() => setPhotoSortStatus(""), 3000);
+    }
+    setSortingPhotos(false);
   }
 
   function movePhoto(photoId: string, direction: "up" | "down") {
@@ -1139,6 +1243,8 @@ export default function ChapterBuilder({
           actionError={actionError}
           coverPhotoId={coverPhotoId}
           reordering={reordering}
+          sorting={sortingPhotos || parentUploads.length > 0}
+          sortStatus={photoSortStatus}
           draggedPhotoId={draggedPhotoId}
           onFiles={addFiles}
           onDragPhoto={setDraggedPhotoId}
@@ -1147,6 +1253,7 @@ export default function ChapterBuilder({
           onMove={movePhoto}
           onSetCover={setCover}
           onDelete={removePhoto}
+          onSort={() => void sortPhotosByTakenTime("parent")}
         />
       </section>
 
@@ -1285,11 +1392,17 @@ export default function ChapterBuilder({
           photos={selectedSubchapter.photos}
           targetChapterId={selectedSubchapter.id}
           uploads={subchapterUploads[selectedSubchapter.id] ?? []}
+          sorting={
+            sortingPhotos ||
+            (subchapterUploads[selectedSubchapter.id]?.length ?? 0) > 0
+          }
+          sortStatus={photoSortStatus}
           onFiles={addFiles}
           onSaveCaption={(photoId, caption) => mutateSubchapterPhoto("caption", photoId, caption)}
           onSetCover={(photoId) => mutateSubchapterPhoto("cover", photoId)}
           onDelete={(photoId) => mutateSubchapterPhoto("delete", photoId)}
           onReorder={reorderSubchapterPhotos}
+          onSort={() => void sortPhotosByTakenTime("subchapter")}
         />
       )}
       </div>
@@ -1358,6 +1471,8 @@ function ParentPhotoWorkspace({
   actionError,
   coverPhotoId,
   reordering,
+  sorting,
+  sortStatus,
   draggedPhotoId,
   onFiles,
   onDragPhoto,
@@ -1366,6 +1481,7 @@ function ParentPhotoWorkspace({
   onMove,
   onSetCover,
   onDelete,
+  onSort,
 }: {
   targetChapterId: string;
   title: string;
@@ -1375,6 +1491,8 @@ function ParentPhotoWorkspace({
   actionError: string;
   coverPhotoId: string | null;
   reordering: boolean;
+  sorting: boolean;
+  sortStatus: string;
   draggedPhotoId: string | null;
   onFiles: (files: File[], targetChapterId: string) => void;
   onDragPhoto: (photoId: string | null) => void;
@@ -1383,6 +1501,7 @@ function ParentPhotoWorkspace({
   onMove: (photoId: string, direction: "up" | "down") => void;
   onSetCover: (photoId: string) => Promise<void>;
   onDelete: (photoId: string) => Promise<void>;
+  onSort: () => void;
 }) {
   return (
     <>
@@ -1395,6 +1514,12 @@ function ParentPhotoWorkspace({
         compact={compact}
       />
       {actionError && <p className="builder-error" role="alert">{actionError}</p>}
+      <PhotoSortToolbar
+        photoCount={photos.length}
+        disabled={sorting || reordering}
+        status={sortStatus}
+        onSort={onSort}
+      />
       {photos.length > 0 && (
         <section className="builder-photo-grid" aria-label="Main chapter photos">
           {photos.map((photo, index) => (
@@ -1418,6 +1543,32 @@ function ParentPhotoWorkspace({
         </section>
       )}
     </>
+  );
+}
+
+function PhotoSortToolbar({
+  photoCount,
+  disabled,
+  status,
+  onSort,
+}: {
+  photoCount: number;
+  disabled: boolean;
+  status: string;
+  onSort: () => void;
+}) {
+  if (photoCount === 0) return null;
+  return (
+    <div className="photo-sort-toolbar">
+      <span role="status" aria-live="polite">{status}</span>
+      <button
+        type="button"
+        disabled={disabled || photoCount < 2}
+        onClick={onSort}
+      >
+        Sort by time taken
+      </button>
+    </div>
   );
 }
 
@@ -1730,11 +1881,14 @@ function SubchapterEditor({
   onSave,
   photos,
   uploads,
+  sorting,
+  sortStatus,
   onFiles,
   onSaveCaption,
   onSetCover,
   onDelete,
   onReorder,
+  onSort,
 }: {
   targetChapterId: string;
   details: ChapterDetails;
@@ -1742,11 +1896,14 @@ function SubchapterEditor({
   onSave: () => void;
   photos: BuilderPhoto[];
   uploads: UploadStatus[];
+  sorting: boolean;
+  sortStatus: string;
   onFiles: (files: File[], targetChapterId: string) => void;
   onSaveCaption: (photoId: string, caption: string) => Promise<void>;
   onSetCover: (photoId: string) => Promise<void>;
   onDelete: (photoId: string) => Promise<void>;
   onReorder: (photos: BuilderPhoto[]) => Promise<void>;
+  onSort: () => void;
 }) {
   return (
     <div className="active-subchapter-editor">
@@ -1798,6 +1955,12 @@ function SubchapterEditor({
         photoCount={photos.length}
         uploads={uploads}
         onFiles={onFiles}
+      />
+      <PhotoSortToolbar
+        photoCount={photos.length}
+        disabled={sorting}
+        status={sortStatus}
+        onSort={onSort}
       />
       <section className="builder-photo-grid" aria-label="Subchapter photos">
         {photos.length === 0 ? (
@@ -1887,6 +2050,31 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.country === right.country &&
     left.city === right.city &&
     left.category === right.category
+  );
+}
+
+function compareCompletedUploads(
+  left: CompletedUpload,
+  right: CompletedUpload,
+) {
+  const leftTime = left.takenAt ?? left.fallbackTakenAt ?? "";
+  const rightTime = right.takenAt ?? right.fallbackTakenAt ?? "";
+  return (
+    leftTime.localeCompare(rightTime) ||
+    left.originalName.localeCompare(right.originalName) ||
+    left.selectionIndex - right.selectionIndex
+  );
+}
+
+function compareStoredTakenTimes(left: BuilderPhoto, right: BuilderPhoto) {
+  if (!left.taken_at && !right.taken_at) {
+    return left.sort_order - right.sort_order;
+  }
+  if (!left.taken_at) return 1;
+  if (!right.taken_at) return -1;
+  return (
+    left.taken_at.localeCompare(right.taken_at) ||
+    left.sort_order - right.sort_order
   );
 }
 

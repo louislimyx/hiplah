@@ -155,6 +155,7 @@ export type Database = {
           lens: string | null;
           aperture: string | null;
           iso: number | null;
+          taken_at: string | null;
           sort_order: number;
           created_at: string;
         };
@@ -175,6 +176,7 @@ export type Database = {
           lens?: string | null;
           aperture?: string | null;
           iso?: number | null;
+          taken_at?: string | null;
           sort_order?: number;
           created_at?: string;
         };
@@ -194,6 +196,7 @@ export type Database = {
           lens?: string | null;
           aperture?: string | null;
           iso?: number | null;
+          taken_at?: string | null;
           sort_order?: number;
           created_at?: string;
         };
