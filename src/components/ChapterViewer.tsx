@@ -36,6 +36,9 @@ type ApiNote = {
   author_name: string;
   body: string;
   created_at: string;
+  updated_at: string | null;
+  canEdit?: boolean;
+  canDelete?: boolean;
 };
 
 interface PhotoStageProps {
@@ -204,6 +207,11 @@ export default function ChapterViewer({
   const [interactionPending, setInteractionPending] = useState(false);
   const [confirmingNoteId, setConfirmingNoteId] = useState<string | null>(null);
   const [deletingNoteId, setDeletingNoteId] = useState<string | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingNoteId, setSavingNoteId] = useState<string | null>(null);
+  const [noteActionErrors, setNoteActionErrors] = useState<Record<string, string>>({});
+  const [openMenuNoteId, setOpenMenuNoteId] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
   const [shareQrUrl, setShareQrUrl] = useState("");
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
@@ -294,13 +302,34 @@ export default function ChapterViewer({
     return () => window.clearTimeout(timer);
   }, [shareCopied]);
 
+  useEffect(() => {
+    if (!openMenuNoteId) return;
+
+    const closeMenu = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        !target.closest("[data-note-action-menu]")
+      ) {
+        setOpenMenuNoteId(null);
+      }
+    };
+
+    window.addEventListener("pointerdown", closeMenu);
+    return () => window.removeEventListener("pointerdown", closeMenu);
+  }, [openMenuNoteId]);
+
   const changePhoto = useCallback((index: number) => {
     setConfirmingNoteId(null);
+    setEditingNoteId(null);
+    setOpenMenuNoteId(null);
     setActiveIndex(index);
   }, []);
 
   const showPrevious = useCallback(() => {
     setConfirmingNoteId(null);
+    setEditingNoteId(null);
+    setOpenMenuNoteId(null);
     setActiveIndex((current) =>
       activeChapter.photos.length === 0
         ? 0
@@ -310,6 +339,8 @@ export default function ChapterViewer({
 
   const showNext = useCallback(() => {
     setConfirmingNoteId(null);
+    setEditingNoteId(null);
+    setOpenMenuNoteId(null);
     setActiveIndex((current) =>
       activeChapter.photos.length === 0
         ? 0
@@ -321,6 +352,8 @@ export default function ChapterViewer({
     setActiveChapterId(sectionId);
     setActiveIndex(0);
     setConfirmingNoteId(null);
+    setEditingNoteId(null);
+    setOpenMenuNoteId(null);
   }
 
   const handleTouchStart = useCallback((x: number, y: number) => {
@@ -348,6 +381,23 @@ export default function ChapterViewer({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (typeof event.key !== "string") return;
+
+      if (event.key === "Escape" && cinema) setCinema(false);
+      if (event.key === "Escape") {
+        setConfirmingNoteId(null);
+        setEditingNoteId(null);
+        setOpenMenuNoteId(null);
+        return;
+      }
+
+      const target = event.target;
+      const isTyping =
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          Boolean(target.closest("input, textarea, select")));
+      if (isTyping) return;
+
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         showPrevious();
@@ -356,9 +406,14 @@ export default function ChapterViewer({
         event.preventDefault();
         showNext();
       }
-      if (event.key === "Escape" && cinema) setCinema(false);
-      if (event.key === "Escape") setConfirmingNoteId(null);
-      if (event.key.toLowerCase() === "f") setCinema((current) => !current);
+      if (
+        event.key.toLowerCase() === "f" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
+        setCinema((current) => !current);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
@@ -522,9 +577,9 @@ export default function ChapterViewer({
   }
 
   async function deleteNote(noteId: string) {
-    if (isDemo || !isOwner || !shareToken || deletingNoteId) return;
+    if (isDemo || !shareToken || deletingNoteId) return;
     setDeletingNoteId(noteId);
-    setInteractionMessage("");
+    setNoteActionErrors((current) => ({ ...current, [noteId]: "" }));
 
     try {
       const response = await fetch(
@@ -536,11 +591,63 @@ export default function ChapterViewer({
       setNotes((current) => current.filter((note) => note.id !== noteId));
       setConfirmingNoteId(null);
     } catch (error) {
-      setInteractionMessage(
-        error instanceof Error ? error.message : "Unable to delete note.",
-      );
+      setNoteActionErrors((current) => ({
+        ...current,
+        [noteId]:
+          error instanceof Error ? error.message : "Unable to delete note.",
+      }));
     } finally {
       setDeletingNoteId(null);
+    }
+  }
+
+  function startEditingNote(note: GuestNote) {
+    setOpenMenuNoteId(null);
+    setConfirmingNoteId(null);
+    setEditingNoteId(note.id);
+    setEditDraft(note.body);
+    setNoteActionErrors((current) => ({ ...current, [note.id]: "" }));
+  }
+
+  async function saveEditedNote(noteId: string) {
+    if (isDemo || !shareToken || savingNoteId) return;
+    const body = editDraft.trim();
+    if (!body || body.length > 400) {
+      setNoteActionErrors((current) => ({
+        ...current,
+        [noteId]: "Write a note (1-400 characters).",
+      }));
+      return;
+    }
+
+    setSavingNoteId(noteId);
+    setNoteActionErrors((current) => ({ ...current, [noteId]: "" }));
+    try {
+      const response = await fetch(
+        `/api/chapters/${encodeURIComponent(shareToken)}/notes/${encodeURIComponent(noteId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body }),
+        },
+      );
+      const payload = await readJson(response);
+      if (!response.ok) throw new Error(payload.error ?? "Unable to edit note.");
+      if (payload.note) {
+        const updatedNote = toGuestNote(payload.note);
+        setNotes((current) =>
+          current.map((note) => note.id === noteId ? updatedNote : note),
+        );
+      }
+      setEditingNoteId(null);
+    } catch (error) {
+      setNoteActionErrors((current) => ({
+        ...current,
+        [noteId]:
+          error instanceof Error ? error.message : "Unable to edit note.",
+      }));
+    } finally {
+      setSavingNoteId(null);
     }
   }
 
@@ -714,9 +821,22 @@ export default function ChapterViewer({
                   key={note.id}
                   note={note}
                   current={note.photoId === activePhoto.id}
-                  canDelete={isOwner}
                   confirming={confirmingNoteId === note.id}
                   deleting={deletingNoteId === note.id}
+                  editing={editingNoteId === note.id}
+                  editDraft={editDraft}
+                  saving={savingNoteId === note.id}
+                  actionError={noteActionErrors[note.id]}
+                  menuOpen={openMenuNoteId === note.id}
+                  onToggleMenu={() =>
+                    setOpenMenuNoteId((current) =>
+                      current === note.id ? null : note.id,
+                    )
+                  }
+                  onRequestEdit={() => startEditingNote(note)}
+                  onEditDraftChange={setEditDraft}
+                  onSaveEdit={() => void saveEditedNote(note.id)}
+                  onCancelEdit={() => setEditingNoteId(null)}
                   onRequestDelete={setConfirmingNoteId}
                   onCancelDelete={() => setConfirmingNoteId(null)}
                   onConfirmDelete={deleteNote}
@@ -846,9 +966,22 @@ export default function ChapterViewer({
                 key={note.id}
                 note={note}
                 current={note.photoId === activePhoto.id}
-                canDelete={isOwner}
                 confirming={confirmingNoteId === note.id}
                 deleting={deletingNoteId === note.id}
+                editing={editingNoteId === note.id}
+                editDraft={editDraft}
+                saving={savingNoteId === note.id}
+                actionError={noteActionErrors[note.id]}
+                menuOpen={openMenuNoteId === note.id}
+                onToggleMenu={() =>
+                  setOpenMenuNoteId((current) =>
+                    current === note.id ? null : note.id,
+                  )
+                }
+                onRequestEdit={() => startEditingNote(note)}
+                onEditDraftChange={setEditDraft}
+                onSaveEdit={() => void saveEditedNote(note.id)}
+                onCancelEdit={() => setEditingNoteId(null)}
                 onRequestDelete={setConfirmingNoteId}
                 onCancelDelete={() => setConfirmingNoteId(null)}
                 onConfirmDelete={deleteNote}
@@ -884,9 +1017,22 @@ export default function ChapterViewer({
               <GuestNoteCard
                 key={note.id}
                 note={note}
-                canDelete={isOwner}
                 confirming={confirmingNoteId === note.id}
                 deleting={deletingNoteId === note.id}
+                editing={editingNoteId === note.id}
+                editDraft={editDraft}
+                saving={savingNoteId === note.id}
+                actionError={noteActionErrors[note.id]}
+                menuOpen={openMenuNoteId === note.id}
+                onToggleMenu={() =>
+                  setOpenMenuNoteId((current) =>
+                    current === note.id ? null : note.id,
+                  )
+                }
+                onRequestEdit={() => startEditingNote(note)}
+                onEditDraftChange={setEditDraft}
+                onSaveEdit={() => void saveEditedNote(note.id)}
+                onCancelEdit={() => setEditingNoteId(null)}
                 onRequestDelete={setConfirmingNoteId}
                 onCancelDelete={() => setConfirmingNoteId(null)}
                 onConfirmDelete={deleteNote}
@@ -1173,57 +1319,156 @@ function InteractionForm({
 function GuestNoteCard({
   note,
   current = false,
-  canDelete,
   confirming,
   deleting,
+  editing,
+  editDraft,
+  saving,
+  actionError,
+  menuOpen,
+  onToggleMenu,
+  onRequestEdit,
+  onEditDraftChange,
+  onSaveEdit,
+  onCancelEdit,
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
 }: {
   note: GuestNote;
   current?: boolean;
-  canDelete: boolean;
   confirming: boolean;
   deleting: boolean;
+  editing: boolean;
+  editDraft: string;
+  saving: boolean;
+  actionError?: string;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onRequestEdit: () => void;
+  onEditDraftChange: (value: string) => void;
+  onSaveEdit: () => void;
+  onCancelEdit: () => void;
   onRequestDelete: (noteId: string) => void;
   onCancelDelete: () => void;
   onConfirmDelete: (noteId: string) => Promise<void>;
 }) {
   return (
     <article className={`guest-note ${current ? "guest-note-current" : ""}`}>
-      <div className="note-author">
-        <span className="note-avatar">{note.initials}</span>
-        <div>
-          <strong>{note.author}</strong>
-          <time>{note.date}</time>
+      <div className="note-header">
+        <div className="note-author">
+          <span className="note-avatar">{note.initials}</span>
+          <div className="note-author-copy">
+            <strong>{note.author}</strong>
+            <time dateTime={note.createdAt}>
+              {note.date}
+              {note.edited && <span className="note-edited">Edited</span>}
+            </time>
+          </div>
         </div>
-        {canDelete && !confirming && (
-          <button
-            className="note-delete"
-            type="button"
-            onClick={() => onRequestDelete(note.id)}
-            aria-label={`Delete note by ${note.author}`}
-          >
-            <span aria-hidden="true">×</span>
-          </button>
-        )}
-        {canDelete && confirming && (
-          <div className="note-delete-confirm">
+        {!confirming && !editing && (note.canEdit || note.canDelete) && (
+          <div className="note-menu" data-note-action-menu>
             <button
-              className="note-delete-confirm-action"
+              className="note-menu-trigger"
               type="button"
-              disabled={deleting}
-              onClick={() => onConfirmDelete(note.id)}
+              aria-label="Note actions"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={onToggleMenu}
             >
-              {deleting ? "Deleting..." : "Delete"}
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <circle cx="3" cy="8" r="1.25" />
+                <circle cx="8" cy="8" r="1.25" />
+                <circle cx="13" cy="8" r="1.25" />
+              </svg>
             </button>
-            <button type="button" disabled={deleting} onClick={onCancelDelete}>
-              Cancel
-            </button>
+            {menuOpen && (
+              <div className="note-menu-popover" role="menu">
+                {note.canEdit && (
+                  <button
+                    className="note-menu-item"
+                    type="button"
+                    role="menuitem"
+                    onClick={onRequestEdit}
+                  >
+                    Edit
+                  </button>
+                )}
+                {note.canDelete && (
+                  <button
+                    className="note-menu-item note-menu-item-delete"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      onToggleMenu();
+                      onRequestDelete(note.id);
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
-      <p>{note.body}</p>
+      {editing ? (
+        <form
+          className="note-edit-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSaveEdit();
+          }}
+        >
+          <label className="sr-only" htmlFor={`edit-note-${note.id}`}>
+            Edit note by {note.author}
+          </label>
+          <textarea
+            id={`edit-note-${note.id}`}
+            value={editDraft}
+            maxLength={400}
+            rows={3}
+            disabled={saving}
+            onChange={(event) => onEditDraftChange(event.target.value)}
+          />
+          <div className="note-edit-actions">
+            <button type="submit" disabled={saving}>
+              {saving ? "Saving..." : "Save"}
+            </button>
+            <button type="button" disabled={saving} onClick={onCancelEdit}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <p>{note.body}</p>
+      )}
+      {note.canDelete && confirming && (
+        <div className="note-delete-confirm">
+          <button
+            className="note-delete-confirm-action"
+            type="button"
+            disabled={deleting}
+            onClick={() => onConfirmDelete(note.id)}
+          >
+            {deleting ? "Deleting..." : "Delete"}
+          </button>
+          <button type="button" disabled={deleting} onClick={onCancelDelete}>
+            Cancel
+          </button>
+        </div>
+      )}
+      {actionError && (
+        <p className="note-action-error" role="alert">
+          {actionError}
+        </p>
+      )}
     </article>
   );
 }
@@ -1271,11 +1516,17 @@ function toGuestNote(note: ApiNote): GuestNote {
       .map((part) => part[0].toUpperCase())
       .join("") || "G",
     body: note.body,
+    createdAt: note.created_at,
     date: new Date(note.created_at).toLocaleDateString("en", {
       day: "numeric",
       month: "short",
       year: "numeric",
     }),
+    edited: Boolean(
+      note.updated_at && note.updated_at !== note.created_at,
+    ),
+    canEdit: note.canEdit ?? false,
+    canDelete: note.canDelete ?? false,
   };
 }
 

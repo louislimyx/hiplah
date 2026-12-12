@@ -1,11 +1,17 @@
 import { apiError, getAccessibleChapter, getReactionCounts } from "@/lib/chapter-interactions";
+import {
+  GUEST_TOKEN_COOKIE,
+  hashGuestToken,
+} from "@/lib/guestToken";
+import { cookies } from "next/headers";
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
   const { shareToken } = await params;
-  const { supabase, chapter, chapterIds } = await getAccessibleChapter(shareToken);
+  const { supabase, chapter, chapterIds } =
+    await getAccessibleChapter(shareToken);
   if (!chapter) return apiError("Chapter not found.", 404);
 
   const visitorId = new URL(request.url).searchParams.get("visitorId")?.trim();
@@ -22,20 +28,31 @@ export async function GET(
     return Response.json({ reactions: {}, notes: {} });
   }
 
+  const guestToken = (await cookies()).get(GUEST_TOKEN_COOKIE)?.value;
   const [reactions, notesResult] = await Promise.all([
     getReactionCounts(supabase, photoIds, visitorId),
-    supabase
-      .from("photo_notes")
-      .select("id, photo_id, author_name, body, created_at")
-      .in("photo_id", photoIds)
-      .order("created_at", { ascending: true }),
+    supabase.rpc("get_photo_notes_with_permissions", {
+      p_photo_ids: photoIds,
+      p_guest_token_hash: guestToken ? hashGuestToken(guestToken) : null,
+    }),
   ]);
   if (notesResult.error) return apiError(notesResult.error.message, 500);
 
   const notes = Object.fromEntries(
     photoIds.map((photoId) => [
       photoId,
-      (notesResult.data ?? []).filter((note) => note.photo_id === photoId),
+      (notesResult.data ?? [])
+        .filter((note) => note.photo_id === photoId)
+        .map((note) => ({
+          id: note.id,
+          photo_id: note.photo_id,
+          author_name: note.author_name,
+          body: note.body,
+          created_at: note.created_at,
+          updated_at: note.updated_at,
+          canEdit: note.can_edit,
+          canDelete: note.can_delete,
+        })),
     ]),
   );
 

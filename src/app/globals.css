@@ -862,10 +862,22 @@ a:focus-visible,
 .guest-note-current,
 .guest-note:hover { opacity: 1; }
 
+.note-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .note-author {
   display: flex;
-  align-items: center;
+  min-width: 0;
+  align-items: flex-start;
   gap: 10px;
+}
+
+.note-author-copy {
+  min-width: 0;
 }
 
 .note-avatar {
@@ -1414,53 +1426,108 @@ a:focus-visible,
   white-space: nowrap;
 }
 
-.note-delete {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  place-items: center;
-  background: transparent;
-  color: var(--paper-faint);
-  cursor: pointer;
-  opacity: 0;
-  transition: color 160ms ease, opacity 160ms ease;
+.note-menu {
+  position: relative;
+  flex: 0 0 auto;
 }
 
-.note-delete:hover {
+.note-menu-trigger {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  place-items: center;
+  background: transparent;
+  color: #918c84;
+  cursor: pointer;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.note-menu-trigger:hover,
+.note-menu-trigger[aria-expanded="true"] {
+  background: rgba(232, 223, 200, 0.08);
   color: var(--accent);
 }
 
-.guest-note:hover .note-delete,
-.note-delete:focus-visible {
-  opacity: 1;
+.note-menu-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 112px;
+  padding: 4px;
+  border: 1px solid #2e2b27;
+  border-radius: 6px;
+  background: #1a1816;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.note-menu-item {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 3px;
+  appearance: none;
+  background: transparent;
+  color: #c7c1b8;
+  cursor: pointer;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: left;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.note-menu-item:hover,
+.note-menu-item:focus-visible {
+  outline: 0;
+  background: rgba(232, 223, 200, 0.07);
+  color: var(--accent);
+}
+
+.note-menu-item-delete:hover,
+.note-menu-item-delete:focus-visible {
+  background: rgba(196, 120, 94, 0.1);
+  color: #c4785e;
 }
 
 .note-delete-confirm {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
 }
 
 .note-delete-confirm button {
-  min-height: 24px;
-  padding: 0 5px;
-  border: 0;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  appearance: none;
   background: transparent;
   color: var(--paper-faint);
   cursor: pointer;
-  font: inherit;
-  font-size: 9px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
   transition: color 160ms ease, background 160ms ease;
 }
 
 .note-delete-confirm .note-delete-confirm-action {
-  padding-inline: 7px;
   border: 1px solid rgba(188, 126, 92, 0.28);
-  border-radius: 999px;
   background: rgba(188, 126, 92, 0.08);
   color: #c99b7e;
 }
@@ -1474,10 +1541,74 @@ a:focus-visible,
   opacity: 0.5;
 }
 
-@media (max-width: 1023px), (hover: none) {
-  .note-delete {
-    opacity: 1;
-  }
+.note-edited {
+  margin-left: 7px;
+  color: rgba(232, 223, 200, 0.58);
+  font-size: 8px;
+}
+
+.note-edit-form {
+  margin-top: 12px;
+}
+
+.note-edit-form textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 72px;
+  padding: 10px 11px;
+  border: 1px solid rgba(232, 223, 200, 0.22);
+  border-radius: 10px;
+  outline: 0;
+  background: rgba(247, 246, 242, 0.04);
+  color: var(--paper);
+  font-family: var(--font-serif), serif;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.note-edit-form textarea:focus {
+  border-color: rgba(232, 223, 200, 0.5);
+}
+
+.note-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-edit-actions button {
+  min-height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  appearance: none;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.note-edit-actions button[type="submit"] {
+  border-color: rgba(214, 199, 169, 0.35);
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--accent);
+}
+
+.note-edit-actions button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.guest-note > .note-action-error {
+  margin-top: 8px;
+  color: #c99b7e;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 9px;
 }
 
 .empty-chapter-shell {

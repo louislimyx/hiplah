@@ -292,6 +292,9 @@ export type Database = {
           author_name: string;
           body: string;
           created_at: string;
+          user_id: string | null;
+          guest_token_hash: string | null;
+          updated_at: string | null;
         };
         Insert: {
           id?: string;
@@ -299,12 +302,18 @@ export type Database = {
           author_name: string;
           body: string;
           created_at?: string;
+          user_id?: string | null;
+          guest_token_hash?: string | null;
+          updated_at?: string | null;
         };
         Update: {
           photo_id?: string;
           author_name?: string;
           body?: string;
           created_at?: string;
+          user_id?: string | null;
+          guest_token_hash?: string | null;
+          updated_at?: string | null;
         };
         Relationships: [{
           foreignKeyName: "photo_notes_photo_id_fkey";
@@ -320,6 +329,37 @@ export type Database = {
       increment_chapter_view_count: {
         Args: { target_chapter_id: string };
         Returns: undefined;
+      };
+      update_own_photo_note: {
+        Args: {
+          p_note_id: string;
+          p_body: string;
+          p_guest_token_hash?: string | null;
+        };
+        Returns: boolean;
+      };
+      delete_owned_photo_note: {
+        Args: {
+          p_note_id: string;
+          p_guest_token_hash?: string | null;
+        };
+        Returns: boolean;
+      };
+      get_photo_notes_with_permissions: {
+        Args: {
+          p_photo_ids: string[];
+          p_guest_token_hash?: string | null;
+        };
+        Returns: Array<{
+          id: string;
+          photo_id: string;
+          author_name: string;
+          body: string;
+          created_at: string;
+          updated_at: string | null;
+          can_edit: boolean;
+          can_delete: boolean;
+        }>;
       };
       set_chapter_cover: {
         Args: { p_chapter_id: string; p_photo_id: string };
