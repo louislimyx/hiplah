@@ -165,12 +165,12 @@ export default function DateRangeSelect({
           <div className="date-range-summary">
             <div>
               <span>Start</span>
-              <strong>{formatShortDate(startDate)}</strong>
+              <strong>{formatLongDate(startDate)}</strong>
             </div>
             <span aria-hidden="true">-</span>
             <div>
               <span>End</span>
-              <strong>{formatShortDate(endDate || startDate)}</strong>
+              <strong>{formatLongDate(endDate || startDate)}</strong>
             </div>
           </div>
           <div className="date-range-month-controls">
