@@ -3136,6 +3136,91 @@ a:focus-visible,
   }
 }
 
+.draft-metadata-strip select,
+.subchapter-metadata-grid select,
+.subchapter-form select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 44px;
+  padding: 0 38px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  background-color: #181818;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b5b0a7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  text-indent: 0;
+}
+
+.country-select-trigger,
+.date-range-trigger {
+  position: relative;
+  height: 44px;
+  padding: 0 38px 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+.country-select-trigger svg,
+.date-range-trigger svg {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  transform: translateY(-50%);
+}
+
+.date-range-month-controls select,
+.draft-metadata-strip .date-range-month-controls select,
+.subchapter-metadata-grid .date-range-month-controls select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 0 26px 0 8px;
+  border-radius: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b5b0a7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 8px center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  text-indent: 0;
+}
+
+.date-range-popover {
+  right: auto;
+  left: 0;
+  width: min(340px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  transform: none;
+}
+
+@media (min-width: 1024px) {
+  .subchapter-metadata-grid .date-range-popover {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .date-range-popover {
+    right: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 /* Editorial Phase 1 refinements */
 .site-header,
 .dashboard-header,
