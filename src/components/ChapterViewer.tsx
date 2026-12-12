@@ -16,6 +16,7 @@ interface ChapterViewerProps {
   interactionsEnabled?: boolean;
   isDemo?: boolean;
   isOwner?: boolean;
+  canDownload?: boolean;
   shareToken?: string;
   creatorProfile?: {
     username: string;
@@ -167,9 +168,11 @@ export default function ChapterViewer({
   interactionsEnabled = false,
   isDemo = false,
   isOwner = false,
+  canDownload = true,
   shareToken = "",
   creatorProfile = null,
 }: ChapterViewerProps) {
+  const downloadsAvailable = isOwner || canDownload;
   const availableSubchapters = chapter.subchapters?.filter(
     (subchapter) => isOwner || subchapter.photos.length > 0,
   ) ?? [];
@@ -765,7 +768,9 @@ export default function ChapterViewer({
                 </div>
               )}
               <div className="portrait-actions">
-                <HdDownloadActions photo={activePhoto} />
+                {downloadsAvailable && (
+                  <HdDownloadActions photo={activePhoto} />
+                )}
                 <button className="share-inline-button" type="button" onClick={copyMagicLink}>
                   <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
                     <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
@@ -875,7 +880,7 @@ export default function ChapterViewer({
             >
               EXIF
             </button>
-            <HdDownloadActions photo={activePhoto} />
+            {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
             <button
               className="share-inline-button"
               type="button"
@@ -897,7 +902,7 @@ export default function ChapterViewer({
         )}
 
         <div className="filmstrip-region">
-          {(shareToken || !interactionsEnabled) && (
+          {downloadsAvailable && (shareToken || !interactionsEnabled) && (
             <div className="filmstrip-download-header">
               <DownloadAllButton shareToken={shareToken} chapter={chapter} />
             </div>

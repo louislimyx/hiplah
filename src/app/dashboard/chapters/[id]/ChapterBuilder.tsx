@@ -55,7 +55,9 @@ type ChapterDetails = {
   subtitle: string;
   eventDate: string;
   endDate: string;
+  endDateCustomized: boolean;
   visibility: ChapterVisibility;
+  allowDownloads: boolean;
   country: string;
   city: string;
   category: string;
@@ -81,19 +83,10 @@ export default function ChapterBuilder({
   const router = useRouter();
   const draftDateDefaultsApplied = useRef(false);
   const subchapterDateDefaultsApplied = useRef(false);
-  const initialDetails: ChapterDetails = {
-    title: chapter.title,
-    subtitle: chapter.subtitle ?? "",
-    eventDate: chapter.event_date ?? "",
-    endDate: chapter.end_date ?? "",
-    visibility: chapter.visibility,
-    country: chapter.country ?? "",
-    city: chapter.city ?? "",
-    category: chapter.category ?? "",
-  };
+  const initialDetails = toChapterDetails(chapter);
   const [details, setDetails] = useState(initialDetails);
   const [savedDetails, setSavedDetails] = useState(initialDetails);
-  const [detailsStatus, setDetailsStatus] = useState<
+  const [metadataStatus, setMetadataStatus] = useState<
     "idle" | "saving" | "saved"
   >("idle");
   const [detailsError, setDetailsError] = useState("");
@@ -140,7 +133,9 @@ export default function ChapterBuilder({
     subtitle: "",
     eventDate: "",
     endDate: "",
+    endDateCustomized: false,
     visibility: chapter.visibility,
+    allowDownloads: chapter.allow_downloads,
     country: chapter.country ?? "",
     city: "",
     category: "",
@@ -188,18 +183,18 @@ export default function ChapterBuilder({
     }
   }
 
-  async function ensureChapter() {
+  async function ensureChapter(chapterDetails: ChapterDetails = details) {
     if (!isDraft && chapterId) return chapterId;
     const dateRange = normalizeCreationDateRange(
-      details.eventDate,
-      details.endDate,
+      chapterDetails.eventDate,
+      chapterDetails.endDate,
     );
     if (dateRange.error) throw new Error(dateRange.error);
     const response = await fetch("/api/dashboard/chapters", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ...details,
+        ...chapterDetails,
         eventDate: dateRange.start,
         endDate: dateRange.end,
         title: details.title.trim() || "Untitled Chapter",
@@ -282,28 +277,43 @@ export default function ChapterBuilder({
     };
   }, []);
 
-  async function saveChapterDetails() {
-    if ((!detailsDirty && !isDraft) || detailsStatus === "saving") return;
-    const dateRange = normalizeDateRange(details.eventDate, details.endDate);
-    if (dateRange.error) {
-      setDetailsError(dateRange.error);
-      setDetailsStatus("idle");
+  async function saveChapterDetails(nextDetails: ChapterDetails = details) {
+    if (
+      (!isDraft && chapterDetailsEqual(nextDetails, savedDetails)) ||
+      metadataStatus === "saving"
+    ) {
       return;
     }
-    setDetailsStatus("saving");
+    if (!nextDetails.title.trim()) {
+      setDetailsError("A chapter title is required.");
+      setMetadataStatus("idle");
+      return;
+    }
+    const dateRange = normalizeDateRange(
+      nextDetails.eventDate,
+      nextDetails.endDate,
+    );
+    if (dateRange.error) {
+      setDetailsError(dateRange.error);
+      setMetadataStatus("idle");
+      return;
+    }
+    setMetadataStatus("saving");
     setDetailsError("");
 
     try {
-      const targetChapterId = isDraft ? await ensureChapter() : chapterId;
+      const targetChapterId = isDraft
+        ? await ensureChapter(nextDetails)
+        : chapterId;
       if (isDraft) {
-        setSavedDetails(details);
-        setDetailsStatus("saved");
+        setSavedDetails(nextDetails);
+        setMetadataStatus("saved");
         return;
       }
       const response = await fetch(`/api/dashboard/chapters/${targetChapterId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(details),
+        body: JSON.stringify(nextDetails),
       });
       const payload = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -313,22 +323,13 @@ export default function ChapterBuilder({
         throw new Error(payload.error ?? "Unable to save chapter details.");
       }
 
-      const updated: ChapterDetails = {
-        title: payload.chapter.title,
-        subtitle: payload.chapter.subtitle ?? "",
-        eventDate: payload.chapter.event_date ?? "",
-        endDate: payload.chapter.end_date ?? "",
-        visibility: payload.chapter.visibility,
-        country: payload.chapter.country ?? "",
-        city: payload.chapter.city ?? "",
-        category: payload.chapter.category ?? "",
-      };
+      const updated = toChapterDetails(payload.chapter);
       setDetails(updated);
       setSavedDetails(updated);
-      setDetailsStatus("saved");
+      setMetadataStatus("saved");
       router.refresh();
     } catch (error) {
-      setDetailsStatus("idle");
+      setMetadataStatus("idle");
       setDetailsError(
         error instanceof Error ? error.message : "Unable to save chapter details.",
       );
@@ -758,7 +759,9 @@ export default function ChapterBuilder({
         subtitle: "",
         eventDate: "",
         endDate: "",
+        endDateCustomized: false,
         visibility: chapter.visibility,
+        allowDownloads: details.allowDownloads,
         country: chapter.country ?? "",
         city: "",
         category: "",
@@ -850,7 +853,6 @@ export default function ChapterBuilder({
       setSubchapterError(dateRange.error);
       return;
     }
-    setDetailsStatus("saving");
     setSubchapterError("");
     try {
       const response = await fetch(
@@ -879,12 +881,10 @@ export default function ChapterBuilder({
         ),
       );
       setSubchapterDetails(toChapterDetails(saved));
-      setDetailsStatus("saved");
     } catch (error) {
       setSubchapterError(
         error instanceof Error ? error.message : "Unable to save subchapter.",
       );
-      setDetailsStatus("idle");
     }
   }
 
@@ -974,16 +974,7 @@ export default function ChapterBuilder({
           maxLength={MAX_CHAPTER_TITLE_LENGTH}
           onChange={(event) => {
             setDetails((current) => ({ ...current, title: event.target.value }));
-            setDetailsStatus("idle");
-          }}
-          onBlur={() => {
-            if (!isDraft) void saveChapterDetails();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              if (!isDraft) void saveChapterDetails();
-            }
+            setMetadataStatus("idle");
           }}
           placeholder="Add a caption..."
           autoFocus={isDraft}
@@ -999,10 +990,7 @@ export default function ChapterBuilder({
           maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
           onChange={(event) => {
             setDetails((current) => ({ ...current, subtitle: event.target.value }));
-            setDetailsStatus("idle");
-          }}
-          onBlur={() => {
-            if (!isDraft) void saveChapterDetails();
+            setMetadataStatus("idle");
           }}
           placeholder="Set the scene..."
         />
@@ -1041,10 +1029,9 @@ export default function ChapterBuilder({
                     ...current,
                     country: event.target.value,
                   }));
-                  setDetailsStatus("idle");
+                  setMetadataStatus("idle");
                 }
               }
-              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
               <option value="">Not set</option>
               {COUNTRIES.map((country) => (
@@ -1062,10 +1049,9 @@ export default function ChapterBuilder({
                     ...current,
                     category: event.target.value,
                   }));
-                  setDetailsStatus("idle");
+                  setMetadataStatus("idle");
                 }
               }
-              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
               <option value="">Not set</option>
               {CHAPTER_CATEGORIES.map((category) => (
@@ -1078,28 +1064,17 @@ export default function ChapterBuilder({
             <input
               type="date"
               value={details.eventDate}
-              onChange={(event) =>
-                {
-                  setDetails((current) => ({
-                    ...current,
-                    eventDate: event.target.value,
-                    ...(isDraft
-                      ? syncStartDate(
-                          current.eventDate,
-                          current.endDate,
-                          event.target.value,
-                        )
-                      : {}),
-                  }));
-                  setDetailsError("");
-                  setDetailsStatus("idle");
-                }
-              }
-              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
+              onChange={(event) => {
+                setDetails((current) =>
+                  syncStartDate(current, event.target.value),
+                );
+                setDetailsError("");
+                setMetadataStatus("idle");
+              }}
             />
           </label>
           <label>
-            End Date (optional)
+            End Date
             <input
               type="date"
               value={details.endDate}
@@ -1108,12 +1083,11 @@ export default function ChapterBuilder({
                 setDetails((current) => ({
                   ...current,
                   endDate: event.target.value,
+                  endDateCustomized:
+                    event.target.value !== current.eventDate,
                 }));
                 setDetailsError("");
-                setDetailsStatus("idle");
-              }}
-              onBlur={() => {
-                if (!isDraft) void saveChapterDetails();
+                setMetadataStatus("idle");
               }}
             />
           </label>
@@ -1127,16 +1101,49 @@ export default function ChapterBuilder({
                     ...current,
                     visibility: event.target.value as ChapterDetails["visibility"],
                   }));
-                  setDetailsStatus("idle");
+                  setMetadataStatus("idle");
                 }
               }
-              onBlur={() => { if (!isDraft) void saveChapterDetails(); }}
             >
               <option value="private">Private</option>
               <option value="shareable">Link-only</option>
               <option value="profile">On Profile</option>
             </select>
           </label>
+          <label>
+            Downloads
+            <select
+              value={String(details.allowDownloads)}
+              onChange={(event) => {
+                setDetails((current) => ({
+                  ...current,
+                  allowDownloads: event.target.value === "true",
+                }));
+                setMetadataStatus("idle");
+              }}
+            >
+              <option value="true">Allow others to download</option>
+              <option value="false">Owner only</option>
+            </select>
+          </label>
+          <div className="chapter-metadata-actions">
+            <span aria-live="polite">
+              {metadataStatus === "saved" && !detailsDirty ? "Saved" : ""}
+            </span>
+            <button
+              type="button"
+              disabled={
+                metadataStatus === "saving" || (!isDraft && !detailsDirty)
+              }
+              onClick={() => void saveChapterDetails()}
+            >
+              {metadataStatus === "saving"
+                ? "Saving..."
+                : isDraft
+                  ? "Create Chapter"
+                  : "Save Changes"}
+            </button>
+          </div>
         </section>
         {details.visibility === "profile" && !profileUsername && (
           <p className="chapter-profile-visibility-note">
@@ -1145,10 +1152,6 @@ export default function ChapterBuilder({
             appears on your profile.
           </p>
         )}
-        <span className="builder-save-status" aria-live="polite">
-          {detailsStatus === "saving" && "Saving..."}
-          {detailsStatus === "saved" && !detailsDirty && "Saved"}
-        </span>
         {detailsError && <p className="chapter-details-error" role="alert">{detailsError}</p>}
 
       <section className="main-chapter-zone" aria-labelledby="main-chapter-photos-title">
@@ -1320,16 +1323,7 @@ export default function ChapterBuilder({
       </section>
 
       <div className="builder-bottom-actions">
-        {isDraft ? (
-          <button
-            type="button"
-            onClick={() => {
-              void saveChapterDetails();
-            }}
-          >
-            Create &amp; Save
-          </button>
-        ) : (
+        {!isDraft && (
           <Link href={`/c/${chapterShareToken}`}>Done &amp; View Chapter</Link>
         )}
       </div>
@@ -1676,12 +1670,16 @@ function InfoTooltip({ align = "left" }: { align?: "left" | "right" }) {
 }
 
 function toChapterDetails(chapter: ChapterRow): ChapterDetails {
+  const eventDate = chapter.event_date ?? getLocalTodayDateString();
+  const endDate = chapter.end_date ?? eventDate;
   return {
     title: chapter.title,
     subtitle: chapter.subtitle ?? "",
-    eventDate: chapter.event_date ?? "",
-    endDate: chapter.end_date ?? "",
+    eventDate,
+    endDate,
+    endDateCustomized: Boolean(chapter.end_date && chapter.end_date !== eventDate),
     visibility: chapter.visibility,
+    allowDownloads: chapter.allow_downloads,
     country: chapter.country ?? "",
     city: chapter.city ?? "",
     category: chapter.category ?? "",
@@ -1729,8 +1727,8 @@ function EditorialSubchapterForm({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, ...syncStartDate(details.eventDate, details.endDate, event.target.value) })} /></label>
-        <label>End Date (optional)<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange({ ...details, endDate: event.target.value })} /></label>
+        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange(syncStartDate(details, event.target.value))} /></label>
+        <label>End Date<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange(updateEndDate(details, event.target.value))} /></label>
         <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <div className="subchapter-form-actions">
@@ -1795,8 +1793,8 @@ function SubchapterEditor({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Start Date<input type="date" value={details.eventDate} onChange={(event) => onChange({ ...details, eventDate: event.target.value })} onBlur={onSave} /></label>
-        <label>End Date (optional)<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange({ ...details, endDate: event.target.value })} onBlur={onSave} /></label>
+        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange(syncStartDate(details, event.target.value))} onBlur={onSave} /></label>
+        <label>End Date<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange(updateEndDate(details, event.target.value))} onBlur={onSave} /></label>
         <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
       </div>
       <PhotoDropzone
@@ -1890,6 +1888,7 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.eventDate === right.eventDate &&
     left.endDate === right.endDate &&
     left.visibility === right.visibility &&
+    left.allowDownloads === right.allowDownloads &&
     left.country === right.country &&
     left.city === right.city &&
     left.category === right.category
@@ -1897,17 +1896,35 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
 }
 
 function syncStartDate(
-  previousStart: string,
-  previousEnd: string,
+  details: ChapterDetails,
   nextStart: string,
-) {
+): ChapterDetails {
+  const previousEnd = details.endDate;
   const endWasUnmodified =
-    !previousEnd || previousEnd === previousStart;
+    !details.endDateCustomized || !previousEnd || previousEnd === details.eventDate;
   const endDate =
     endWasUnmodified || (nextStart && previousEnd < nextStart)
       ? nextStart
       : previousEnd;
-  return { eventDate: nextStart, endDate };
+  return {
+    ...details,
+    eventDate: nextStart,
+    endDate,
+    endDateCustomized: Boolean(
+      endDate && nextStart && endDate !== nextStart,
+    ),
+  };
+}
+
+function updateEndDate(
+  details: ChapterDetails,
+  endDate: string,
+): ChapterDetails {
+  return {
+    ...details,
+    endDate,
+    endDateCustomized: Boolean(endDate && endDate !== details.eventDate),
+  };
 }
 
 function ChapterLengthCounter({

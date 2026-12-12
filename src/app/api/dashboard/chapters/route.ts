@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     endDate?: unknown;
     subtitle?: unknown;
     visibility?: unknown;
+    allowDownloads?: unknown;
   };
   const title = typeof input.title === "string" ? input.title.trim() : "";
   if (!title || title.length > MAX_CHAPTER_TITLE_LENGTH) {
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
       ? input.parentChapterId
       : null;
   let inheritedVisibility: ChapterVisibility = "private";
+  let inheritedAllowDownloads = true;
   let inheritedCountry: string | null =
     typeof input.country === "string" ? input.country.trim() || null : null;
 
@@ -53,7 +55,9 @@ export async function POST(request: Request) {
     ] = await Promise.all([
       supabase
         .from("chapters")
-        .select("id, parent_chapter_id, visibility, country")
+        .select(
+          "id, parent_chapter_id, visibility, allow_downloads, country",
+        )
         .eq("id", parentChapterId)
         .eq("owner_id", user.id)
         .maybeSingle(),
@@ -72,6 +76,7 @@ export async function POST(request: Request) {
     }
     inheritedVisibility =
       parent.visibility === "profile" ? "shareable" : parent.visibility;
+    inheritedAllowDownloads = parent.allow_downloads;
     inheritedCountry = parent.country;
     if (countError) {
       return Response.json({ error: countError.message }, { status: 500 });
@@ -121,6 +126,17 @@ export async function POST(request: Request) {
     input.visibility === "profile"
       ? input.visibility
       : "shareable";
+  if (
+    input.allowDownloads !== undefined &&
+    typeof input.allowDownloads !== "boolean"
+  ) {
+    return Response.json(
+      { error: "Allow downloads must be true or false." },
+      { status: 400 },
+    );
+  }
+  const allowDownloads =
+    input.allowDownloads === undefined ? true : input.allowDownloads;
 
   const { data: chapter, error } = await supabase
     .from("chapters")
@@ -131,6 +147,9 @@ export async function POST(request: Request) {
       parent_chapter_id: parentChapterId,
       sort_order: count,
       visibility: parentChapterId ? inheritedVisibility : requestedVisibility,
+      allow_downloads: parentChapterId
+        ? inheritedAllowDownloads
+        : allowDownloads,
       country: inheritedCountry,
       region: getRegionForCountry(inheritedCountry),
       city,

@@ -5,7 +5,11 @@ import { HEART_REACTION } from "@/lib/reactions";
 
 type ChapterRow = Pick<
   Database["public"]["Tables"]["chapters"]["Row"],
-  "id" | "owner_id" | "visibility"
+  | "id"
+  | "owner_id"
+  | "parent_chapter_id"
+  | "visibility"
+  | "allow_downloads"
 >;
 
 export async function getAccessibleChapter(shareToken: string) {

@@ -15,6 +15,7 @@ type ChapterUpdateInput = {
   eventDate?: unknown;
   endDate?: unknown;
   visibility?: unknown;
+  allowDownloads?: unknown;
   country?: unknown;
   city?: unknown;
   category?: unknown;
@@ -47,6 +48,15 @@ export async function PATCH(
       : chapter.end_date,
   );
   const visibility = mapVisibility(input.visibility);
+  if (
+    input.allowDownloads !== undefined &&
+    typeof input.allowDownloads !== "boolean"
+  ) {
+    return Response.json(
+      { error: "Allow downloads must be true or false." },
+      { status: 400 },
+    );
+  }
   const country =
     input.country === undefined
       ? undefined
@@ -105,6 +115,9 @@ export async function PATCH(
       event_date: dateRange.start,
       end_date: dateRange.end,
       visibility,
+      allow_downloads: chapter.parent_chapter_id
+        ? undefined
+        : input.allowDownloads,
       country,
       region: country === undefined ? undefined : getRegionForCountry(country),
       city,
