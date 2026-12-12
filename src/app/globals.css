@@ -65,6 +65,38 @@
   font-size: 10px;
 }
 
+.chapter-metadata-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  min-height: 34px;
+}
+
+.chapter-metadata-actions > span {
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.chapter-metadata-actions button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  background: var(--accent-bright);
+  color: #191813;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.chapter-metadata-actions button:disabled {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: #202020;
+  color: var(--paper-faint);
+  cursor: not-allowed;
+}
+
 .chapter-filter-bar label {
   display: grid;
   width: 100%;
@@ -1705,15 +1737,6 @@ a:focus-visible,
   font-size: 17px;
   line-height: 1.45;
   padding-block: 5px 8px;
-}
-
-.builder-save-status {
-  display: block;
-  min-height: 14px;
-  margin: -8px 0 12px;
-  color: var(--accent);
-  font-size: 9px;
-  text-align: right;
 }
 
 .builder-header-actions,

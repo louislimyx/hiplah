@@ -26,6 +26,16 @@ export async function createChapter(
   const eventDate = String(formData.get("eventDate") ?? "").trim();
   const endDate = String(formData.get("endDate") ?? "").trim();
   const visibility = String(formData.get("visibility") ?? "private");
+  const allowDownloadsInput = formData.get("allowDownloads");
+  if (
+    allowDownloadsInput !== null &&
+    allowDownloadsInput !== "true" &&
+    allowDownloadsInput !== "false"
+  ) {
+    return { message: "Choose whether visitors can download photos." };
+  }
+  const allowDownloads =
+    allowDownloadsInput === null ? true : allowDownloadsInput === "true";
   const parentChapterId =
     String(formData.get("parentChapterId") ?? "").trim() || null;
   const country = String(formData.get("country") ?? "").trim() || null;
@@ -58,6 +68,7 @@ export async function createChapter(
 
   if (!user) return { message: "Sign in before creating a chapter." };
 
+  let inheritedAllowDownloads = allowDownloads;
   let count = 0;
   if (parentChapterId) {
     const [
@@ -66,7 +77,7 @@ export async function createChapter(
     ] = await Promise.all([
       supabase
         .from("chapters")
-        .select("id, parent_chapter_id")
+        .select("id, parent_chapter_id, allow_downloads")
         .eq("id", parentChapterId)
         .eq("owner_id", user.id)
         .maybeSingle(),
@@ -80,6 +91,7 @@ export async function createChapter(
     if (parent.parent_chapter_id) {
       return { message: "Subchapters cannot contain subchapters." };
     }
+    inheritedAllowDownloads = parent.allow_downloads;
     if (countError) return { message: countError.message };
     count = subchapterCount ?? 0;
   } else {
@@ -112,6 +124,9 @@ export async function createChapter(
       end_date: dateRange.end,
       visibility:
         parentChapterId && visibility === "profile" ? "shareable" : visibility,
+      allow_downloads: parentChapterId
+        ? inheritedAllowDownloads
+        : allowDownloads,
       parent_chapter_id: parentChapterId,
       sort_order: count,
       country,

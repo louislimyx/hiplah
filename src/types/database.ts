@@ -46,6 +46,7 @@ export type Database = {
           event_date: string | null;
           end_date: string | null;
           visibility: ChapterVisibility;
+          allow_downloads: boolean;
           view_count: number;
           share_token: string;
           created_at: string;
@@ -64,6 +65,7 @@ export type Database = {
           event_date?: string | null;
           end_date?: string | null;
           visibility?: ChapterVisibility;
+          allow_downloads?: boolean;
           view_count?: number;
           share_token?: string;
           created_at?: string;
@@ -81,6 +83,7 @@ export type Database = {
           event_date?: string | null;
           end_date?: string | null;
           visibility?: ChapterVisibility;
+          allow_downloads?: boolean;
           view_count?: number;
           share_token?: string;
           created_at?: string;

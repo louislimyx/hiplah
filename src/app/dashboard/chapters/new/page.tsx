@@ -50,6 +50,7 @@ export default async function NewChapterPage() {
     event_date: null,
     end_date: null,
     visibility: "shareable",
+    allow_downloads: true,
     view_count: 0,
     share_token: "",
     created_at: new Date().toISOString(),

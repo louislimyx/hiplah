@@ -133,35 +133,52 @@ async function SharedChapterContent({
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
 
+  let effectiveAllowDownloads = Boolean(chapterRow.allow_downloads);
+  let parentRow: Pick<
+    ChapterRow,
+    "id" | "title" | "share_token" | "visibility" | "owner_id" | "allow_downloads"
+  > | null = null;
+  if (chapterRow.parent_chapter_id) {
+    const { data: parent, error: parentError } = await supabase
+      .from("chapters")
+      .select(
+        "id, title, share_token, visibility, owner_id, allow_downloads",
+      )
+      .eq("id", chapterRow.parent_chapter_id)
+      .maybeSingle();
+    if (parentError) {
+      throw new Error(`Unable to load parent chapter: ${parentError.message}`);
+    }
+    parentRow = parent;
+    effectiveAllowDownloads = parent?.allow_downloads ?? false;
+  }
+  const isOwner = chapterRow.owner_id === user?.id;
+  const canDownload = isOwner || effectiveAllowDownloads;
+
   const viewerChapter = await toViewerChapter(
     chapterRow,
     (photoRows ?? []).filter((photo) => photo.chapter_id === chapterRow.id),
+    canDownload,
   );
   viewerChapter.subchapters = await Promise.all(
     subchapterRows.map((subchapter) =>
       toViewerChapter(
         subchapter,
         (photoRows ?? []).filter((photo) => photo.chapter_id === subchapter.id),
+        canDownload,
       ),
     ),
   );
 
-  if (chapterRow.parent_chapter_id) {
-    const { data: parent } = await supabase
-      .from("chapters")
-      .select("id, title, share_token, visibility, owner_id")
-      .eq("id", chapterRow.parent_chapter_id)
-      .maybeSingle();
-    if (
-      parent &&
-      (isLinkAccessible(parent.visibility) || parent.owner_id === user?.id)
-    ) {
-      viewerChapter.parent = {
-        id: parent.id,
-        title: parent.title,
-        shareToken: parent.share_token,
-      };
-    }
+  if (
+    parentRow &&
+    (isLinkAccessible(parentRow.visibility) || parentRow.owner_id === user?.id)
+  ) {
+    viewerChapter.parent = {
+      id: parentRow.id,
+      title: parentRow.title,
+      shareToken: parentRow.share_token,
+    };
   }
   const totalPhotoCount =
     viewerChapter.photos.length +
@@ -191,7 +208,8 @@ async function SharedChapterContent({
         <ChapterViewer
           chapter={viewerChapter}
           interactionsEnabled
-          isOwner={chapterRow.owner_id === user?.id}
+          isOwner={isOwner}
+          canDownload={canDownload}
           shareToken={shareToken}
           creatorProfile={creatorProfile}
         />
@@ -226,6 +244,7 @@ async function getChapterCreatorProfile(
 async function toViewerChapter(
   chapter: ChapterRow,
   photos: PhotoRow[],
+  canDownload: boolean,
 ): Promise<Chapter> {
   const resolvedCover = resolveChapterCover(photos);
   const viewerPhotos: Photo[] = await Promise.all(
@@ -233,9 +252,9 @@ async function toViewerChapter(
       id: photo.id,
       src: photo.display_key ? await generateMediaUrl(photo.display_key) : photo.src,
       thumbSrc: photo.thumb_key ? await generateMediaUrl(photo.thumb_key) : undefined,
-      downloadUrl: photo.original_key
+      downloadUrl: canDownload && photo.original_key
         ? `/api/photos/${photo.id}/download`
-        : photo.src,
+        : undefined,
       alt: photo.alt,
       aspectRatio: photo.aspect_ratio,
       orientation: photo.orientation,
