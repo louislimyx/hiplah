@@ -3,7 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { resolveChapterCover } from "@/lib/data/chapters";
+import { cache } from "react";
+import {
+  fetchRowsInChunks,
+  groupBy,
+  resolveChapterCover,
+} from "@/lib/data/chapters";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import CopyProfileLink from "./CopyProfileLink";
@@ -16,8 +21,7 @@ type ProfileParams = {
 export async function generateMetadata({ params }: ProfileParams): Promise<Metadata> {
   const { username: rawUsername } = await params;
   const username = rawUsername.trim().toLowerCase();
-  const supabase = await createClient();
-  const profile = await getPublicProfile(supabase, username);
+  const profile = await getPublicProfile(username);
   if (!profile) return { title: "Profile | hiplah" };
 
   const displayName = profile.display_name?.trim();
@@ -33,7 +37,7 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
   const { username: rawUsername } = await params;
   const username = rawUsername.trim().toLowerCase();
   const supabase = await createClient();
-  const profile = await getPublicProfile(supabase, username);
+  const profile = await getPublicProfile(username);
   if (!profile) notFound();
   const profileUsername = profile.username;
   if (!profileUsername) notFound();
@@ -55,60 +59,59 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
     throw new Error(`Unable to load profile chapters: ${chapterError.message}`);
   }
 
+  const { data: subchapterRows, error: subchapterError } =
+    (chapterRows ?? []).length > 0
+      ? await supabase
+          .from("chapters")
+          .select("id, parent_chapter_id, sort_order, created_at")
+          .in(
+            "parent_chapter_id",
+            (chapterRows ?? []).map((chapter) => chapter.id),
+          )
+          .order("sort_order", { ascending: true })
+      : { data: [], error: null };
+  if (subchapterError) {
+    throw new Error(`Unable to load profile subchapters: ${subchapterError.message}`);
+  }
+  const subchaptersByParent = groupBy(
+    subchapterRows ?? [],
+    (subchapter) => subchapter.parent_chapter_id ?? "",
+  );
+
+  const { data: photoRows, error: photoError } = await fetchRowsInChunks(
+    [
+      ...(chapterRows ?? []).map((chapter) => chapter.id),
+      ...(subchapterRows ?? []).map((subchapter) => subchapter.id),
+    ],
+    (chunk, from, to) =>
+      supabase
+        .from("photos")
+        .select(
+          "id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at",
+          { count: "exact" },
+        )
+        .in("chapter_id", chunk)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
+  if (photoError) {
+    throw new Error(`Unable to load profile photos: ${photoError.message}`);
+  }
+  const photosByChapter = groupBy(photoRows, (photo) => photo.chapter_id);
+
   const chapters = await Promise.all(
     (chapterRows ?? []).map(async (chapter) => {
-      const [
-        { data: subchapters, error: subchapterError },
-        { data: directPhotos, error: photoError },
-      ] = await Promise.all([
-        supabase
-          .from("chapters")
-          .select("id, sort_order, created_at")
-          .eq("parent_chapter_id", chapter.id)
-          .order("sort_order", { ascending: true }),
-        supabase
-          .from("photos")
-          .select(
-            "id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at",
-          )
-          .eq("chapter_id", chapter.id)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true }),
-      ]);
-      if (subchapterError || photoError) {
-        throw new Error(
-          `Unable to load profile chapter: ${subchapterError?.message ?? photoError?.message}`,
-        );
-      }
-
-      let subchapterPhotos: typeof directPhotos = [];
-      if ((subchapters ?? []).length > 0) {
-        const { data, error } = await supabase
-          .from("photos")
-          .select(
-            "id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at",
-          )
-          .in(
-            "chapter_id",
-            (subchapters ?? []).map((subchapter) => subchapter.id),
-          )
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true });
-        if (error) {
-          throw new Error(`Unable to load profile photos: ${error.message}`);
-        }
-        subchapterPhotos = data ?? [];
-      }
-
-      const coverPhoto = resolveChapterCover(
-        directPhotos ?? [],
-        (subchapters ?? []).map((subchapter) => ({
+      const subchapters = (subchaptersByParent.get(chapter.id) ?? []).map(
+        (subchapter) => ({
           ...subchapter,
-          photos: subchapterPhotos.filter(
-            (photo) => photo.chapter_id === subchapter.id,
-          ),
-        })),
+          photos: photosByChapter.get(subchapter.id) ?? [],
+        }),
       );
+      const directPhotos = photosByChapter.get(chapter.id) ?? [];
+
+      const coverPhoto = resolveChapterCover(directPhotos, subchapters);
       const coverUrl = coverPhoto?.thumb_key
         ? await generateMediaUrl(coverPhoto.thumb_key)
         : coverPhoto?.display_key
@@ -118,8 +121,10 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
       return {
         ...chapter,
         coverUrl,
-        photoCount: (directPhotos?.length ?? 0) + subchapterPhotos.length,
-        subchapterCount: subchapters?.length ?? 0,
+        photoCount:
+          directPhotos.length +
+          subchapters.reduce((total, subchapter) => total + subchapter.photos.length, 0),
+        subchapterCount: subchapters.length,
       };
     }),
   );
@@ -178,10 +183,8 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
   );
 }
 
-async function getPublicProfile(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  username: string,
-) {
+const getPublicProfile = cache(async (username: string) => {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
     .select("id, username, display_name, bio, avatar_key")
@@ -189,4 +192,4 @@ async function getPublicProfile(
     .maybeSingle();
   if (error) throw new Error(`Unable to load profile: ${error.message}`);
   return data?.username ? data : null;
-}
+});

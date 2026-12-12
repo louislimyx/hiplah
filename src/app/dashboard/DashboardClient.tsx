@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -8,9 +9,15 @@ import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
-import ShareQrModal from "@/components/ShareQrModal";
-import ChaptersCalendarModal from "@/components/ChaptersCalendarModal";
-import ChaptersMapModal from "@/components/ChaptersMapModal";
+import {
+  loadChaptersCalendarModal,
+  loadChaptersMapModal,
+  loadShareQrModal,
+} from "@/lib/lazy-modals";
+
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
+const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, { ssr: false });
+const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -44,6 +51,9 @@ export default function DashboardClient({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [calendarMounted, setCalendarMounted] = useState(false);
+  const [mapMounted, setMapMounted] = useState(false);
+  const [qrMounted, setQrMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [regionFilter, setRegionFilter] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
@@ -109,6 +119,7 @@ export default function DashboardClient({
 
   async function copyLink(token: string, title: string) {
     const url = `${window.location.origin}/c/${token}`;
+    setQrMounted(true);
     setShareQr({ title, url, linkCopied: false });
     const copied = await copyText(url);
     if (copied) {
@@ -184,7 +195,12 @@ export default function DashboardClient({
               className="dashboard-filter-toggle"
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setCalendarOpen(true)}
+              onMouseEnter={() => void loadChaptersCalendarModal()}
+              onFocus={() => void loadChaptersCalendarModal()}
+              onClick={() => {
+                setCalendarMounted(true);
+                setCalendarOpen(true);
+              }}
             >
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
@@ -195,7 +211,12 @@ export default function DashboardClient({
               className="dashboard-filter-toggle"
               type="button"
               aria-haspopup="dialog"
-              onClick={() => setMapOpen(true)}
+              onMouseEnter={() => void loadChaptersMapModal()}
+              onFocus={() => void loadChaptersMapModal()}
+              onClick={() => {
+                setMapMounted(true);
+                setMapOpen(true);
+              }}
             >
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
@@ -343,7 +364,12 @@ export default function DashboardClient({
                 </div>
                 <div className="chapter-card-actions">
                   <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
-                  <button type="button" onClick={() => copyLink(chapter.share_token, chapter.title)}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => void loadShareQrModal()}
+                    onFocus={() => void loadShareQrModal()}
+                    onClick={() => copyLink(chapter.share_token, chapter.title)}
+                  >
                     {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
                   </button>
                 </div>
@@ -351,23 +377,29 @@ export default function DashboardClient({
             ))
           )}
       </section>
-      <ShareQrModal
-        isOpen={Boolean(shareQr)}
-        onClose={() => setShareQr(null)}
-        url={shareQr?.url ?? ""}
-        title={shareQr?.title}
-        linkCopied={shareQr?.linkCopied}
-      />
-      <ChaptersCalendarModal
-        isOpen={calendarOpen}
-        onClose={() => setCalendarOpen(false)}
-        chapters={calendarChapters}
-      />
-      <ChaptersMapModal
-        isOpen={mapOpen}
-        onClose={() => setMapOpen(false)}
-        chapters={mapChapters}
-      />
+      {qrMounted && (
+        <ShareQrModal
+          isOpen={Boolean(shareQr)}
+          onClose={() => setShareQr(null)}
+          url={shareQr?.url ?? ""}
+          title={shareQr?.title}
+          linkCopied={shareQr?.linkCopied}
+        />
+      )}
+      {calendarMounted && (
+        <ChaptersCalendarModal
+          isOpen={calendarOpen}
+          onClose={() => setCalendarOpen(false)}
+          chapters={calendarChapters}
+        />
+      )}
+      {mapMounted && (
+        <ChaptersMapModal
+          isOpen={mapOpen}
+          onClose={() => setMapOpen(false)}
+          chapters={mapChapters}
+        />
+      )}
     </main>
   );
 }

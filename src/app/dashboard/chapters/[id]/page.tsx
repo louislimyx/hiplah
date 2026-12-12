@@ -4,13 +4,20 @@ import { Suspense } from "react";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
-import { resolveChapterCover } from "@/lib/data/chapters";
+import {
+  BUILDER_PHOTO_COLUMNS,
+  CHAPTER_COLUMNS,
+  fetchRowsInChunks,
+  groupBy,
+  resolveChapterCover,
+} from "@/lib/data/chapters";
 import ChapterBuilder, {
   type BuilderPhoto,
   type BuilderSubchapter,
 } from "./ChapterBuilder";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
+type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl">;
 
 export default function ChapterBuilderPage({
   params,
@@ -44,7 +51,7 @@ async function BuilderContent({
 
   const { data: chapter, error: chapterError } = await supabase
     .from("chapters")
-    .select("*")
+    .select(CHAPTER_COLUMNS)
     .eq("id", id)
     .eq("owner_id", user.id)
     .maybeSingle();
@@ -66,69 +73,54 @@ async function BuilderContent({
 
   const { data: photos, error: photoError } = await supabase
     .from("photos")
-    .select("*")
+    .select(BUILDER_PHOTO_COLUMNS)
     .eq("chapter_id", id)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (photoError) throw new Error(`Unable to load chapter photos: ${photoError.message}`);
 
-  const signedPhotos: BuilderPhoto[] = await Promise.all(
-    (photos ?? []).map(async (photo) => ({
-      ...photo,
-      thumbUrl:
-        (photo.thumb_key && await generateMediaUrl(photo.thumb_key)) ||
-        (photo.display_key && await generateMediaUrl(photo.display_key)) ||
-        photo.src,
-    })),
-  );
+  const signedPhotos = await signBuilderPhotos(photos ?? []);
 
-  const [{ data: parent }, { data: subchapters, error: subchapterError }] =
-    await Promise.all([
-      chapter.parent_chapter_id
-        ? supabase
-            .from("chapters")
-            .select("id, title")
-            .eq("id", chapter.parent_chapter_id)
-            .eq("owner_id", user.id)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      supabase
-        .from("chapters")
-        .select("*")
-        .eq("parent_chapter_id", chapter.id)
-        .eq("owner_id", user.id)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-    ]);
+  const { data: subchapters, error: subchapterError } = await supabase
+    .from("chapters")
+    .select(CHAPTER_COLUMNS)
+    .eq("parent_chapter_id", chapter.id)
+    .eq("owner_id", user.id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
   if (subchapterError) {
     throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
   }
 
+  const { data: subchapterPhotoRows, error: subPhotoError } =
+    await fetchRowsInChunks<BuilderPhotoRow>(
+      (subchapters ?? []).map((subchapter) => subchapter.id),
+      (chunk, from, to) =>
+        supabase
+          .from("photos")
+          .select(BUILDER_PHOTO_COLUMNS, { count: "exact" })
+          .in("chapter_id", chunk)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+    );
+  if (subPhotoError) {
+    throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
+  }
+  const photosBySubchapter = groupBy(
+    subchapterPhotoRows,
+    (photo) => photo.chapter_id,
+  );
+
   const builderSubchapters: BuilderSubchapter[] = await Promise.all(
     (subchapters ?? []).map(async (subchapter) => {
-      const { data: subchapterPhotos, error: subPhotoError } = await supabase
-        .from("photos")
-        .select("*")
-        .eq("chapter_id", subchapter.id)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true });
-      if (subPhotoError) {
-        throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
-      }
-      const cover = resolveChapterCover(subchapterPhotos ?? []);
-      const signedSubPhotos: BuilderPhoto[] = await Promise.all(
-        (subchapterPhotos ?? []).map(async (photo) => ({
-          ...photo,
-          thumbUrl:
-            (photo.thumb_key && await generateMediaUrl(photo.thumb_key)) ||
-            (photo.display_key && await generateMediaUrl(photo.display_key)) ||
-            photo.src,
-        })),
-      );
+      const subchapterPhotos = photosBySubchapter.get(subchapter.id) ?? [];
+      const cover = resolveChapterCover(subchapterPhotos);
       return {
         ...subchapter,
-        photoCount: subchapterPhotos?.length ?? 0,
-        photos: signedSubPhotos,
+        photoCount: subchapterPhotos.length,
+        photos: await signBuilderPhotos(subchapterPhotos),
         coverUrl: cover?.thumb_key
           ? await generateMediaUrl(cover.thumb_key)
           : cover?.src ?? null,
@@ -140,10 +132,22 @@ async function BuilderContent({
     <ChapterBuilder
       chapter={chapter as ChapterRow}
       photos={signedPhotos}
-      parent={parent}
+      parent={null}
       subchapters={builderSubchapters}
       profileUsername={profile?.username ?? null}
       initialSection={(await searchParams).section}
     />
+  );
+}
+
+function signBuilderPhotos(photos: BuilderPhotoRow[]): Promise<BuilderPhoto[]> {
+  return Promise.all(
+    photos.map(async (photo) => ({
+      ...photo,
+      thumbUrl:
+        (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
+        (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
+        photo.src,
+    })),
   );
 }

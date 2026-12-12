@@ -5,19 +5,24 @@ import { Suspense } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
 import {
+  VIEWER_PHOTO_COLUMNS,
+  fetchRowsInChunks,
   getAccessibleChapterScope,
   resolveChapterCover,
 } from "@/lib/data/chapters";
 import { formatDateRange } from "@/lib/dates";
 import { generateMediaUrl } from "@/lib/r2";
 import { HEART_REACTION } from "@/lib/reactions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCachedUser } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
 import { isLinkAccessible } from "@/lib/visibility";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
-type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
+type PhotoRow = Omit<
+  Database["public"]["Tables"]["photos"]["Row"],
+  "file_size_bytes"
+>;
 
 export async function generateMetadata({
   params,
@@ -26,11 +31,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shareToken } = await params;
   const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
+  const user = await getCachedUser();
   const { chapter, chapterIds } = await getAccessibleChapterScope(
     supabase,
     shareToken,
-    userData.user?.id,
+    user?.id,
   );
   if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return {
@@ -101,7 +106,7 @@ async function SharedChapterContent({
 
   const { shareToken } = await params;
   const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   const {
     chapter: chapterRow,
@@ -110,16 +115,21 @@ async function SharedChapterContent({
   } = await getAccessibleChapterScope(
     supabase,
     shareToken,
-    userData.user?.id,
+    user?.id,
   );
   if (!chapterRow) notFound();
 
-  const { data: photoRows, error: photoError } = await supabase
-    .from("photos")
-    .select("*")
-    .in("chapter_id", chapterIds)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+  const { data: photoRows, error: photoError } =
+    await fetchRowsInChunks<PhotoRow>(chapterIds, (chunk, from, to) =>
+      supabase
+        .from("photos")
+        .select(VIEWER_PHOTO_COLUMNS, { count: "exact" })
+        .in("chapter_id", chunk)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
 
@@ -144,7 +154,7 @@ async function SharedChapterContent({
       .maybeSingle();
     if (
       parent &&
-      (isLinkAccessible(parent.visibility) || parent.owner_id === userData.user?.id)
+      (isLinkAccessible(parent.visibility) || parent.owner_id === user?.id)
     ) {
       viewerChapter.parent = {
         id: parent.id,
@@ -167,7 +177,7 @@ async function SharedChapterContent({
   return (
     <>
       <Header
-        isSignedIn={Boolean(userData.user)}
+        isSignedIn={Boolean(user)}
       />
       {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
@@ -181,7 +191,7 @@ async function SharedChapterContent({
         <ChapterViewer
           chapter={viewerChapter}
           interactionsEnabled
-          isOwner={chapterRow.owner_id === userData.user?.id}
+          isOwner={chapterRow.owner_id === user?.id}
           shareToken={shareToken}
           creatorProfile={creatorProfile}
         />

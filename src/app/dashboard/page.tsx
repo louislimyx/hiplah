@@ -6,11 +6,19 @@ import {
   MAX_STORAGE_BYTES_PER_USER,
   formatBytes,
 } from "@/lib/quotas";
-import { resolveChapterCover } from "@/lib/data/chapters";
+import {
+  CHAPTER_COLUMNS,
+  fetchRowsInChunks,
+  groupBy,
+  resolveChapterCover,
+} from "@/lib/data/chapters";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/types/database";
 import DashboardClient, { type DashboardChapter } from "./DashboardClient";
+
+type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
 export default function DashboardPage() {
   return (
@@ -33,7 +41,7 @@ async function DashboardContent() {
     await Promise.all([
       supabase
         .from("chapters")
-        .select("*")
+        .select(CHAPTER_COLUMNS)
         .eq("owner_id", user.id)
         .is("parent_chapter_id", null)
         .order("created_at", { ascending: false }),
@@ -52,59 +60,10 @@ async function DashboardContent() {
   const quotaUsage = await getUserQuotaUsage(supabase);
   const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage`;
 
-  const dashboardChapters: DashboardChapter[] = await Promise.all(
-    (chapters ?? []).map(async (chapter) => {
-      const { data: subchapters, error: subchapterError } = await supabase
-        .from("chapters")
-        .select("id, sort_order, created_at")
-        .eq("parent_chapter_id", chapter.id)
-        .eq("owner_id", user.id)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true });
-      if (subchapterError) {
-        throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
-      }
-      const chapterIds = [
-        chapter.id,
-        ...(subchapters ?? []).map((item) => item.id),
-      ];
-      const [
-        { count, error: countError },
-        { data: coverPhotos, error: coverError },
-      ] = await Promise.all([
-        supabase
-          .from("photos")
-          .select("id", { count: "exact", head: true })
-          .in("chapter_id", chapterIds),
-        supabase
-          .from("photos")
-          .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at")
-          .in("chapter_id", chapterIds)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true }),
-      ]);
-      if (countError) throw new Error(`Unable to count chapter photos: ${countError.message}`);
-      if (coverError) throw new Error(`Unable to load chapter cover: ${coverError.message}`);
-
-      const photos = coverPhotos ?? [];
-      const coverPhoto = resolveChapterCover(
-        photos.filter((photo) => photo.chapter_id === chapter.id),
-        (subchapters ?? []).map((subchapter) => ({
-          ...subchapter,
-          photos: photos.filter((photo) => photo.chapter_id === subchapter.id),
-        })),
-      );
-      const coverUrl = coverPhoto?.thumb_key
-        ? await generateMediaUrl(coverPhoto.thumb_key)
-        : coverPhoto?.src ?? null;
-
-      return {
-        ...chapter,
-        photoCount: count ?? 0,
-        subchapterCount: subchapters?.length ?? 0,
-        coverUrl,
-      } satisfies DashboardChapter;
-    }),
+  const dashboardChapters = await loadDashboardChapters(
+    supabase,
+    user.id,
+    chapters ?? [],
   );
 
   return (
@@ -118,5 +77,80 @@ async function DashboardContent() {
       }
       email={user.email ?? null}
     />
+  );
+}
+
+async function loadDashboardChapters(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  chapters: ChapterRow[],
+): Promise<DashboardChapter[]> {
+  if (chapters.length === 0) return [];
+
+  const { data: subchapterRows, error: subchapterError } = await supabase
+    .from("chapters")
+    .select("id, parent_chapter_id, sort_order, created_at")
+    .in(
+      "parent_chapter_id",
+      chapters.map((chapter) => chapter.id),
+    )
+    .eq("owner_id", userId)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (subchapterError) {
+    throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
+  }
+  const subchaptersByParent = groupBy(
+    subchapterRows ?? [],
+    (subchapter) => subchapter.parent_chapter_id ?? "",
+  );
+
+  const { data: photoRows, error: photoError } = await fetchRowsInChunks(
+    [
+      ...chapters.map((chapter) => chapter.id),
+      ...(subchapterRows ?? []).map((subchapter) => subchapter.id),
+    ],
+    (chunk, from, to) =>
+      supabase
+        .from("photos")
+        .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at", {
+          count: "exact",
+        })
+        .in("chapter_id", chunk)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
+  if (photoError) {
+    throw new Error(`Unable to load chapter photos: ${photoError.message}`);
+  }
+  const photosByChapter = groupBy(photoRows, (photo) => photo.chapter_id);
+
+  return Promise.all(
+    chapters.map(async (chapter) => {
+      const subchapters = (subchaptersByParent.get(chapter.id) ?? []).map(
+        (subchapter) => ({
+          ...subchapter,
+          photos: photosByChapter.get(subchapter.id) ?? [],
+        }),
+      );
+      const directPhotos = photosByChapter.get(chapter.id) ?? [];
+      const photoCount =
+        directPhotos.length +
+        subchapters.reduce((total, subchapter) => total + subchapter.photos.length, 0);
+
+      const coverPhoto = resolveChapterCover(directPhotos, subchapters);
+      const coverUrl = coverPhoto?.thumb_key
+        ? await generateMediaUrl(coverPhoto.thumb_key)
+        : coverPhoto?.src ?? null;
+
+      return {
+        ...chapter,
+        photoCount,
+        subchapterCount: subchapters.length,
+        coverUrl,
+      } satisfies DashboardChapter;
+    }),
   );
 }

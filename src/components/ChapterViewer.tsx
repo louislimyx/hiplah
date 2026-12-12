@@ -3,9 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
-import ShareQrModal from "@/components/ShareQrModal";
+import dynamic from "next/dynamic";
+import { loadShareQrModal } from "@/lib/lazy-modals";
 import { HEART_REACTION } from "@/lib/reactions";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
+
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 
 interface ChapterViewerProps {
   chapter: Chapter;

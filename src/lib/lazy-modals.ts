@@ -1,0 +1,7 @@
+// Shared loaders so a hover/focus can start the chunk download before the
+// next/dynamic component mounts; the later dynamic() resolves from the module cache.
+export const loadShareQrModal = () => import("@/components/ShareQrModal");
+export const loadChaptersCalendarModal = () =>
+  import("@/components/ChaptersCalendarModal");
+export const loadChaptersMapModal = () =>
+  import("@/components/ChaptersMapModal");

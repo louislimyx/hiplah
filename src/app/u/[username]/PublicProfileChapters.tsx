@@ -1,11 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import ChaptersCalendarModal from "@/components/ChaptersCalendarModal";
-import ChaptersMapModal from "@/components/ChaptersMapModal";
 import { formatDateRange } from "@/lib/dates";
+
+import {
+  loadChaptersCalendarModal,
+  loadChaptersMapModal,
+} from "@/lib/lazy-modals";
+
+const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, { ssr: false });
+const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
 
 export type PublicProfileChapter = {
   id: string;
@@ -31,6 +38,8 @@ export default function PublicProfileChapters({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
+  const [calendarMounted, setCalendarMounted] = useState(false);
+  const [mapMounted, setMapMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -99,7 +108,12 @@ export default function PublicProfileChapters({
             className="dashboard-filter-toggle"
             type="button"
             aria-haspopup="dialog"
-            onClick={() => setCalendarOpen(true)}
+            onMouseEnter={() => void loadChaptersCalendarModal()}
+            onFocus={() => void loadChaptersCalendarModal()}
+            onClick={() => {
+              setCalendarMounted(true);
+              setCalendarOpen(true);
+            }}
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
@@ -110,7 +124,12 @@ export default function PublicProfileChapters({
             className="dashboard-filter-toggle"
             type="button"
             aria-haspopup="dialog"
-            onClick={() => setMapOpen(true)}
+            onMouseEnter={() => void loadChaptersMapModal()}
+            onFocus={() => void loadChaptersMapModal()}
+            onClick={() => {
+              setMapMounted(true);
+              setMapOpen(true);
+            }}
           >
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
@@ -221,16 +240,20 @@ export default function PublicProfileChapters({
         ))}
       </div>
 
-      <ChaptersCalendarModal
-        isOpen={calendarOpen}
-        onClose={() => setCalendarOpen(false)}
-        chapters={calendarChapters}
-      />
-      <ChaptersMapModal
-        isOpen={mapOpen}
-        onClose={() => setMapOpen(false)}
-        chapters={mapChapters}
-      />
+      {calendarMounted && (
+        <ChaptersCalendarModal
+          isOpen={calendarOpen}
+          onClose={() => setCalendarOpen(false)}
+          chapters={calendarChapters}
+        />
+      )}
+      {mapMounted && (
+        <ChaptersMapModal
+          isOpen={mapOpen}
+          onClose={() => setMapOpen(false)}
+          chapters={mapChapters}
+        />
+      )}
     </>
   );
 }

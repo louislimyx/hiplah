@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,13 +21,29 @@ import {
 import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
-import ShareQrModal from "@/components/ShareQrModal";
+import { loadShareQrModal } from "@/lib/lazy-modals";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
+
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
 
-export type BuilderPhoto = PhotoRow & { thumbUrl: string };
+export type BuilderPhoto = Pick<
+  PhotoRow,
+  | "id"
+  | "chapter_id"
+  | "src"
+  | "display_key"
+  | "thumb_key"
+  | "is_cover"
+  | "alt"
+  | "aspect_ratio"
+  | "orientation"
+  | "caption"
+  | "sort_order"
+  | "created_at"
+> & { thumbUrl: string };
 export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
@@ -105,6 +122,7 @@ export default function ChapterBuilder({
   const [subchapterPending, setSubchapterPending] = useState(false);
   const [isCreatingSubchapter, setIsCreatingSubchapter] = useState(false);
   const [subchapterError, setSubchapterError] = useState("");
+  const [qrMounted, setQrMounted] = useState(false);
   const [shareQr, setShareQr] = useState<{
     title: string;
     url: string;
@@ -160,6 +178,7 @@ export default function ChapterBuilder({
   }, [isCreatingSubchapter]);
 
   async function copyAndOpenQr(url: string, title: string) {
+    setQrMounted(true);
     setShareQr({ title, url, linkCopied: false });
     const copied = await copyText(url);
     if (copied) {
@@ -997,6 +1016,8 @@ export default function ChapterBuilder({
         {!isDraft && (
           <button
             type="button"
+            onMouseEnter={() => void loadShareQrModal()}
+            onFocus={() => void loadShareQrModal()}
             onClick={() =>
               void copyAndOpenQr(
                 `${window.location.origin}/c/${chapterShareToken}`,
@@ -1251,6 +1272,8 @@ export default function ChapterBuilder({
           <div className="active-section-actions">
             <button
               type="button"
+              onMouseEnter={() => void loadShareQrModal()}
+              onFocus={() => void loadShareQrModal()}
               onClick={() =>
                 void copyAndOpenQr(
                   `${window.location.origin}/c/${selectedSubchapter.share_token}`,
@@ -1310,13 +1333,15 @@ export default function ChapterBuilder({
           <Link href={`/c/${chapterShareToken}`}>Done &amp; View Chapter</Link>
         )}
       </div>
-      <ShareQrModal
-        isOpen={Boolean(shareQr)}
-        onClose={() => setShareQr(null)}
-        url={shareQr?.url ?? ""}
-        title={shareQr?.title}
-        linkCopied={shareQr?.linkCopied}
-      />
+      {qrMounted && (
+        <ShareQrModal
+          isOpen={Boolean(shareQr)}
+          onClose={() => setShareQr(null)}
+          url={shareQr?.url ?? ""}
+          title={shareQr?.title}
+          linkCopied={shareQr?.linkCopied}
+        />
+      )}
 
       {!isDraft && <section className="chapter-danger-zone" aria-label="Chapter danger zone">
         <div>

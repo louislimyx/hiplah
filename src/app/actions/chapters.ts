@@ -58,26 +58,28 @@ export async function createChapter(
 
   if (!user) return { message: "Sign in before creating a chapter." };
 
+  let count = 0;
   if (parentChapterId) {
-    const { data: parent, error: parentError } = await supabase
-      .from("chapters")
-      .select("id, parent_chapter_id")
-      .eq("id", parentChapterId)
-      .eq("owner_id", user.id)
-      .maybeSingle();
+    const [
+      { data: parent, error: parentError },
+      { count: subchapterCount, error: countError },
+    ] = await Promise.all([
+      supabase
+        .from("chapters")
+        .select("id, parent_chapter_id")
+        .eq("id", parentChapterId)
+        .eq("owner_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("chapters")
+        .select("id", { count: "exact", head: true })
+        .eq("parent_chapter_id", parentChapterId),
+    ]);
     if (parentError) return { message: parentError.message };
     if (!parent) return { message: "Parent chapter not found." };
     if (parent.parent_chapter_id) {
       return { message: "Subchapters cannot contain subchapters." };
     }
-  }
-
-  let count = 0;
-  if (parentChapterId) {
-    const { count: subchapterCount, error: countError } = await supabase
-      .from("chapters")
-      .select("id", { count: "exact", head: true })
-      .eq("parent_chapter_id", parentChapterId);
     if (countError) return { message: countError.message };
     count = subchapterCount ?? 0;
   } else {
