@@ -112,6 +112,7 @@ export type Database = {
           display_name: string | null;
           bio: string | null;
           avatar_key: string | null;
+          favorite_countries: string[];
           created_at: string;
           updated_at: string;
         };
@@ -121,6 +122,7 @@ export type Database = {
           display_name?: string | null;
           bio?: string | null;
           avatar_key?: string | null;
+          favorite_countries?: string[];
           created_at?: string;
           updated_at?: string;
         };
@@ -129,6 +131,7 @@ export type Database = {
           display_name?: string | null;
           bio?: string | null;
           avatar_key?: string | null;
+          favorite_countries?: string[];
           created_at?: string;
           updated_at?: string;
         };

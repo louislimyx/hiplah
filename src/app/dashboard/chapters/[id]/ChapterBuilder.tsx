@@ -18,7 +18,8 @@ import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
   MAX_CHAPTER_TITLE_LENGTH,
 } from "@/lib/quotas";
-import { CHAPTER_CATEGORIES, COUNTRIES } from "@/lib/taxonomy";
+import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
+import CountrySelect from "@/components/CountrySelect";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
@@ -71,6 +72,7 @@ export default function ChapterBuilder({
   draft = false,
   initialSection,
   profileUsername,
+  initialFavoriteCountries,
 }: {
   chapter: ChapterRow;
   photos: BuilderPhoto[];
@@ -79,6 +81,7 @@ export default function ChapterBuilder({
   draft?: boolean;
   initialSection?: string;
   profileUsername: string | null;
+  initialFavoriteCountries: string[];
 }) {
   const router = useRouter();
   const draftDateDefaultsApplied = useRef(false);
@@ -1019,26 +1022,14 @@ export default function ChapterBuilder({
       </div>
 
       <section className="draft-metadata-strip" aria-label="Chapter metadata">
-          <label>
-            Country
-            <select
-              value={details.country}
-              onChange={(event) =>
-                {
-                  setDetails((current) => ({
-                    ...current,
-                    country: event.target.value,
-                  }));
-                  setMetadataStatus("idle");
-                }
-              }
-            >
-              <option value="">Not set</option>
-              {COUNTRIES.map((country) => (
-                <option value={country.name} key={country.name}>{country.name}</option>
-              ))}
-            </select>
-          </label>
+          <CountrySelect
+            value={details.country}
+            initialFavoriteCountries={initialFavoriteCountries}
+            onChange={(country) => {
+              setDetails((current) => ({ ...current, country }));
+              setMetadataStatus("idle");
+            }}
+          />
           <label>
             Category
             <select

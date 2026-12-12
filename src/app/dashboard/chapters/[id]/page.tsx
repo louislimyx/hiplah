@@ -64,7 +64,7 @@ async function BuilderContent({
   }
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("username")
+    .select("username, favorite_countries")
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) {
@@ -135,6 +135,7 @@ async function BuilderContent({
       parent={null}
       subchapters={builderSubchapters}
       profileUsername={profile?.username ?? null}
+      initialFavoriteCountries={profile?.favorite_countries ?? []}
       initialSection={(await searchParams).section}
     />
   );
