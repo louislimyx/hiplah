@@ -16,7 +16,7 @@ export default async function NewChapterPage() {
   if (!user) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("username")
+    .select("username, favorite_countries")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -63,6 +63,7 @@ export default async function NewChapterPage() {
       parent={null}
       subchapters={[]}
       profileUsername={profile?.username ?? null}
+      initialFavoriteCountries={profile?.favorite_countries ?? []}
       draft
     />
   );
