@@ -182,15 +182,7 @@ export default function ChapterViewer({
         chapter.id
       : chapter.id;
   const [activeChapterId, setActiveChapterId] = useState(initialChapterId);
-  const [activeIndex, setActiveIndex] = useState(() => {
-    const initialChapter =
-      availableSubchapters.find((subchapter) => subchapter.id === initialChapterId) ??
-      chapter;
-    const coverIndex = initialChapter.photos.findIndex(
-      (photo) => photo.id === initialChapter.coverPhotoId,
-    );
-    return coverIndex >= 0 ? coverIndex : 0;
-  });
+  const [activeIndex, setActiveIndex] = useState(0);
   const [metadataVisible, setMetadataVisible] = useState(true);
   const [cinema, setCinema] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);

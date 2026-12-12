@@ -87,7 +87,17 @@ export async function POST(request: Request) {
 
     const exif = await exifr.parse(originalBuffer, {
       ifd0: { pick: ["Make", "Model"] },
-      exif: { pick: ["LensModel", "FNumber", "ISO", "ISOSpeedRatings"] },
+      exif: {
+        pick: [
+          "LensModel",
+          "FNumber",
+          "ISO",
+          "ISOSpeedRatings",
+          "DateTimeOriginal",
+          "CreateDate",
+          "ModifyDate",
+        ],
+      },
       gps: false,
       makerNote: false,
       userComment: false,
@@ -165,13 +175,18 @@ export async function POST(request: Request) {
         lens: safeExif.lens,
         aperture: safeExif.aperture,
         iso: safeExif.iso,
+        taken_at: safeExif.takenAt,
         sort_order: sortOrder,
       })
       .select(BUILDER_PHOTO_COLUMNS)
       .single();
 
     if (error) throw new Error(`Unable to save photo: ${error.message}`);
-    return NextResponse.json({ photo: { ...photo, thumbUrl } });
+    return NextResponse.json({
+      photo: { ...photo, thumbUrl },
+      takenAt: safeExif.takenAt,
+      fallbackTakenAt: input.fallbackTakenAt ?? null,
+    });
   } catch (error) {
     console.error("Photo processing failed", error);
     if (derivativeKeys.length > 0) {
@@ -187,12 +202,18 @@ export async function POST(request: Request) {
 
 function isProcessInput(
   input: unknown,
-): input is { targetChapterId: string; originalKey: string } {
+): input is {
+  targetChapterId: string;
+  originalKey: string;
+  fallbackTakenAt?: string;
+} {
   if (!input || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
   return (
     typeof value.targetChapterId === "string" &&
-    typeof value.originalKey === "string"
+    typeof value.originalKey === "string" &&
+    (value.fallbackTakenAt === undefined ||
+      typeof value.fallbackTakenAt === "string")
   );
 }
 
@@ -216,6 +237,9 @@ function readSafeExif(exif: unknown) {
       : tags.ISO ?? tags.ISOSpeedRatings;
   const isoNumber = Number(isoValue);
   const apertureNumber = Number(tags.FNumber);
+  const takenAt = toIsoDate(
+    tags.DateTimeOriginal ?? tags.CreateDate ?? tags.ModifyDate,
+  );
 
   return {
     camera: [make, model]
@@ -224,7 +248,18 @@ function readSafeExif(exif: unknown) {
     lens: safeText(tags.LensModel),
     aperture: Number.isFinite(apertureNumber) ? `f/${apertureNumber}` : null,
     iso: Number.isSafeInteger(isoNumber) && isoNumber > 0 ? isoNumber : null,
+    takenAt,
   };
+}
+
+function toIsoDate(value: unknown) {
+  const date =
+    value instanceof Date
+      ? value
+      : typeof value === "string" || typeof value === "number"
+        ? new Date(value)
+        : null;
+  return date && Number.isFinite(date.valueOf()) ? date.toISOString() : null;
 }
 
 function safeText(value: unknown) {
