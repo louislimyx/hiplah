@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
 import {
+  VIEWER_PHOTO_COLUMNS,
+  fetchRowsInChunks,
   getAccessibleChapterScope,
   resolveChapterCover,
 } from "@/lib/data/chapters";
@@ -17,7 +19,10 @@ import type { Database } from "@/types/database";
 import { isLinkAccessible } from "@/lib/visibility";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
-type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
+type PhotoRow = Omit<
+  Database["public"]["Tables"]["photos"]["Row"],
+  "file_size_bytes"
+>;
 
 export async function generateMetadata({
   params,
@@ -114,12 +119,17 @@ async function SharedChapterContent({
   );
   if (!chapterRow) notFound();
 
-  const { data: photoRows, error: photoError } = await supabase
-    .from("photos")
-    .select("*")
-    .in("chapter_id", chapterIds)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+  const { data: photoRows, error: photoError } =
+    await fetchRowsInChunks<PhotoRow>(chapterIds, (chunk, from, to) =>
+      supabase
+        .from("photos")
+        .select(VIEWER_PHOTO_COLUMNS, { count: "exact" })
+        .in("chapter_id", chunk)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
 

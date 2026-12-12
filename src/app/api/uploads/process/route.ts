@@ -6,6 +6,7 @@ import {
 import exifr from "exifr";
 import { NextResponse } from "next/server";
 import sharp from "sharp";
+import { BUILDER_PHOTO_COLUMNS } from "@/lib/data/chapters";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
   MAX_FILE_SIZE_BYTES,
@@ -166,7 +167,7 @@ export async function POST(request: Request) {
         iso: safeExif.iso,
         sort_order: sortOrder,
       })
-      .select("*")
+      .select(BUILDER_PHOTO_COLUMNS)
       .single();
 
     if (error) throw new Error(`Unable to save photo: ${error.message}`);

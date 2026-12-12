@@ -1,7 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
-import ShareQrModal from "@/components/ShareQrModal";
+
+const ShareQrModal = dynamic(() => import("@/components/ShareQrModal"), {
+  ssr: false,
+});
 
 export default function CopyProfileLink({
   username,
@@ -29,13 +33,15 @@ export default function CopyProfileLink({
       <button className="profile-copy-link" type="button" onClick={() => void copyLink()}>
         {copied ? "Copied" : "Copy Profile Link"}
       </button>
-      <ShareQrModal
-        isOpen={Boolean(profileUrl)}
-        onClose={() => setProfileUrl("")}
-        url={profileUrl}
-        title={`@${username}`}
-        linkCopied={linkCopied}
-      />
+      {profileUrl && (
+        <ShareQrModal
+          isOpen
+          onClose={() => setProfileUrl("")}
+          url={profileUrl}
+          title={`@${username}`}
+          linkCopied={linkCopied}
+        />
+      )}
     </>
   );
 }

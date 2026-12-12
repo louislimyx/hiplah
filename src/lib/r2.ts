@@ -48,6 +48,7 @@ export function generatePresignedGetUrl(
   key: string,
   expiresIn = 60 * 60,
   responseContentDisposition?: string,
+  options: { signingDate?: Date; responseCacheControl?: string } = {},
 ) {
   return getSignedUrl(
     r2,
@@ -55,13 +56,24 @@ export function generatePresignedGetUrl(
       Bucket: bucketName(),
       Key: key,
       ResponseContentDisposition: responseContentDisposition,
+      ResponseCacheControl: options.responseCacheControl,
     }),
-    { expiresIn },
+    { expiresIn, signingDate: options.signingDate },
   );
 }
 
+const MEDIA_URL_BUCKET_MS = 60 * 60 * 1000;
+const MEDIA_URL_EXPIRES_IN_SECONDS = 2 * 60 * 60;
+
+// Signing at the start of the UTC hour keeps URLs identical within that hour so
+// browser/CDN caches can hit; the 2h expiry leaves >= 60 min of validity at :59.
 export const generateMediaUrl = (key: string) =>
-  generatePresignedGetUrl(key, 60 * 60);
+  generatePresignedGetUrl(key, MEDIA_URL_EXPIRES_IN_SECONDS, undefined, {
+    signingDate: new Date(
+      Math.floor(Date.now() / MEDIA_URL_BUCKET_MS) * MEDIA_URL_BUCKET_MS,
+    ),
+    responseCacheControl: "private, max-age=3600",
+  });
 
 export const generateOriginalDownloadUrl = (
   key: string,

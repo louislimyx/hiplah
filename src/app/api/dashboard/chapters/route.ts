@@ -45,13 +45,23 @@ export async function POST(request: Request) {
   let inheritedCountry: string | null =
     typeof input.country === "string" ? input.country.trim() || null : null;
 
+  let count = 0;
   if (parentChapterId) {
-    const { data: parent, error } = await supabase
-      .from("chapters")
-      .select("id, parent_chapter_id, visibility, country")
-      .eq("id", parentChapterId)
-      .eq("owner_id", user.id)
-      .maybeSingle();
+    const [
+      { data: parent, error },
+      { count: subchapterCount, error: countError },
+    ] = await Promise.all([
+      supabase
+        .from("chapters")
+        .select("id, parent_chapter_id, visibility, country")
+        .eq("id", parentChapterId)
+        .eq("owner_id", user.id)
+        .maybeSingle(),
+      supabase
+        .from("chapters")
+        .select("id", { count: "exact", head: true })
+        .eq("parent_chapter_id", parentChapterId),
+    ]);
     if (error) return Response.json({ error: error.message }, { status: 500 });
     if (!parent) return Response.json({ error: "Parent chapter not found." }, { status: 403 });
     if (parent.parent_chapter_id) {
@@ -63,14 +73,6 @@ export async function POST(request: Request) {
     inheritedVisibility =
       parent.visibility === "profile" ? "shareable" : parent.visibility;
     inheritedCountry = parent.country;
-  }
-
-  let count = 0;
-  if (parentChapterId) {
-    const { count: subchapterCount, error: countError } = await supabase
-      .from("chapters")
-      .select("id", { count: "exact", head: true })
-      .eq("parent_chapter_id", parentChapterId);
     if (countError) {
       return Response.json({ error: countError.message }, { status: 500 });
     }

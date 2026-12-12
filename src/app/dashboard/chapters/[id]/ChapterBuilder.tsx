@@ -26,7 +26,21 @@ import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
 
-export type BuilderPhoto = PhotoRow & { thumbUrl: string };
+export type BuilderPhoto = Pick<
+  PhotoRow,
+  | "id"
+  | "chapter_id"
+  | "src"
+  | "display_key"
+  | "thumb_key"
+  | "is_cover"
+  | "alt"
+  | "aspect_ratio"
+  | "orientation"
+  | "caption"
+  | "sort_order"
+  | "created_at"
+> & { thumbUrl: string };
 export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
