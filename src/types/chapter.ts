@@ -27,6 +27,10 @@ export interface GuestNote {
   initials: string;
   body: string;
   date: string;
+  createdAt?: string;
+  edited?: boolean;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export interface Reaction {
