@@ -13,7 +13,7 @@ import {
 import { formatDateRange } from "@/lib/dates";
 import { generateMediaUrl } from "@/lib/r2";
 import { HEART_REACTION } from "@/lib/reactions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCachedUser } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
 import { isLinkAccessible } from "@/lib/visibility";
@@ -31,11 +31,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shareToken } = await params;
   const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
+  const user = await getCachedUser();
   const { chapter, chapterIds } = await getAccessibleChapterScope(
     supabase,
     shareToken,
-    userData.user?.id,
+    user?.id,
   );
   if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return {
@@ -106,7 +106,7 @@ async function SharedChapterContent({
 
   const { shareToken } = await params;
   const supabase = await createClient();
-  const { data: userData } = await supabase.auth.getUser();
+  const user = await getCachedUser();
 
   const {
     chapter: chapterRow,
@@ -115,7 +115,7 @@ async function SharedChapterContent({
   } = await getAccessibleChapterScope(
     supabase,
     shareToken,
-    userData.user?.id,
+    user?.id,
   );
   if (!chapterRow) notFound();
 
@@ -154,7 +154,7 @@ async function SharedChapterContent({
       .maybeSingle();
     if (
       parent &&
-      (isLinkAccessible(parent.visibility) || parent.owner_id === userData.user?.id)
+      (isLinkAccessible(parent.visibility) || parent.owner_id === user?.id)
     ) {
       viewerChapter.parent = {
         id: parent.id,
@@ -177,7 +177,7 @@ async function SharedChapterContent({
   return (
     <>
       <Header
-        isSignedIn={Boolean(userData.user)}
+        isSignedIn={Boolean(user)}
       />
       {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
@@ -191,7 +191,7 @@ async function SharedChapterContent({
         <ChapterViewer
           chapter={viewerChapter}
           interactionsEnabled
-          isOwner={chapterRow.owner_id === userData.user?.id}
+          isOwner={chapterRow.owner_id === user?.id}
           shareToken={shareToken}
           creatorProfile={creatorProfile}
         />

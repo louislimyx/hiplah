@@ -6,14 +6,15 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Header({
-  isSignedIn = false,
+  isSignedIn,
   showBeta = false,
 }: {
   isSignedIn?: boolean;
   showBeta?: boolean;
 }) {
   const pathname = usePathname();
-  const [signedIn, setSignedIn] = useState(isSignedIn);
+  const [signedIn, setSignedIn] = useState(isSignedIn ?? false);
+  const needsClientCheck = isSignedIn === undefined;
   const isDemo = pathname === "/demo";
   const isViewer = pathname.startsWith("/c/") || pathname === "/demo";
   const showChapterBack = signedIn && isViewer;
@@ -22,9 +23,11 @@ export default function Header({
     const supabase = createClient();
     let active = true;
 
-    void supabase.auth.getUser().then(({ data: { user } }) => {
-      if (active) setSignedIn(Boolean(user));
-    });
+    if (needsClientCheck) {
+      void supabase.auth.getUser().then(({ data: { user } }) => {
+        if (active) setSignedIn(Boolean(user));
+      });
+    }
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -35,7 +38,7 @@ export default function Header({
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [needsClientCheck]);
 
   return (
     <header className="site-header">

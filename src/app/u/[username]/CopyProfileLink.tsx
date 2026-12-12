@@ -2,10 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { loadShareQrModal } from "@/lib/lazy-modals";
 
-const ShareQrModal = dynamic(() => import("@/components/ShareQrModal"), {
-  ssr: false,
-});
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 
 export default function CopyProfileLink({
   username,
@@ -30,7 +29,13 @@ export default function CopyProfileLink({
 
   return (
     <>
-      <button className="profile-copy-link" type="button" onClick={() => void copyLink()}>
+      <button
+        className="profile-copy-link"
+        type="button"
+        onMouseEnter={() => void loadShareQrModal()}
+        onFocus={() => void loadShareQrModal()}
+        onClick={() => void copyLink()}
+      >
         {copied ? "Copied" : "Copy Profile Link"}
       </button>
       {profileUrl && (

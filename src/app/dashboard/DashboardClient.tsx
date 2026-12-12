@@ -9,18 +9,15 @@ import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
+import {
+  loadChaptersCalendarModal,
+  loadChaptersMapModal,
+  loadShareQrModal,
+} from "@/lib/lazy-modals";
 
-const ShareQrModal = dynamic(() => import("@/components/ShareQrModal"), {
-  ssr: false,
-});
-const ChaptersCalendarModal = dynamic(
-  () => import("@/components/ChaptersCalendarModal"),
-  { ssr: false },
-);
-const ChaptersMapModal = dynamic(
-  () => import("@/components/ChaptersMapModal"),
-  { ssr: false },
-);
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
+const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, { ssr: false });
+const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -198,6 +195,8 @@ export default function DashboardClient({
               className="dashboard-filter-toggle"
               type="button"
               aria-haspopup="dialog"
+              onMouseEnter={() => void loadChaptersCalendarModal()}
+              onFocus={() => void loadChaptersCalendarModal()}
               onClick={() => {
                 setCalendarMounted(true);
                 setCalendarOpen(true);
@@ -212,6 +211,8 @@ export default function DashboardClient({
               className="dashboard-filter-toggle"
               type="button"
               aria-haspopup="dialog"
+              onMouseEnter={() => void loadChaptersMapModal()}
+              onFocus={() => void loadChaptersMapModal()}
               onClick={() => {
                 setMapMounted(true);
                 setMapOpen(true);
@@ -363,7 +364,12 @@ export default function DashboardClient({
                 </div>
                 <div className="chapter-card-actions">
                   <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
-                  <button type="button" onClick={() => copyLink(chapter.share_token, chapter.title)}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => void loadShareQrModal()}
+                    onFocus={() => void loadShareQrModal()}
+                    onClick={() => copyLink(chapter.share_token, chapter.title)}
+                  >
                     {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
                   </button>
                 </div>

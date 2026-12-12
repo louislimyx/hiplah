@@ -31,6 +31,13 @@ export async function proxy(request: NextRequest) {
     },
   );
 
+  if (!request.nextUrl.pathname.startsWith("/dashboard")) {
+    // Public routes only need the session refreshed (cookies written here);
+    // getClaims() does that and verifies the ES256 JWT locally, no Auth round trip.
+    await supabase.auth.getClaims();
+    return response;
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

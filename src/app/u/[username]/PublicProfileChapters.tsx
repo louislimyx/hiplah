@@ -6,14 +6,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatDateRange } from "@/lib/dates";
 
-const ChaptersCalendarModal = dynamic(
-  () => import("@/components/ChaptersCalendarModal"),
-  { ssr: false },
-);
-const ChaptersMapModal = dynamic(
-  () => import("@/components/ChaptersMapModal"),
-  { ssr: false },
-);
+import {
+  loadChaptersCalendarModal,
+  loadChaptersMapModal,
+} from "@/lib/lazy-modals";
+
+const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, { ssr: false });
+const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
 
 export type PublicProfileChapter = {
   id: string;
@@ -109,6 +108,8 @@ export default function PublicProfileChapters({
             className="dashboard-filter-toggle"
             type="button"
             aria-haspopup="dialog"
+            onMouseEnter={() => void loadChaptersCalendarModal()}
+            onFocus={() => void loadChaptersCalendarModal()}
             onClick={() => {
               setCalendarMounted(true);
               setCalendarOpen(true);
@@ -123,6 +124,8 @@ export default function PublicProfileChapters({
             className="dashboard-filter-toggle"
             type="button"
             aria-haspopup="dialog"
+            onMouseEnter={() => void loadChaptersMapModal()}
+            onFocus={() => void loadChaptersMapModal()}
             onClick={() => {
               setMapMounted(true);
               setMapOpen(true);
