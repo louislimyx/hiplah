@@ -20,6 +20,7 @@ import {
 } from "@/lib/quotas";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
 import CountrySelect from "@/components/CountrySelect";
+import DateRangeSelect from "@/components/DateRangeSelect";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
@@ -1050,38 +1051,20 @@ export default function ChapterBuilder({
               ))}
             </select>
           </label>
-          <label>
-            Event Date
-            <input
-              type="date"
-              value={details.eventDate}
-              onChange={(event) => {
-                setDetails((current) =>
-                  syncStartDate(current, event.target.value),
-                );
-                setDetailsError("");
-                setMetadataStatus("idle");
-              }}
-            />
-          </label>
-          <label>
-            End Date
-            <input
-              type="date"
-              value={details.endDate}
-              min={details.eventDate || undefined}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  endDate: event.target.value,
-                  endDateCustomized:
-                    event.target.value !== current.eventDate,
-                }));
-                setDetailsError("");
-                setMetadataStatus("idle");
-              }}
-            />
-          </label>
+          <DateRangeSelect
+            startDate={details.eventDate}
+            endDate={details.endDate}
+            onChange={(eventDate, endDate) => {
+              setDetails((current) => ({
+                ...current,
+                eventDate,
+                endDate,
+                endDateCustomized: endDate !== eventDate,
+              }));
+              setDetailsError("");
+              setMetadataStatus("idle");
+            }}
+          />
           <label>
             Visibility
             <select
@@ -1113,8 +1096,8 @@ export default function ChapterBuilder({
                 setMetadataStatus("idle");
               }}
             >
-              <option value="true">Allow others to download</option>
-              <option value="false">Owner only</option>
+              <option value="true">Everyone</option>
+              <option value="false">Only me</option>
             </select>
           </label>
           <div className="chapter-metadata-actions">
@@ -1718,9 +1701,19 @@ function EditorialSubchapterForm({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange(syncStartDate(details, event.target.value))} /></label>
-        <label>End Date<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange(updateEndDate(details, event.target.value))} /></label>
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
+        <DateRangeSelect
+          startDate={details.eventDate}
+          endDate={details.endDate}
+          onChange={(eventDate, endDate) =>
+            onChange({
+              ...details,
+              eventDate,
+              endDate,
+              endDateCustomized: endDate !== eventDate,
+            })
+          }
+        />
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">On Profile</option></select></label>
       </div>
       <div className="subchapter-form-actions">
         <button type="button" disabled={pending || !details.title.trim()} onClick={() => void onSubmit()}>{pending ? "Creating..." : "Create Subchapter"}</button>
@@ -1784,9 +1777,20 @@ function SubchapterEditor({
       <div className="subchapter-metadata-grid">
         <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
         <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Event Date<input type="date" value={details.eventDate} onChange={(event) => onChange(syncStartDate(details, event.target.value))} onBlur={onSave} /></label>
-        <label>End Date<input type="date" value={details.endDate} min={details.eventDate || undefined} onChange={(event) => onChange(updateEndDate(details, event.target.value))} onBlur={onSave} /></label>
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">Link-only</option></select></label>
+        <DateRangeSelect
+          startDate={details.eventDate}
+          endDate={details.endDate}
+          onChange={(eventDate, endDate) =>
+            onChange({
+              ...details,
+              eventDate,
+              endDate,
+              endDateCustomized: endDate !== eventDate,
+            })
+          }
+          onComplete={onSave}
+        />
+        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">On Profile</option></select></label>
       </div>
       <PhotoDropzone
         targetChapterId={targetChapterId}
@@ -1884,38 +1888,6 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.city === right.city &&
     left.category === right.category
   );
-}
-
-function syncStartDate(
-  details: ChapterDetails,
-  nextStart: string,
-): ChapterDetails {
-  const previousEnd = details.endDate;
-  const endWasUnmodified =
-    !details.endDateCustomized || !previousEnd || previousEnd === details.eventDate;
-  const endDate =
-    endWasUnmodified || (nextStart && previousEnd < nextStart)
-      ? nextStart
-      : previousEnd;
-  return {
-    ...details,
-    eventDate: nextStart,
-    endDate,
-    endDateCustomized: Boolean(
-      endDate && nextStart && endDate !== nextStart,
-    ),
-  };
-}
-
-function updateEndDate(
-  details: ChapterDetails,
-  endDate: string,
-): ChapterDetails {
-  return {
-    ...details,
-    endDate,
-    endDateCustomized: Boolean(endDate && endDate !== details.eventDate),
-  };
 }
 
 function ChapterLengthCounter({

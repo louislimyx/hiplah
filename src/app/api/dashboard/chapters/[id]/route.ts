@@ -102,7 +102,7 @@ export async function PATCH(
   }
   if (chapter.parent_chapter_id && visibility === "profile") {
     return Response.json(
-      { error: "Subchapters can only be Private or Link-only." },
+      { error: "Subchapters can only be Private or On Profile." },
       { status: 400 },
     );
   }
