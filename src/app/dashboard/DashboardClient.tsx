@@ -9,6 +9,7 @@ import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import ProfileMenu from "@/components/ProfileMenu";
+import WorkspaceMenu from "@/components/WorkspaceMenu";
 import {
   loadChaptersCalendarModal,
   loadChaptersMapModal,
@@ -162,6 +163,7 @@ export default function DashboardClient({
             avatarUrl={avatarUrl}
             email={email}
           />
+          <WorkspaceMenu />
         </nav>
       </header>
 

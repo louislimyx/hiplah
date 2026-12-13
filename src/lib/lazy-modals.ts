@@ -5,3 +5,5 @@ export const loadChaptersCalendarModal = () =>
   import("@/components/ChaptersCalendarModal");
 export const loadChaptersMapModal = () =>
   import("@/components/ChaptersMapModal");
+export const loadChapterItineraryModal = () =>
+  import("@/components/ChapterItineraryModal");

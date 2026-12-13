@@ -1,0 +1,123 @@
+import {
+  getOwnedPlan,
+  isUuid,
+  parseMapUrl,
+  parseOptionalText,
+  parseRequiredText,
+  readJson,
+  STOP_SELECT,
+} from "@/lib/plans";
+
+type Context = { params: Promise<{ id: string; stopId: string }> };
+
+export async function PATCH(request: Request, context: Context) {
+  const { id, stopId } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+  if (!isUuid(stopId)) {
+    return Response.json({ error: "Invalid stop ID." }, { status: 400 });
+  }
+  const input = await readJson(request);
+  if (!input) {
+    return Response.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const update: {
+    title?: string;
+    start_time?: string | null;
+    address?: string | null;
+    map_url?: string | null;
+    drive_duration?: string | null;
+    notes?: string | null;
+    backup_option?: string | null;
+    added_by?: string | null;
+    updated_at: string;
+  } = { updated_at: new Date().toISOString() };
+  if (input.title !== undefined) {
+    const title = parseRequiredText(input.title, "Stop title");
+    if ("error" in title) {
+      return Response.json({ error: title.error }, { status: 400 });
+    }
+    update.title = title.value;
+  }
+  const fields = [
+    [
+      "start_time",
+      input.startTime !== undefined ? input.startTime : input.start_time,
+      "Start time",
+      false,
+    ],
+    ["address", input.address, "Address", false],
+    [
+      "map_url",
+      input.mapUrl !== undefined ? input.mapUrl : input.map_url,
+      "Map URL",
+      true,
+    ],
+    [
+      "drive_duration",
+      input.driveDuration !== undefined
+        ? input.driveDuration
+        : input.drive_duration,
+      "Drive duration",
+      false,
+    ],
+    ["notes", input.notes, "Notes", false],
+    [
+      "backup_option",
+      input.backupOption !== undefined ? input.backupOption : input.backup_option,
+      "Backup option",
+      false,
+    ],
+    [
+      "added_by",
+      input.addedBy !== undefined ? input.addedBy : input.added_by,
+      "Added by",
+      false,
+    ],
+  ] as const;
+  for (const [field, value, label, isMapUrl] of fields) {
+    if (value === undefined) continue;
+    const parsed = isMapUrl
+      ? parseMapUrl(value)
+      : parseOptionalText(value, label);
+    if ("error" in parsed) {
+      return Response.json({ error: parsed.error }, { status: 400 });
+    }
+    update[field] = parsed.value;
+  }
+
+  const { data: stop, error } = await owned.supabase
+    .from("trip_plan_stops")
+    .update(update)
+    .eq("id", stopId)
+    .eq("plan_id", owned.plan.id)
+    .select(STOP_SELECT)
+    .maybeSingle();
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (!stop) {
+    return Response.json({ error: "Plan stop not found." }, { status: 404 });
+  }
+  return Response.json({ stop });
+}
+
+export async function DELETE(_request: Request, context: Context) {
+  const { id, stopId } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+  if (!isUuid(stopId)) {
+    return Response.json({ error: "Invalid stop ID." }, { status: 400 });
+  }
+  const { data: stop, error } = await owned.supabase
+    .from("trip_plan_stops")
+    .delete()
+    .eq("id", stopId)
+    .eq("plan_id", owned.plan.id)
+    .select("id")
+    .maybeSingle();
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (!stop) {
+    return Response.json({ error: "Plan stop not found." }, { status: 404 });
+  }
+  return Response.json({ deleted: true });
+}

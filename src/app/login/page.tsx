@@ -37,9 +37,10 @@ export default function LoginPage() {
 
       <section className="auth-card" aria-labelledby="login-title">
         <p className="chapter-kicker">Creator access</p>
-        <h1 id="login-title">Sign in to your chapters</h1>
+        <h1 id="login-title">Sign in to hiplah</h1>
         <p className="auth-intro">
-          Sign in with Google to create, edit, and share your photo chapters.
+          Sign in with Google to plan occasions and create, edit, and share
+          your photo chapters.
         </p>
 
         <button

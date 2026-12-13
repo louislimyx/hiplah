@@ -3,7 +3,7 @@ import Link from "next/link";
 import InstallGuide from "./InstallGuide";
 
 export const metadata: Metadata = {
-  title: "Install hiplah | hiplah",
+  title: "Install hiplah",
   description: "Install hiplah on your iPhone or Android phone from the mobile browser.",
 };
 
@@ -46,7 +46,7 @@ export default function InstallPage() {
       <footer className="landing-footer install-footer">
         <div>
           <span className="landing-footer-brand">hiplah</span>
-          <span>Ad-free widescreen photo chapters.</span>
+          <span>Ad-free photo chapters and group tools for trips and special moments.</span>
         </div>
         <nav aria-label="Install page footer">
           <Link href="/about">About</Link>

@@ -1,0 +1,140 @@
+import {
+  DAY_SELECT,
+  getOwnedPlan,
+  isUuid,
+  MAX_PLAN_DAYS,
+  parseOptionalText,
+  parseRequiredText,
+  readJson,
+} from "@/lib/plans";
+import { isValidDateString } from "@/lib/dates";
+import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function POST(request: Request, context: Context) {
+  const { id } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+  const input = await readJson(request);
+  if (!input) {
+    return Response.json({ error: "Invalid request body." }, { status: 400 });
+  }
+  const requestedTitle = input.title;
+  if (requestedTitle !== undefined) {
+    const title = parseRequiredText(requestedTitle, "Day title");
+    if ("error" in title) {
+      return Response.json({ error: title.error }, { status: 400 });
+    }
+    if (title.value.length > MAX_CHAPTER_TITLE_LENGTH) {
+      return Response.json(
+        {
+          error: `Day title must be ${MAX_CHAPTER_TITLE_LENGTH} characters or fewer.`,
+        },
+        { status: 400 },
+      );
+    }
+  }
+  if (
+    typeof requestedTitle === "string" &&
+    requestedTitle.trim().length > MAX_CHAPTER_TITLE_LENGTH
+  ) {
+    return Response.json(
+      {
+        error: `Day title must be ${MAX_CHAPTER_TITLE_LENGTH} characters or fewer.`,
+      },
+      { status: 400 },
+    );
+  }
+  const summary = parseOptionalText(input.summary, "Summary");
+  if ("error" in summary) {
+    return Response.json({ error: summary.error }, { status: 400 });
+  }
+  const planDate = parseOptionalText(
+    input.planDate !== undefined ? input.planDate : input.plan_date,
+    "Plan date",
+  );
+  if ("error" in planDate) {
+    return Response.json({ error: planDate.error }, { status: 400 });
+  }
+  if (planDate.value && !isValidDateString(planDate.value)) {
+    return Response.json({ error: "Enter a valid plan date." }, { status: 400 });
+  }
+
+  let linkedSubchapterId: string | null = null;
+  if (input.linkedSubchapterId !== undefined && input.linkedSubchapterId !== null) {
+    if (
+      typeof input.linkedSubchapterId !== "string" ||
+      !isUuid(input.linkedSubchapterId)
+    ) {
+      return Response.json(
+        { error: "Invalid linked subchapter ID." },
+        { status: 400 },
+      );
+    }
+    if (!owned.plan.chapter_id) {
+      return Response.json(
+        { error: "Link a chapter before linking a subchapter." },
+        { status: 409 },
+      );
+    }
+    const { data: chapter, error } = await owned.supabase
+      .from("chapters")
+      .select("id")
+      .eq("id", input.linkedSubchapterId)
+      .eq("parent_chapter_id", owned.plan.chapter_id)
+      .eq("owner_id", owned.user.id)
+      .maybeSingle();
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (!chapter) {
+      return Response.json(
+        { error: "You cannot link that subchapter." },
+        { status: 403 },
+      );
+    }
+    linkedSubchapterId = chapter.id;
+  }
+
+  const { data: lastDays, error: orderError, count } = await owned.supabase
+    .from("trip_plan_days")
+    .select("day_number, sort_order, plan_date", { count: "exact" })
+    .eq("plan_id", owned.plan.id)
+    .order("sort_order", { ascending: false })
+    .limit(1);
+  if (orderError) {
+    return Response.json({ error: orderError.message }, { status: 500 });
+  }
+  if ((count ?? 0) >= MAX_PLAN_DAYS) {
+    return Response.json(
+      { error: `Plans are limited to ${MAX_PLAN_DAYS} days.` },
+      { status: 400 },
+    );
+  }
+  const lastDay = lastDays?.[0];
+  const title =
+    typeof requestedTitle === "string" && requestedTitle.trim()
+      ? requestedTitle.trim()
+      : `Day ${(lastDay?.day_number ?? 0) + 1}`;
+  const fallbackDate = lastDay?.plan_date
+    ? new Date(
+        new Date(`${lastDay.plan_date}T00:00:00.000Z`).valueOf() + 86_400_000,
+      )
+        .toISOString()
+        .slice(0, 10)
+    : owned.plan.start_date;
+  const { data: day, error } = await owned.supabase
+    .from("trip_plan_days")
+    .insert({
+      plan_id: owned.plan.id,
+      title,
+      summary: summary.value ?? null,
+      plan_date: planDate.value ?? fallbackDate,
+      linked_subchapter_id: linkedSubchapterId,
+      day_number: (lastDay?.day_number ?? 0) + 1,
+      sort_order: (lastDay?.sort_order ?? -1) + 1,
+    })
+    .select(DAY_SELECT)
+    .single();
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  return Response.json({ day: { ...day, stops: [] } }, { status: 201 });
+}

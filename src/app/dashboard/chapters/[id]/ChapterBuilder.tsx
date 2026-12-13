@@ -24,6 +24,9 @@ import DateRangeSelect from "@/components/DateRangeSelect";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
+import type { Plan } from "@/lib/plan-types";
+import WorkspaceMenu from "@/components/WorkspaceMenu";
+import ProfileMenu from "@/components/ProfileMenu";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
@@ -82,7 +85,12 @@ export default function ChapterBuilder({
   draft = false,
   initialSection,
   profileUsername,
+  profileDisplayName,
+  profileAvatarUrl,
+  profileEmail,
   initialFavoriteCountries,
+  initialLinkedTripPlan,
+  standaloneTripPlans,
 }: {
   chapter: ChapterRow;
   photos: BuilderPhoto[];
@@ -91,7 +99,12 @@ export default function ChapterBuilder({
   draft?: boolean;
   initialSection?: string;
   profileUsername: string | null;
+  profileDisplayName: string | null;
+  profileAvatarUrl: string | null;
+  profileEmail: string | null;
   initialFavoriteCountries: string[];
+  initialLinkedTripPlan: Plan | null;
+  standaloneTripPlans: Plan[];
 }) {
   const router = useRouter();
   const draftDateDefaultsApplied = useRef(false);
@@ -136,6 +149,11 @@ export default function ChapterBuilder({
     url: string;
     linkCopied: boolean;
   } | null>(null);
+  const [linkedTripPlan, setLinkedTripPlan] = useState(initialLinkedTripPlan);
+  const [planActionOpen, setPlanActionOpen] = useState(false);
+  const [planActionPending, setPlanActionPending] = useState(false);
+  const [planActionError, setPlanActionError] = useState("");
+  const [existingPlanId, setExistingPlanId] = useState("");
   const detailsDirty = !chapterDetailsEqual(details, savedDetails);
   const selectedSubchapter = subchapters.find(
     (subchapter) => subchapter.id === selectedSubchapterId,
@@ -222,6 +240,7 @@ export default function ChapterBuilder({
     if (!response.ok || !payload.chapter) {
       throw new Error(payload.error ?? "Unable to create chapter.");
     }
+
     const createdDetails = toChapterDetails(payload.chapter);
     setDetails(createdDetails);
     setSavedDetails(createdDetails);
@@ -234,6 +253,35 @@ export default function ChapterBuilder({
       `/dashboard/chapters/${payload.chapter.id}`,
     );
     return payload.chapter.id;
+  }
+
+  async function createOrLinkPlan(body: Record<string, unknown>, planId?: string) {
+    setPlanActionPending(true);
+    setPlanActionError("");
+    try {
+      const response = await fetch(
+        planId ? `/api/plans/${planId}/link` : "/api/plans",
+        {
+          method: planId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        plan?: Plan;
+      };
+      if (!response.ok || !payload.plan) {
+        throw new Error(payload.error ?? "Unable to link a plan.");
+      }
+      setLinkedTripPlan(payload.plan);
+      router.push(`/dashboard/plans/${payload.plan.id}`);
+    } catch (planError) {
+      setPlanActionError(
+        planError instanceof Error ? planError.message : "Unable to link a plan.",
+      );
+      setPlanActionPending(false);
+    }
   }
 
   useEffect(() => {
@@ -1065,6 +1113,13 @@ export default function ChapterBuilder({
               View Chapter
             </Link>
           )}
+          <ProfileMenu
+            displayName={profileDisplayName}
+            username={profileUsername}
+            avatarUrl={profileAvatarUrl}
+            email={profileEmail}
+          />
+          <WorkspaceMenu />
         </div>
       </header>
 
@@ -1110,6 +1165,24 @@ export default function ChapterBuilder({
 
       <div className="builder-detail-actions">
         {!isDraft && (
+          linkedTripPlan ? (
+            <Link
+              className="builder-plan-action"
+              href={`/dashboard/plans/${linkedTripPlan.id}`}
+            >
+              Chapter Plan ({linkedTripPlan.day_count ?? 0} days)
+            </Link>
+          ) : (
+            <button
+              className="builder-plan-action"
+              type="button"
+              onClick={() => setPlanActionOpen(true)}
+            >
+              Chapter Plan
+            </button>
+          )
+        )}
+        {!isDraft && (
           <button
             type="button"
             onMouseEnter={() => void loadShareQrModal()}
@@ -1125,6 +1198,65 @@ export default function ChapterBuilder({
           </button>
         )}
       </div>
+      {planActionOpen && (
+        <section className="builder-plan-popover" aria-label="Link a plan">
+          <div>
+            <p className="chapter-kicker">CHAPTER PLAN</p>
+            <h2>Plan this chapter</h2>
+            <button
+              className="builder-plan-close"
+              type="button"
+              aria-label="Close chapter plan options"
+              onClick={() => setPlanActionOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+          <button
+            className="builder-plan-create"
+            type="button"
+            disabled={planActionPending}
+            onClick={() =>
+              void createOrLinkPlan({
+                title: details.title.trim() || chapter.title,
+                country: details.country,
+                start_date: details.eventDate,
+                end_date: details.endDate,
+                chapterId: chapter.id,
+              })
+            }
+          >
+            {planActionPending ? "Working..." : "Create linked plan"}
+          </button>
+          <p>Uses the chapter title, country, and dates.</p>
+          {standaloneTripPlans.length > 0 && (
+            <div className="builder-plan-existing">
+              <label>
+                <span>Link existing plan</span>
+                <select
+                  value={existingPlanId}
+                  onChange={(event) => setExistingPlanId(event.target.value)}
+                >
+                  <option value="">Choose a standalone plan</option>
+                  {standaloneTripPlans.map((plan) => (
+                    <option value={plan.id} key={plan.id}>{plan.title}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                disabled={!existingPlanId || planActionPending}
+                onClick={() =>
+                  void createOrLinkPlan({ chapterId: chapter.id }, existingPlanId)
+                }
+              >
+                Link Plan
+              </button>
+            </div>
+          )}
+          {planActionError && <p className="chapter-details-error">{planActionError}</p>}
+        </section>
+      )}
 
       <section className="draft-metadata-strip" aria-label="Chapter metadata">
           <CountrySelect

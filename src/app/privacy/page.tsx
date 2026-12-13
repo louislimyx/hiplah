@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | hiplah",
+  title: "Privacy Policy",
   description:
-    "How hiplah handles your account details, uploaded photos, EXIF data, and guest interactions.",
+    "How hiplah handles account details, photos, plans, companion access, and guest interactions.",
 };
 
 export default function PrivacyPage() {
@@ -30,23 +30,26 @@ export default function PrivacyPage() {
         <div className="terms-heading">
           <p className="chapter-kicker">Privacy</p>
           <h1>Privacy Policy</h1>
-          <p>Last updated: December 2026</p>
+          <p>Last Updated: December 2026</p>
         </div>
 
         <div className="terms-intro">
           hiplah collects only the information needed to run your account,
-          display your photos, and keep shared chapters usable and safe.
+          display your photos and plans, and keep shared chapters usable and
+          safe.
         </div>
 
         <div className="terms-list about-list privacy-list">
           <section>
-            <h2>What We Collect with Google Sign-In</h2>
+            <h2>Account &amp; Profile Preferences</h2>
             <p>
-              When you sign in with Google, hiplah receives your basic Google
-              profile information, including your name, email address, and
-              profile ID, through Supabase Auth. This information is used to
-              create and authenticate your account. hiplah does not access your
-              Google Drive, Google Photos, contacts, or other Google services.
+              When you sign in with Google through Supabase Auth, hiplah
+              receives basic profile information including your name, email
+              address, and profile ID to create and authenticate your account.
+              Optional profile settings can include a username, display name,
+              bio, avatar, and saved favourite countries. hiplah does not
+              access Google Drive, Google Photos, contacts, or other Google
+              services.
             </p>
           </section>
 
@@ -62,13 +65,33 @@ export default function PrivacyPage() {
           </section>
 
           <section>
+            <h2>Plans &amp; Companion Access</h2>
+            <p>
+              Plan titles, dates, stops, addresses, map links, notes, and
+              rainy-day backups are private to the owner by default. A plan
+              appears on a shared photo chapter only when its owner explicitly
+              enables Show on chapter. Private companion links and PINs are
+              never exposed on public chapters.
+            </p>
+            <p>
+              Companion access uses a separate share URL protected by a salted,
+              hashed PIN. Unlocking sets an HttpOnly session cookie and records
+              the companion&apos;s entered display name on stops they add. IP
+              addresses are held temporarily in server memory only for PIN rate
+              limiting and spam prevention.
+            </p>
+          </section>
+
+          <section>
             <h2>Guest Interactions</h2>
             <p>
               Guests viewing a shared chapter do not need an account. Margin
               notes store the name and text submitted. Heart reactions use a
               random identifier stored in the browser&apos;s localStorage to
-              remember reaction toggles. IP addresses are held temporarily in
-              server memory only for rate limiting and spam prevention.
+              remember reaction toggles. An HttpOnly guest token cookie lets
+              guests edit or delete their own margin notes. IP addresses are
+              held temporarily in server memory only for rate limiting and spam
+              prevention.
             </p>
           </section>
 
@@ -79,12 +102,12 @@ export default function PrivacyPage() {
               be viewed by anyone with the magic link. On Profile chapters can
               be opened by link and also appear on your public creator profile.
               Shared chapter pages include noindex metadata to discourage
-              search engine indexing, and anyone with a link may download or
-              redistribute the photos.
+              search engine indexing. Chapter download buttons can be limited
+              to Everyone or Only me, but anyone with access to a shared page
+              may still capture or redistribute displayed content.
             </p>
             <p>
-              A profile username, display name, bio, and avatar are optional.
-              These details are shown publicly only after you set a username,
+              Profile details are shown publicly only after you set a username,
               and chapters appear there only when you choose On Profile.
             </p>
           </section>
@@ -104,10 +127,11 @@ export default function PrivacyPage() {
             <h2>Data Deletion &amp; Contact</h2>
             <p>
               Deleting a photo or chapter removes its database record and
-              stored image files from Cloudflare R2. For account deletion or a
-              privacy request under the Singapore Personal Data Protection Act,
-              contact{" "}
-              <a href="mailto:hiplah.hq@gmail.com">hiplah.hq@gmail.com</a>.
+              stored image files from Cloudflare R2. Deleting a plan removes
+              its days and stops without deleting linked photo chapters. For
+              account deletion or a privacy request under the Singapore
+              Personal Data Protection Act, contact{" "}
+              <a href="mailto:admin@hiplah.com">admin@hiplah.com</a>.
             </p>
           </section>
         </div>

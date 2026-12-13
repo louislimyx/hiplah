@@ -28,12 +28,12 @@ async function HomeContent() {
       <Header showBeta />
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
-          <p className="chapter-kicker">Your life, thoughtfully curated</p>
-          <h1 id="landing-title">Your highlights, in widescreen.</h1>
+          <p className="chapter-kicker">YOUR MOMENTS, THOUGHTFULLY CURATED</p>
+          <h1 id="landing-title">Plan the moments. Keep the memories</h1>
           <p>
-            Ad-free, high-definition photo chapters for multi-day trips and
-            events. Break the story into subchapters and share it all with one
-            magic link.
+            Ad-free, full-resolution photo chapters for trips, celebrations,
+            and milestones. Map out the schedule, keep the photos crisp, and
+            share it all with one link.
           </p>
           <div className="landing-actions">
             <Link className="landing-primary" href="/login">Start a Chapter</Link>
@@ -65,18 +65,33 @@ async function HomeContent() {
           <div className="landing-pillars">
             <article>
               <span>01</span>
-              <h2>Chapters &amp; Subchapters</h2>
-              <p>Keep every day, city, or part of the story in order under one clean chapter.</p>
+              <h2>hiplah Chapters</h2>
+              <p>
+                Organize trips, weddings, and weekends into chapters and
+                subchapters. Share full-resolution photos with one link,
+                optional downloads, and zero-login guest notes.
+              </p>
             </article>
             <article>
               <span>02</span>
-              <h2>Zero-Login Sharing</h2>
-              <p>Send one private link. Friends can browse, react, and leave notes without creating an account.</p>
+              <h2>
+                hiplah Plan <small className="workspace-menu-beta">BETA</small>
+              </h2>
+              <p>
+                Mobile-first schedules with times, map links, travel durations,
+                and backup options. Share with friends via a private PIN and
+                link each day straight to your photo chapter.
+              </p>
             </article>
             <article>
               <span>03</span>
-              <h2>Original HD Downloads</h2>
-              <p>Keep the full-resolution original close, with clean display and thumbnail editions for effortless browsing.</p>
+              <h2>
+                hiplah Finance <small className="workspace-menu-soon">SOON</small>
+              </h2>
+              <p>
+                Simple group expense splitting and exchange rates for shared
+                trips, dinners, and celebrations.
+              </p>
             </article>
           </div>
         </section>
@@ -84,7 +99,7 @@ async function HomeContent() {
       <footer className="landing-footer">
         <div>
           <span className="landing-footer-brand">hiplah</span>
-          <span>Ad-free widescreen photo chapters.</span>
+          <span>Ad-free photo chapters and group tools for trips and special moments.</span>
         </div>
         <nav aria-label="Footer">
           <Link href="/about">About</Link>

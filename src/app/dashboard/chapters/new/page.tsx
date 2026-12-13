@@ -5,6 +5,7 @@ import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
+import { generateMediaUrl } from "@/lib/r2";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -16,7 +17,7 @@ export default async function NewChapterPage() {
   if (!user) redirect("/login");
   const { data: profile } = await supabase
     .from("profiles")
-    .select("username, favorite_countries")
+    .select("username, display_name, avatar_key, favorite_countries")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -63,7 +64,14 @@ export default async function NewChapterPage() {
       parent={null}
       subchapters={[]}
       profileUsername={profile?.username ?? null}
+      profileDisplayName={profile?.display_name?.trim() || null}
+      profileAvatarUrl={
+        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
+      }
+      profileEmail={user.email ?? null}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
+      initialLinkedTripPlan={null}
+      standaloneTripPlans={[]}
       draft
     />
   );

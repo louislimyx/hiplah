@@ -10,9 +10,9 @@ import {
 } from "@/lib/quotas";
 
 export const metadata: Metadata = {
-  title: "About | hiplah",
+  title: "About",
   description:
-    "An ad-free, widescreen-first digital photo chapter app for sharing high-definition memories via a single magic link.",
+    "A quieter home for ad-free photo chapters and simple planning tools for trips, celebrations, and milestones.",
 };
 
 export default function AboutPage() {
@@ -38,13 +38,14 @@ export default function AboutPage() {
         <div className="terms-heading">
           <p className="chapter-kicker">About</p>
           <h1>About hiplah</h1>
-          <p>A quieter place for the photos worth keeping</p>
+          <p>A quieter home for the moments worth keeping</p>
         </div>
 
         <div className="terms-intro">
-          hiplah is an ad-free, widescreen-first digital photo app for sharing
-          full-resolution memories through a single magic link. No app
-          downloads, no guest accounts, and no crushed chat-app compression.
+          hiplah brings together ad-free, widescreen-first photo chapters and
+          lightweight planning tools for trips, celebrations, and milestones.
+          No app downloads, no guest accounts, and no crushed chat-app
+          compression.
         </div>
 
         <div className="terms-list about-list">
@@ -52,16 +53,22 @@ export default function AboutPage() {
             <h2>Why we built it</h2>
             <p>
               Most photos either end up buried in chat threads that strip away
-              quality or dumped into cluttered cloud folders. hiplah gives your
-              photos breathing room, preserving crisp resolution alongside short
-              captions and guest margin notes while keeping sharing private by
-              default.
+              quality or in cluttered cloud folders. The plans behind those
+              moments often end up scattered across clunky spreadsheets and
+              group chats.
             </p>
             <p>
-              As your library grows, chapters and subchapters keep everything
-              organized so it is easy to browse and find specific moments later.
-              Group a trip or event into a chapter, split it into smaller
-              subchapters by day or stop, and tag them by location or category.
+              hiplah connects both halves cleanly. Map out days and stops in{" "}
+              <strong>hiplah Plan</strong>, optionally collaborate with friends
+              through a private link and PIN, then turn those days straight into{" "}
+              <strong>hiplah Chapters</strong> and subchapters so your photos
+              have an organized home from day one. Chapters stay front and
+              center, with full-resolution photos, short captions, and
+              zero-login guest margin notes.
+            </p>
+            <p>
+              <strong>hiplah Finance</strong> is on the way for simple group
+              expense splitting and exchange rates.
             </p>
           </section>
 
@@ -86,7 +93,8 @@ export default function AboutPage() {
                   Three-tier processing creates fast thumbnails, crisp
                   widescreen display views, and full HD originals available for
                   single-photo download or one-click bulk ZIP download.
-                  Subchapter photos are organized into matching ZIP folders.
+                  Subchapter photos are organized into matching ZIP folders,
+                  and chapter owners can control who sees download buttons.
                 </dd>
               </div>
               <div>
