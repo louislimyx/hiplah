@@ -137,6 +137,186 @@ export type Database = {
         };
         Relationships: [];
       };
+      trip_plans: {
+        Row: {
+          id: string;
+          owner_id: string;
+          chapter_id: string | null;
+          title: string;
+          country: string | null;
+          start_date: string | null;
+          end_date: string | null;
+          share_token: string;
+          show_on_chapter: boolean;
+          companion_enabled: boolean;
+          pin_version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          chapter_id?: string | null;
+          title: string;
+          country?: string | null;
+          start_date?: string | null;
+          end_date?: string | null;
+          share_token: string;
+          show_on_chapter?: boolean;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          owner_id?: string;
+          chapter_id?: string | null;
+          title?: string;
+          country?: string | null;
+          start_date?: string | null;
+          end_date?: string | null;
+          share_token?: string;
+          show_on_chapter?: boolean;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_plans_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_plans_chapter_id_fkey";
+            columns: ["chapter_id"];
+            isOneToOne: true;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      trip_plan_days: {
+        Row: {
+          id: string;
+          plan_id: string;
+          day_number: number;
+          plan_date: string | null;
+          title: string;
+          summary: string | null;
+          linked_subchapter_id: string | null;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          plan_id: string;
+          day_number: number;
+          plan_date?: string | null;
+          title?: string;
+          summary?: string | null;
+          linked_subchapter_id?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          plan_id?: string;
+          day_number?: number;
+          plan_date?: string | null;
+          title?: string;
+          summary?: string | null;
+          linked_subchapter_id?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_plan_days_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_plan_days_linked_subchapter_id_fkey";
+            columns: ["linked_subchapter_id"];
+            isOneToOne: false;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      trip_plan_stops: {
+        Row: {
+          id: string;
+          day_id: string;
+          plan_id: string;
+          start_time: string | null;
+          title: string;
+          address: string | null;
+          map_url: string | null;
+          drive_duration: string | null;
+          notes: string | null;
+          backup_option: string | null;
+          added_by: string | null;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          day_id: string;
+          plan_id: string;
+          start_time?: string | null;
+          title: string;
+          address?: string | null;
+          map_url?: string | null;
+          drive_duration?: string | null;
+          notes?: string | null;
+          backup_option?: string | null;
+          added_by?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          day_id?: string;
+          plan_id?: string;
+          start_time?: string | null;
+          title?: string;
+          address?: string | null;
+          map_url?: string | null;
+          drive_duration?: string | null;
+          notes?: string | null;
+          backup_option?: string | null;
+          added_by?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_plan_stops_day_id_fkey";
+            columns: ["day_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_plan_days";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_plan_stops_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       photos: {
         Row: {
           id: string;

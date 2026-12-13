@@ -1,0 +1,205 @@
+import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
+import {
+  getOwnedPlan,
+  getPlanContents,
+  parseOptionalText,
+  parsePlanDates,
+  parseRequiredText,
+  PLAN_SELECT,
+  readJson,
+} from "@/lib/plans";
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, context: Context) {
+  const { id } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+
+  const contents = await getPlanContents(owned.supabase, [owned.plan.id]);
+  if (contents.error) {
+    return Response.json({ error: contents.error.message }, { status: 500 });
+  }
+  const linkedChapterId = owned.plan.chapter_id;
+  const linkedSubchapterIds = contents.days
+    .map((day) => day.linked_subchapter_id)
+    .filter((value): value is string => Boolean(value));
+  const [
+    { data: linkedChapter, error: chapterError },
+    { data: chapters, error: chaptersError },
+    { data: linkedSubchapters, error: subchapterError },
+    { data: photos, error: photoError },
+  ] = await Promise.all([
+    linkedChapterId
+      ? owned.supabase
+          .from("chapters")
+          .select(
+            "id, title, share_token, country, category, event_date, end_date",
+          )
+          .eq("id", linkedChapterId)
+          .eq("owner_id", owned.user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    owned.supabase
+      .from("chapters")
+      .select(
+        "id, title, share_token, country, category, event_date, end_date",
+      )
+      .eq("owner_id", owned.user.id)
+      .is("parent_chapter_id", null)
+      .order("title", { ascending: true }),
+    linkedSubchapterIds.length
+      ? owned.supabase
+          .from("chapters")
+          .select("id, title")
+          .in("id", linkedSubchapterIds)
+          .eq("owner_id", owned.user.id)
+      : Promise.resolve({ data: [], error: null }),
+    linkedSubchapterIds.length
+      ? owned.supabase
+          .from("photos")
+          .select("chapter_id")
+          .in("chapter_id", linkedSubchapterIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const loadError =
+    chapterError ?? chaptersError ?? subchapterError ?? photoError;
+  if (loadError) {
+    return Response.json({ error: loadError.message }, { status: 500 });
+  }
+  const { data: linkedPlans, error: linkedPlanError } = await owned.supabase
+    .from("trip_plans")
+    .select("chapter_id")
+    .eq("owner_id", owned.user.id)
+    .not("chapter_id", "is", null);
+  if (linkedPlanError) {
+    return Response.json({ error: linkedPlanError.message }, { status: 500 });
+  }
+  const unavailableIds = new Set(
+    (linkedPlans ?? [])
+      .map((item) => item.chapter_id)
+      .filter((value): value is string => Boolean(value)),
+  );
+  return Response.json({
+    plan: { ...owned.plan, linked_chapter: linkedChapter },
+    days: contents.days.map((day) => ({
+      ...day,
+      linked_subchapter: day.linked_subchapter_id
+        ? {
+            id: day.linked_subchapter_id,
+            title:
+              linkedSubchapters?.find(
+                (chapter) => chapter.id === day.linked_subchapter_id,
+              )?.title ?? "Subchapter",
+            photo_count:
+              photos?.filter(
+                (photo) => photo.chapter_id === day.linked_subchapter_id,
+              ).length ?? 0,
+          }
+        : null,
+    })),
+    stops: contents.stops,
+    unlinkedChapters: (chapters ?? []).filter(
+      (chapter) => !unavailableIds.has(chapter.id),
+    ),
+  });
+}
+
+export async function PATCH(request: Request, context: Context) {
+  const { id } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+  const input = await readJson(request);
+  if (!input) {
+    return Response.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const update: {
+    title?: string;
+    country?: string | null;
+    start_date?: string | null;
+    end_date?: string | null;
+    show_on_chapter?: boolean;
+    companion_enabled?: boolean;
+    updated_at: string;
+  } = { updated_at: new Date().toISOString() };
+  if (input.title !== undefined) {
+    const title = parseRequiredText(input.title, "Title");
+    if ("error" in title) {
+      return Response.json({ error: title.error }, { status: 400 });
+    }
+    if (title.value.length > MAX_CHAPTER_TITLE_LENGTH) {
+      return Response.json(
+        { error: `Title must be ${MAX_CHAPTER_TITLE_LENGTH} characters or fewer.` },
+        { status: 400 },
+      );
+    }
+    update.title = title.value;
+  }
+  if (input.country !== undefined) {
+    const country = parseOptionalText(input.country, "Country");
+    if ("error" in country) {
+      return Response.json({ error: country.error }, { status: 400 });
+    }
+    update.country = country.value;
+  }
+  const inputStart =
+    input.startDate !== undefined ? input.startDate : input.start_date;
+  const inputEnd = input.endDate !== undefined ? input.endDate : input.end_date;
+  if (input.startDate !== undefined || input.start_date !== undefined ||
+      input.endDate !== undefined || input.end_date !== undefined) {
+    const dates = parsePlanDates(
+      inputStart === undefined ? owned.plan.start_date : inputStart,
+      inputEnd === undefined ? owned.plan.end_date : inputEnd,
+    );
+    if ("error" in dates) {
+      return Response.json({ error: dates.error }, { status: 400 });
+    }
+    update.start_date = dates.start;
+    update.end_date = dates.end;
+  }
+  for (const [field, value] of [
+    ["show_on_chapter", input.showOnChapter ?? input.show_on_chapter],
+    ["companion_enabled", input.companionEnabled ?? input.companion_enabled],
+  ] as const) {
+    if (value !== undefined) {
+      if (typeof value !== "boolean") {
+        return Response.json(
+          { error: "Plan settings must be true or false." },
+          { status: 400 },
+        );
+      }
+      update[field] = value;
+    }
+  }
+  if (update.show_on_chapter && !owned.plan.chapter_id) {
+    return Response.json(
+      { error: "Link a chapter before showing the plan on it." },
+      { status: 409 },
+    );
+  }
+
+  const { data: plan, error } = await owned.supabase
+    .from("trip_plans")
+    .update(update)
+    .eq("id", owned.plan.id)
+    .eq("owner_id", owned.user.id)
+    .select(PLAN_SELECT)
+    .single();
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  return Response.json({ plan });
+}
+
+export async function DELETE(_request: Request, context: Context) {
+  const { id } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+
+  const { error } = await owned.supabase
+    .from("trip_plans")
+    .delete()
+    .eq("id", owned.plan.id)
+    .eq("owner_id", owned.user.id);
+  if (error) return Response.json({ error: error.message }, { status: 500 });
+  return Response.json({ deleted: true });
+}

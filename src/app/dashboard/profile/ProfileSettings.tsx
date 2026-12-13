@@ -8,6 +8,8 @@ import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { validateUsername } from "@/lib/username";
 import ShareQrModal from "@/components/ShareQrModal";
 import SignOutButton from "@/components/SignOutButton";
+import WorkspaceMenu from "@/components/WorkspaceMenu";
+import ProfileMenu from "@/components/ProfileMenu";
 
 export type ProfileSettingsData = {
   username: string | null;
@@ -185,6 +187,12 @@ export default function ProfileSettings({
             </Link>
           )}
           <SignOutButton className="profile-sign-out" />
+          <ProfileMenu
+            displayName={displayName}
+            username={username}
+            avatarUrl={avatarUrl}
+          />
+          <WorkspaceMenu />
         </div>
       </header>
 

@@ -15,6 +15,7 @@ import ChapterBuilder, {
   type BuilderPhoto,
   type BuilderSubchapter,
 } from "./ChapterBuilder";
+import type { Plan } from "@/lib/plan-types";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl">;
@@ -64,7 +65,7 @@ async function BuilderContent({
   }
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("username, favorite_countries")
+    .select("username, display_name, avatar_key, favorite_countries")
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) {
@@ -127,6 +128,42 @@ async function BuilderContent({
       };
     }),
   );
+  const [
+    { data: linkedTripPlan, error: linkedPlanError },
+    { data: standaloneTripPlans, error: standalonePlanError },
+  ] = await Promise.all([
+    supabase
+      .from("trip_plans")
+      .select(
+        "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at",
+      )
+      .eq("owner_id", user.id)
+      .eq("chapter_id", chapter.id)
+      .maybeSingle(),
+    supabase
+      .from("trip_plans")
+      .select(
+        "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at",
+      )
+      .eq("owner_id", user.id)
+      .is("chapter_id", null)
+      .order("created_at", { ascending: false }),
+  ]);
+  if (linkedPlanError) {
+    throw new Error(`Unable to load linked trip plan: ${linkedPlanError.message}`);
+  }
+  if (standalonePlanError) {
+    throw new Error(`Unable to load standalone trip plans: ${standalonePlanError.message}`);
+  }
+  let linkedPlanDayCount = 0;
+  if (linkedTripPlan) {
+    const { count, error } = await supabase
+      .from("trip_plan_days")
+      .select("id", { count: "exact", head: true })
+      .eq("plan_id", linkedTripPlan.id);
+    if (error) throw new Error(`Unable to count trip plan days: ${error.message}`);
+    linkedPlanDayCount = count ?? 0;
+  }
 
   return (
     <ChapterBuilder
@@ -135,8 +172,28 @@ async function BuilderContent({
       parent={null}
       subchapters={builderSubchapters}
       profileUsername={profile?.username ?? null}
+      profileDisplayName={profile?.display_name?.trim() || null}
+      profileAvatarUrl={
+        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
+      }
+      profileEmail={user.email ?? null}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
       initialSection={(await searchParams).section}
+      initialLinkedTripPlan={
+        linkedTripPlan
+          ? ({
+              ...linkedTripPlan,
+              day_count: linkedPlanDayCount,
+              linked_chapter: null,
+            } satisfies Plan)
+          : null
+      }
+      standaloneTripPlans={(
+        standaloneTripPlans ?? []
+      ).map((plan) => ({
+        ...plan,
+        linked_chapter: null,
+      } satisfies Plan))}
     />
   );
 }
