@@ -11,7 +11,7 @@ export default function PlanPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="route-loading">Opening trip plan...</main>}>
+    <Suspense fallback={<main className="route-loading">Opening plan...</main>}>
       <PlanContent params={params} />
     </Suspense>
   );

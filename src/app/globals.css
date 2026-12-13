@@ -3938,6 +3938,9 @@ a:focus-visible,
 }
 
 .landing-pillars h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
   font-family: var(--font-serif), serif;
   font-size: 24px;

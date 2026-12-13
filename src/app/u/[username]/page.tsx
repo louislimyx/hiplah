@@ -22,11 +22,11 @@ export async function generateMetadata({ params }: ProfileParams): Promise<Metad
   const { username: rawUsername } = await params;
   const username = rawUsername.trim().toLowerCase();
   const profile = await getPublicProfile(username);
-  if (!profile) return { title: "Profile | hiplah" };
+  if (!profile) return { title: "Profile" };
 
   const displayName = profile.display_name?.trim();
   return {
-    title: `${displayName || `@${username}`} | hiplah`,
+    title: displayName || `@${username}`,
     description:
       profile.bio?.trim() || "A curated collection of photo chapters on hiplah.",
   };

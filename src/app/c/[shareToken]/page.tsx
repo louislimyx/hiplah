@@ -40,7 +40,7 @@ export async function generateMetadata({
   );
   if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return {
-      title: "Private Chapter | hiplah",
+      title: "Private Chapter",
       description: "This chapter is private.",
       robots: { index: false, follow: false },
     };
@@ -64,7 +64,7 @@ export async function generateMetadata({
     : undefined;
 
   return {
-    title: `${chapter.title} | hiplah`,
+    title: chapter.title,
     description,
     robots: { index: false, follow: false },
     openGraph: {

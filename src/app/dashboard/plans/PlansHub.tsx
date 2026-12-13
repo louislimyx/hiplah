@@ -42,7 +42,7 @@ export default function PlansHub({
   async function createPlan() {
     if (creating) return;
     if (!title.trim()) {
-      setError("A trip title is required.");
+      setError("A plan title is required.");
       return;
     }
     setCreating(true);
@@ -88,7 +88,7 @@ export default function PlansHub({
       <section className="plan-hub-heading">
         <div>
           <p className="plan-kicker">HIPLAH PLAN</p>
-          <h1>Trip Plans</h1>
+          <h1>Plans</h1>
           <p>Plan the days first. Add the photo chapter whenever you are ready.</p>
         </div>
         <button
@@ -101,7 +101,7 @@ export default function PlansHub({
       </section>
 
       {initialPlans.length ? (
-        <section className="plan-card-grid" aria-label="Trip plans">
+        <section className="plan-card-grid" aria-label="Plans">
           {initialPlans.map((plan) => (
             <Link
               className="plan-card"
@@ -126,9 +126,9 @@ export default function PlansHub({
         </section>
       ) : (
         <section className="plan-empty-state">
-          <p className="plan-kicker">Your next trip starts here</p>
+          <p className="plan-kicker">Start with the plan</p>
           <h2>Make a plan first.</h2>
-          <p>You can create a trip on its own and link a Photo Chapter at any time.</p>
+          <p>You can create a plan on its own and link a Photo Chapter at any time.</p>
           <button
             className="plan-primary-button"
             type="button"
@@ -149,7 +149,7 @@ export default function PlansHub({
           >
             <div className="plan-modal-header">
               <div>
-                <p className="plan-kicker">NEW TRIP</p>
+                <p className="plan-kicker">NEW PLAN</p>
                 <h2 id="create-plan-title">Create a plan</h2>
               </div>
               <button
@@ -162,11 +162,11 @@ export default function PlansHub({
               </button>
             </div>
             <label className="plan-field plan-select-field">
-              <span>Trip title</span>
+              <span>Plan title</span>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="A long weekend in Kyoto"
+                placeholder="Kyoto autumn trip or weekend celebration"
                 autoFocus
               />
             </label>

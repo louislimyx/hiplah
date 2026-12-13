@@ -25,7 +25,7 @@ export async function readCompanionDetail(
   const { data, error } = await supabase.rpc("get_trip_plan_companion_details", {
     p_plan_id: planId,
   });
-  if (error) throw new Error(`Unable to load trip plan: ${error.message}`);
+  if (error) throw new Error(`Unable to load plan: ${error.message}`);
   return data as unknown as PlanDetail | null;
 }
 
@@ -63,12 +63,12 @@ export async function resolveCompanionAccess(planToken: string) {
 
 export function companionUnauthorized(plan: PlanCompanionAuth) {
   if (!plan.companion_enabled) {
-    return Response.json({ active: false, error: "This trip plan link is not active." }, {
+    return Response.json({ active: false, error: "This plan link is not active." }, {
       status: 410,
     });
   }
   return Response.json(
-    { active: true, title: plan.title, error: "Unlock this trip plan to continue." },
+    { active: true, title: plan.title, error: "Unlock this plan to continue." },
     { status: 401 },
   );
 }

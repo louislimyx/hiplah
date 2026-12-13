@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | hiplah",
-  description: "Terms and Conditions for the hiplah photo chapter platform.",
+  title: "Terms & Conditions",
+  description:
+    "Terms and Conditions for hiplah Chapters, hiplah Plan, and related tools.",
 };
 
 export default function TermsPage() {
@@ -34,9 +35,9 @@ export default function TermsPage() {
 
         <div className="terms-intro">
           These Terms and Conditions (“Terms”) govern access to and use of hiplah,
-          including its website, photo chapter tools, hosting features, sharing
-          links, and related services (collectively, the “Service”). Please read
-          them carefully.
+          including its website, hiplah Chapters, hiplah Plan, hosting features,
+          sharing links, and related group planning or future tools
+          (collectively, the “Service”). Please read them carefully.
         </div>
 
         <ol className="terms-list">
@@ -57,11 +58,14 @@ export default function TermsPage() {
           <li>
             <h2>Description of Service &amp; Beta Status</h2>
             <p>
-              hiplah is a digital photo-chapter presentation and hosting
-              platform that enables users to organize photographs, publish
-              shareable chapters, and allow invited or link-holding viewers to
-              interact with those chapters. The Service is currently offered
-              in Beta. Beta features may be incomplete, unstable, changed,
+              hiplah provides photo chapters and lightweight planning tools.
+              hiplah Chapters lets users organize photographs and publish
+              shareable chapters, subchapters, and guest interactions. hiplah
+              Plan supports schedules, locations, notes, companion
+              collaboration links, and optional public display of itineraries
+              on linked chapters. Related or future tools may support group
+              planning and shared expenses. The Service is currently offered in
+              Beta. Beta features may be incomplete, unstable, changed,
               restricted, interrupted, or discontinued at any time and without
               notice. We may add, remove, or revise features, storage limits,
               processing behavior, access methods, or other parts of the
@@ -70,27 +74,33 @@ export default function TermsPage() {
           </li>
 
           <li>
-            <h2>User Accounts &amp; Magic Link Access</h2>
+            <h2>Accounts, Shared Links &amp; Companion PINs</h2>
             <p>
-              Account access is provided through an email magic link or another
-              access method we make available. You are responsible for keeping
-              your email account and devices secure, preserving the
-              confidentiality of sign-in links, and all activity performed
-              through your account. You must promptly notify us if you believe
-              an account or magic link has been compromised. A shareable chapter
-              URL acts as a bearer link: anyone who has the URL may be able to
-              view and interact with that chapter. You are solely responsible
-              for deciding whom to share a chapter link with and for any access,
-              copying, downloading, or redistribution carried out by a person
-              to whom you disclose that URL.
+              Account access is provided through Google Sign-In via Supabase
+              Auth or another method we make available. You are responsible for
+              keeping your account and devices secure and for all activity
+              performed through your account. A shareable chapter URL acts as a
+              bearer link: anyone who has the URL may be able to view and
+              interact with that chapter. Chapter owners can choose whether
+              visitors see download buttons for Everyone or Only me, but anyone
+              viewing a page may still capture or redistribute displayed
+              content.
+            </p>
+            <p>
+              You are responsible for deciding whom to give a chapter URL,
+              companion plan URL, or companion PIN. If a companion link or PIN
+              is disclosed, you should use Reset Link or change the PIN. We
+              cannot control how a person with a shared URL, PIN, or downloaded
+              copy uses that access.
             </p>
           </li>
 
           <li>
             <h2>User Content, Ownership &amp; License</h2>
             <p>
-              You retain all ownership rights in the photographs, captions,
-              notes, names, and other material you upload or submit (“User
+              You retain all ownership rights in photographs, captions, margin
+              notes, itineraries, schedules, stop details, companion-submitted
+              stops, names, and other material you upload or submit (“User
               Content”). To provide the Service, you grant hiplah a limited,
               non-exclusive, worldwide, royalty-free license to host, store,
               reproduce, transmit, process, resize, convert, compress, create
@@ -272,7 +282,7 @@ export default function TermsPage() {
             <p>
               For account deletion, privacy requests, or questions about these
               Terms, contact{" "}
-              <a href="mailto:hiplah.hq@gmail.com">hiplah.hq@gmail.com</a>.
+              <a href="mailto:admin@hiplah.com">admin@hiplah.com</a>.
             </p>
           </li>
         </ol>

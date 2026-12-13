@@ -272,13 +272,13 @@ export default function ChapterBuilder({
         plan?: Plan;
       };
       if (!response.ok || !payload.plan) {
-        throw new Error(payload.error ?? "Unable to link a trip plan.");
+        throw new Error(payload.error ?? "Unable to link a plan.");
       }
       setLinkedTripPlan(payload.plan);
       router.push(`/dashboard/plans/${payload.plan.id}`);
     } catch (planError) {
       setPlanActionError(
-        planError instanceof Error ? planError.message : "Unable to link a trip plan.",
+        planError instanceof Error ? planError.message : "Unable to link a plan.",
       );
       setPlanActionPending(false);
     }
@@ -1170,7 +1170,7 @@ export default function ChapterBuilder({
               className="builder-plan-action"
               href={`/dashboard/plans/${linkedTripPlan.id}`}
             >
-              Trip Plan ({linkedTripPlan.day_count ?? 0} days)
+              Chapter Plan ({linkedTripPlan.day_count ?? 0} days)
             </Link>
           ) : (
             <button
@@ -1178,7 +1178,7 @@ export default function ChapterBuilder({
               type="button"
               onClick={() => setPlanActionOpen(true)}
             >
-              Trip Plan
+              Chapter Plan
             </button>
           )
         )}
@@ -1199,14 +1199,14 @@ export default function ChapterBuilder({
         )}
       </div>
       {planActionOpen && (
-        <section className="builder-plan-popover" aria-label="Link a trip plan">
+        <section className="builder-plan-popover" aria-label="Link a plan">
           <div>
-            <p className="chapter-kicker">TRIP PLAN</p>
+            <p className="chapter-kicker">CHAPTER PLAN</p>
             <h2>Plan this chapter</h2>
             <button
               className="builder-plan-close"
               type="button"
-              aria-label="Close trip plan options"
+              aria-label="Close chapter plan options"
               onClick={() => setPlanActionOpen(false)}
             >
               Close

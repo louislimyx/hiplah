@@ -16,13 +16,13 @@
   * **Typography:** Editorial serif for the wordmark and chapter titles; clean geometric sans-serif for UI controls and metadata.
   * **Logo Direction:** Minimalist "open spread" icon (two side-by-side 3:2 frames) signaling both widescreen framing and a physical photo book.
 * **Working Taglines:**
-  * *Your highlights, in widescreen.*
-  * *Curate the trip. Share the link. Keep the HD.*
+  * *Plan the moments. Keep the memories.*
+  * *Curate the occasion. Share the link. Keep the HD.*
   * *Life isn't vertical.*
 * **Pre-MVP Domain & Comms Checklist:**
   * **Social Handles:** Claim `@hiplah` across Instagram, TikTok, X, and YouTube immediately ($0).
   * **Domain:** Register one primary domain (`hiplah.com` or `hiplah.app` via Cloudflare Registrar or Porkbun). Skip defensive TLD hoarding until traction is proven.
-  * **Zero-Cost Custom Email:** Create one dedicated project Gmail (e.g., `hiplah.hq@gmail.com`) for all infrastructure signups, then use Cloudflare Email Routing (free) to forward `hello@hiplah.com` and `support@hiplah.com` into Gmail with SMTP "Send mail as" configured.
+  * **Custom Email:** Use `admin@hiplah.com` for project communication and infrastructure signups, with Cloudflare Email Routing forwarding to the project inbox.
 
 ---
 
@@ -217,6 +217,6 @@ Coming from a data analytics background gives you a strong foundation in SQL, re
   * Once activation and guest-to-signup loops are validated, layer in Stripe (hiplah Pro), streaming full-album HD ZIP downloads, collaborative group chapters, and the 90-day Trip Pass lifecycle.
 
 ### Your Immediate Week 1 Action List
-- [ ] Create `hiplah.hq@gmail.com` and claim `@hiplah` on Instagram, TikTok, and X.
+- [ ] Set up `admin@hiplah.com` and claim `@hiplah` on Instagram, TikTok, and X.
 - [ ] Register `hiplah.com` (or `hiplah.app`) on Cloudflare Registrar and configure Email Routing for `hello@hiplah.com`.
 - [ ] Initialize a Next.js + Tailwind repo and build the static widescreen + mobile cinema viewer with 10 real photos before touching backend infrastructure.

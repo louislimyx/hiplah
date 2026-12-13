@@ -12,7 +12,7 @@ type CompanionDetail = PlanDetail & {
 export default function PlanCompanion({ planToken }: { planToken: string }) {
   const [detail, setDetail] = useState<CompanionDetail | null>(null);
   const [active, setActive] = useState<boolean | null>(null);
-  const [title, setTitle] = useState("Trip Plan");
+  const [title, setTitle] = useState("Plan");
   const [name, setName] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
       .catch(() => {
         if (!cancelled) {
           setActive(true);
-          setError("Unable to open this trip plan.");
+          setError("Unable to open this plan.");
         }
       });
     return () => {
@@ -103,7 +103,7 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
       <main className="plan-unlock-shell">
         <section className="plan-unlock-card">
           <span className="plan-companion-wordmark">hiplah</span>
-          <h1>This trip plan link is not active.</h1>
+          <h1>This plan link is not active.</h1>
           <p>Ask the plan owner for a new companion link.</p>
         </section>
       </main>
@@ -126,7 +126,7 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
           />
         </label>
         <label className="plan-field">
-          <span>Trip PIN</span>
+          <span>Plan PIN</span>
           <input
             type="password"
             inputMode="numeric"

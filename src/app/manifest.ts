@@ -4,7 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "hiplah",
     short_name: "hiplah",
-    description: "Ad-free, widescreen photo chapters shared through one link.",
+    description:
+      "Ad-free, full-resolution photo chapters and simple planning tools for trips, celebrations, and special moments.",
     start_url: "/",
     display: "standalone",
     background_color: "#121212",

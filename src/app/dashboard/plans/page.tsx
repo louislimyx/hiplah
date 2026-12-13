@@ -11,7 +11,7 @@ const PLAN_COLUMNS =
 
 export default function PlansPage() {
   return (
-    <Suspense fallback={<main className="route-loading">Loading trip plans...</main>}>
+    <Suspense fallback={<main className="route-loading">Loading plans...</main>}>
       <PlansContent />
     </Suspense>
   );

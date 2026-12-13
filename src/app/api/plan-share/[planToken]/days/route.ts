@@ -9,7 +9,7 @@ export async function POST(request: Request, context: Context) {
   const { planToken } = await context.params;
   const access = await resolveCompanionAccess(planToken);
   if (!access.plan) {
-    return Response.json({ error: "This trip plan link is not active." }, { status: 404 });
+    return Response.json({ error: "This plan link is not active." }, { status: 404 });
   }
   if (!access.isOwner && !access.session) return companionUnauthorized(access.plan);
   const input = await readJson(request);

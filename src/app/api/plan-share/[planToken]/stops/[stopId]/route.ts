@@ -58,7 +58,7 @@ async function authorize(context: Context) {
   if (!access.plan) {
     return {
       response: Response.json(
-        { error: "This trip plan link is not active." },
+        { error: "This plan link is not active." },
         { status: 404 },
       ),
     } as const;

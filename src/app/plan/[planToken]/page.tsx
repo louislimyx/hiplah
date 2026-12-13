@@ -7,7 +7,7 @@ export default function PlanCompanionPage({
   params: Promise<{ planToken: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="route-loading">Opening trip plan...</main>}>
+    <Suspense fallback={<main className="route-loading">Opening plan...</main>}>
       <PlanCompanionContent params={params} />
     </Suspense>
   );

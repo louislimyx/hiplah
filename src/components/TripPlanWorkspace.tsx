@@ -315,7 +315,7 @@ export default function TripPlanWorkspace({
       )}
       {(readOnly || companionMode) && (
         <section className="plan-readonly-title">
-          <p className="plan-kicker">{plan.country || "Trip itinerary"}</p>
+          <p className="plan-kicker">{plan.country || "Plan itinerary"}</p>
           <h1>{plan.title}</h1>
           <p>{formatDateRange(plan.start_date, plan.end_date, "Dates not set")}</p>
         </section>
@@ -636,7 +636,7 @@ function PlanMetaEditor({
         type="text"
         className="plan-title-input"
         value={title}
-        placeholder="Trip title..."
+        placeholder="Plan title..."
         onChange={(event) => setTitle(event.target.value)}
       />
       <div className="plan-meta-fields">
@@ -685,7 +685,7 @@ export function TripDaySwitcher({
   onAdd?: () => void;
 }) {
   return (
-    <nav className="plan-day-switcher" aria-label="Trip days">
+    <nav className="plan-day-switcher" aria-label="Plan days">
       {days.map((day) => (
         <button
           className={day.id === activeDayId ? "is-active" : ""}
@@ -1020,7 +1020,7 @@ function CompanionAccessCard({
       </label>
       <div className="plan-companion-pin-row">
         <label className="plan-field">
-          <span>Trip PIN</span>
+          <span>Plan PIN</span>
           <input
             type="password"
             inputMode="numeric"

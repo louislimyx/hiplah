@@ -12,7 +12,7 @@ export async function GET(_request: Request, context: Context) {
     const access = await resolveCompanionAccess(planToken);
     if (!access.plan) {
       return Response.json(
-        { active: false, error: "This trip plan link is not active." },
+        { active: false, error: "This plan link is not active." },
         { status: 404 },
       );
     }
@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: Context) {
     const detail = await readCompanionDetail(access.supabase, access.plan.id);
     if (!detail) {
       return Response.json(
-        { active: false, error: "This trip plan link is not active." },
+        { active: false, error: "This plan link is not active." },
         { status: 410 },
       );
     }

@@ -24,7 +24,7 @@ export async function POST(request: Request, context: Context) {
   const loaded = await getCompanionAuth(planToken);
   if (!loaded.plan || !loaded.plan.companion_enabled) {
     return Response.json(
-      { error: "This trip plan link is not active." },
+      { error: "This plan link is not active." },
       { status: 410 },
     );
   }
@@ -75,7 +75,7 @@ export async function POST(request: Request, context: Context) {
   const detail = await readCompanionDetail(loaded.supabase, loaded.plan.id);
   if (!detail) {
     return Response.json(
-      { error: "This trip plan link is not active." },
+      { error: "This plan link is not active." },
       { status: 410 },
     );
   }

@@ -7,7 +7,7 @@ export async function PATCH(request: Request, context: Context) {
   const { planToken, dayId } = await context.params;
   const access = await resolveCompanionAccess(planToken);
   if (!access.plan) {
-    return Response.json({ error: "This trip plan link is not active." }, { status: 404 });
+    return Response.json({ error: "This plan link is not active." }, { status: 404 });
   }
   if (!access.isOwner && !access.session) return companionUnauthorized(access.plan);
   if (!isUuid(dayId)) return Response.json({ error: "Invalid day ID." }, { status: 400 });
