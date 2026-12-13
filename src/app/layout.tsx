@@ -14,7 +14,7 @@ const playfair = Playfair_Display({
 
 const description =
   "Ad-free, full-resolution photo chapters and simple planning tools for trips, celebrations, and special moments.";
-const title = "hiplah | Plan the moments. Keep the memories";
+const title = "hiplah | Plan the moments. Keep the memories.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(

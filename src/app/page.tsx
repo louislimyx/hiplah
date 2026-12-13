@@ -29,7 +29,10 @@ async function HomeContent() {
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
           <p className="chapter-kicker">YOUR MOMENTS, THOUGHTFULLY CURATED</p>
-          <h1 id="landing-title">Plan the moments. Keep the memories</h1>
+          <h1 id="landing-title">
+            <span className="block">Plan the moments</span>
+            <span className="block">Keep the memories</span>
+          </h1>
           <p>
             Ad-free, full-resolution photo chapters for trips, celebrations,
             and milestones. Map out the schedule, keep the photos crisp, and
