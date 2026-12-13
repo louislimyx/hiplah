@@ -4,11 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
-import { loadShareQrModal } from "@/lib/lazy-modals";
+import { loadChapterItineraryModal, loadShareQrModal } from "@/lib/lazy-modals";
 import { HEART_REACTION } from "@/lib/reactions";
+import type { PublicItinerary } from "@/lib/plan-types";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
+const ChapterItineraryModal = dynamic(loadChapterItineraryModal, { ssr: false });
 
 interface ChapterViewerProps {
   chapter: Chapter;
@@ -23,6 +25,7 @@ interface ChapterViewerProps {
     displayName: string | null;
     avatarUrl: string | null;
   } | null;
+  publicItinerary?: PublicItinerary | null;
 }
 
 type LiveReaction = {
@@ -171,6 +174,7 @@ export default function ChapterViewer({
   canDownload = true,
   shareToken = "",
   creatorProfile = null,
+  publicItinerary = null,
 }: ChapterViewerProps) {
   const downloadsAvailable = isOwner || canDownload;
   const availableSubchapters = chapter.subchapters?.filter(
@@ -210,6 +214,7 @@ export default function ChapterViewer({
   const [shareCopied, setShareCopied] = useState(false);
   const [shareQrUrl, setShareQrUrl] = useState("");
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [itineraryOpen, setItineraryOpen] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
   const initialFilmstripScroll = useRef(true);
@@ -377,6 +382,7 @@ export default function ChapterViewer({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (typeof event.key !== "string") return;
+      if (itineraryOpen) return;
 
       if (event.key === "Escape" && cinema) setCinema(false);
       if (event.key === "Escape") {
@@ -412,7 +418,7 @@ export default function ChapterViewer({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cinema, showNext, showPrevious]);
+  }, [cinema, itineraryOpen, showNext, showPrevious]);
 
   useEffect(() => {
     const strip = filmstripRef.current;
@@ -760,6 +766,15 @@ export default function ChapterViewer({
                 </div>
               )}
               <div className="portrait-actions">
+                {publicItinerary?.days.length ? (
+                  <button
+                    className="viewer-itinerary-button"
+                    type="button"
+                    onClick={() => setItineraryOpen(true)}
+                  >
+                    Itinerary
+                  </button>
+                ) : null}
                 {downloadsAvailable && (
                   <HdDownloadActions photo={activePhoto} />
                 )}
@@ -872,6 +887,15 @@ export default function ChapterViewer({
             >
               EXIF
             </button>
+            {publicItinerary?.days.length ? (
+              <button
+                className="viewer-itinerary-button"
+                type="button"
+                onClick={() => setItineraryOpen(true)}
+              >
+                Itinerary
+              </button>
+            ) : null}
             {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
             <button
               className="share-inline-button"
@@ -1071,6 +1095,17 @@ export default function ChapterViewer({
         title={chapter.title}
         linkCopied={shareLinkCopied}
       />
+      {publicItinerary && (
+        <ChapterItineraryModal
+          isOpen={itineraryOpen}
+          itinerary={publicItinerary}
+          onClose={() => setItineraryOpen(false)}
+          onViewDayPhotos={(subchapterId) => {
+            setItineraryOpen(false);
+            selectChapter(subchapterId);
+          }}
+        />
+      )}
     </main>
   );
 }

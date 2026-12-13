@@ -75,13 +75,26 @@ export async function GET(_request: Request, context: Context) {
   if (linkedPlanError) {
     return Response.json({ error: linkedPlanError.message }, { status: 500 });
   }
+  const { data: companionAuth, error: companionError } = await owned.supabase.rpc(
+    "get_trip_plan_companion_auth",
+    { p_share_token: owned.plan.share_token },
+  );
+  if (companionError) {
+    return Response.json({ error: companionError.message }, { status: 500 });
+  }
   const unavailableIds = new Set(
     (linkedPlans ?? [])
       .map((item) => item.chapter_id)
       .filter((value): value is string => Boolean(value)),
   );
   return Response.json({
-    plan: { ...owned.plan, linked_chapter: linkedChapter },
+    plan: {
+      ...owned.plan,
+      has_pin: Boolean(
+        companionAuth?.[0]?.pin_hash && companionAuth?.[0]?.pin_salt,
+      ),
+      linked_chapter: linkedChapter,
+    },
     days: contents.days.map((day) => ({
       ...day,
       linked_subchapter: day.linked_subchapter_id
@@ -120,7 +133,6 @@ export async function PATCH(request: Request, context: Context) {
     start_date?: string | null;
     end_date?: string | null;
     show_on_chapter?: boolean;
-    companion_enabled?: boolean;
     updated_at: string;
   } = { updated_at: new Date().toISOString() };
   if (input.title !== undefined) {
@@ -160,7 +172,6 @@ export async function PATCH(request: Request, context: Context) {
   }
   for (const [field, value] of [
     ["show_on_chapter", input.showOnChapter ?? input.show_on_chapter],
-    ["companion_enabled", input.companionEnabled ?? input.companion_enabled],
   ] as const) {
     if (value !== undefined) {
       if (typeof value !== "boolean") {

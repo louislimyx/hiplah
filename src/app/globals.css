@@ -7215,6 +7215,263 @@ a:focus-visible,
   .chapter-shell-portrait > .notes-sidebar {
     display: none;
   }
+
+  .plan-companion-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-companion-identity {
+    align-items: center;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .plan-companion-pin-row,
+  .plan-companion-link-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chapter-itinerary-modal {
+    width: 100%;
+    max-height: 94dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+  }
+}
+
+.viewer-itinerary-button {
+  min-height: 30px;
+  padding: 6px 10px;
+  border: 1px solid rgba(247, 246, 242, 0.2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.plan-unlock-shell {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: var(--charcoal);
+  color: var(--paper);
+}
+
+.plan-unlock-card {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 18px;
+  padding: 34px;
+  border: 1px solid rgba(232, 223, 200, 0.18);
+  background: #171717;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.plan-unlock-card h1 {
+  margin: 0;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: clamp(30px, 8vw, 44px);
+  font-weight: 400;
+  line-height: 1.02;
+}
+
+.plan-unlock-helper,
+.plan-companion-card > p {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.plan-companion-wordmark {
+  color: var(--paper);
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 30px;
+}
+
+.plan-companion-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-companion-header > div:not(.plan-companion-identity) {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.plan-companion-header strong {
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.plan-companion-header span:not(.plan-companion-wordmark) {
+  color: var(--paper-muted);
+  font-size: 10px;
+}
+
+.plan-companion-identity {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.plan-companion-identity button,
+.chapter-itinerary-modal > header button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
+  padding: 7px 12px;
+}
+
+.plan-companion-card {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid rgba(232, 223, 200, 0.16);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.plan-companion-card h3 {
+  margin: 5px 0 0;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 25px;
+  font-weight: 400;
+}
+
+.plan-companion-pin-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.plan-companion-link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.plan-companion-link-row code {
+  overflow: hidden;
+  color: var(--accent-bright);
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.plan-companion-link-row button,
+.plan-text-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent-bright);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+}
+
+.plan-inline-success {
+  color: var(--accent-bright) !important;
+}
+
+.plan-stop-added-by {
+  color: var(--paper-muted) !important;
+  font-size: 10px !important;
+}
+
+.chapter-itinerary-backdrop {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.72);
+}
+
+.chapter-itinerary-modal {
+  width: min(720px, 92vw);
+  height: 100%;
+  overflow: auto;
+  padding: 30px;
+  border-left: 1px solid rgba(232, 223, 200, 0.2);
+  background: #141414;
+  color: var(--paper);
+  box-shadow: -24px 0 80px rgba(0, 0, 0, 0.42);
+}
+
+.chapter-itinerary-modal > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 24px;
+}
+
+.chapter-itinerary-modal > header h2 {
+  margin: 4px 0 8px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: clamp(30px, 5vw, 52px);
+  font-weight: 400;
+}
+
+.chapter-itinerary-modal > header span,
+.chapter-itinerary-day-copy > span,
+.chapter-itinerary-day-copy > p {
+  color: var(--paper-muted);
+}
+
+.chapter-itinerary-day-copy {
+  padding: 34px 0 10px;
+}
+
+.chapter-itinerary-day-copy h3 {
+  margin: 6px 0 8px;
+  font-family: var(--font-serif, Georgia, serif);
+  font-size: 32px;
+  font-weight: 400;
+}
+
+.chapter-itinerary-day-copy .plan-primary-button {
+  margin-top: 18px;
+}
+
+@media (max-width: 390px) {
+  .plan-unlock-shell {
+    padding: 14px;
+  }
+
+  .plan-unlock-card,
+  .chapter-itinerary-modal {
+    box-sizing: border-box;
+    padding: 24px 18px;
+  }
+
+  .plan-companion-link-row {
+    overflow: hidden;
+  }
+
+  .chapter-itinerary-modal .plan-stop-card {
+    padding-right: 0;
+  }
 }
 
 .hd-download-desktop,

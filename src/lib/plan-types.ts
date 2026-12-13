@@ -1,7 +1,7 @@
 export type PlanChapterSummary = {
   id: string;
   title: string;
-  share_token: string;
+  share_token?: string;
   country?: string | null;
   category?: string | null;
   event_date?: string | null;
@@ -20,6 +20,7 @@ export type Plan = {
   show_on_chapter: boolean;
   companion_enabled: boolean;
   pin_version: number;
+  has_pin?: boolean;
   created_at: string;
   updated_at: string;
   day_count?: number;
@@ -66,4 +67,33 @@ export type PlanDetail = {
   days: PlanDay[];
   stops: PlanStop[];
   unlinkedChapters: PlanChapterSummary[];
+};
+
+export type PublicPlanStop = Pick<
+  PlanStop,
+  | "id"
+  | "start_time"
+  | "title"
+  | "address"
+  | "map_url"
+  | "drive_duration"
+  | "notes"
+  | "backup_option"
+  | "added_by"
+  | "sort_order"
+>;
+
+export type PublicPlanDay = Pick<
+  PlanDay,
+  "id" | "day_number" | "plan_date" | "title" | "summary" | "linked_subchapter_id"
+> & {
+  stops: PublicPlanStop[];
+};
+
+export type PublicItinerary = {
+  title: string;
+  country: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  days: PublicPlanDay[];
 };

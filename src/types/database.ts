@@ -515,6 +515,100 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      get_trip_plan_companion_auth: {
+        Args: { p_share_token: string };
+        Returns: Array<{
+          id: string;
+          title: string;
+          companion_enabled: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+        }>;
+      };
+      owner_set_trip_plan_companion: {
+        Args: {
+          p_plan_id: string;
+          p_companion_enabled: boolean;
+          p_pin_hash?: string | null;
+          p_pin_salt?: string | null;
+          p_share_token?: string | null;
+        };
+        Returns: Array<{
+          share_token: string;
+          companion_enabled: boolean;
+          has_pin: boolean;
+          pin_version: number;
+        }>;
+      };
+      get_trip_plan_companion_details: {
+        Args: { p_plan_id: string };
+        Returns: Json;
+      };
+      companion_add_trip_plan_day: {
+        Args: {
+          p_plan_id: string;
+          p_title?: string | null;
+          p_plan_date?: string | null;
+          p_summary?: string | null;
+        };
+        Returns: Json;
+      };
+      companion_update_trip_plan_day: {
+        Args: {
+          p_plan_id: string;
+          p_day_id: string;
+          p_title: string;
+          p_plan_date: string | null;
+          p_summary: string | null;
+        };
+        Returns: Json;
+      };
+      companion_add_trip_plan_stop: {
+        Args: {
+          p_plan_id: string;
+          p_day_id: string;
+          p_start_time: string | null;
+          p_title: string;
+          p_address: string | null;
+          p_map_url: string | null;
+          p_drive_duration: string | null;
+          p_notes: string | null;
+          p_backup_option: string | null;
+          p_added_by: string;
+        };
+        Returns: Json;
+      };
+      companion_update_trip_plan_stop: {
+        Args: {
+          p_plan_id: string;
+          p_stop_id: string;
+          p_start_time: string | null;
+          p_title: string;
+          p_address: string | null;
+          p_map_url: string | null;
+          p_drive_duration: string | null;
+          p_notes: string | null;
+          p_backup_option: string | null;
+        };
+        Returns: Json;
+      };
+      companion_delete_trip_plan_stop: {
+        Args: { p_plan_id: string; p_stop_id: string };
+        Returns: boolean;
+      };
+      companion_reorder_trip_plan_stops: {
+        Args: {
+          p_plan_id: string;
+          p_day_id: string;
+          p_ordered_stop_ids: string[];
+        };
+        Returns: boolean;
+      };
+      get_public_chapter_trip_plan: {
+        Args: { p_chapter_id: string };
+        Returns: Json;
+      };
       increment_chapter_view_count: {
         Args: { target_chapter_id: string };
         Returns: undefined;

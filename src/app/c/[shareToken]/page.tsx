@@ -15,6 +15,7 @@ import { generateMediaUrl } from "@/lib/r2";
 import { HEART_REACTION } from "@/lib/reactions";
 import { createClient, getCachedUser } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
+import type { PublicItinerary } from "@/lib/plan-types";
 import type { Database } from "@/types/database";
 import { isLinkAccessible } from "@/lib/visibility";
 
@@ -134,11 +135,13 @@ async function SharedChapterContent({
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
 
   let effectiveAllowDownloads = Boolean(chapterRow.allow_downloads);
+  let topLevelChapterId = chapterRow.id;
   let parentRow: Pick<
     ChapterRow,
     "id" | "title" | "share_token" | "visibility" | "owner_id" | "allow_downloads"
   > | null = null;
   if (chapterRow.parent_chapter_id) {
+    topLevelChapterId = chapterRow.parent_chapter_id;
     const { data: parent, error: parentError } = await supabase
       .from("chapters")
       .select(
@@ -154,6 +157,47 @@ async function SharedChapterContent({
   }
   const isOwner = chapterRow.owner_id === user?.id;
   const canDownload = isOwner || effectiveAllowDownloads;
+  const { data: itineraryData, error: itineraryError } = await supabase.rpc(
+    "get_public_chapter_trip_plan",
+    { p_chapter_id: topLevelChapterId },
+  );
+  if (itineraryError) {
+    throw new Error(`Unable to load itinerary: ${itineraryError.message}`);
+  }
+  let publicItinerary = itineraryData as unknown as PublicItinerary | null;
+  if (publicItinerary?.days.length) {
+    const visibleSubchapterIds = new Set(
+      (subchapterRows ?? []).map((subchapter) => subchapter.id),
+    );
+    if (chapterRow.parent_chapter_id) {
+      const { data: visibleSiblings, error: siblingError } = await supabase
+        .from("chapters")
+        .select("id, visibility, owner_id")
+        .eq("parent_chapter_id", topLevelChapterId);
+      if (siblingError) {
+        throw new Error(`Unable to load itinerary chapters: ${siblingError.message}`);
+      }
+      for (const sibling of visibleSiblings ?? []) {
+        if (
+          isLinkAccessible(sibling.visibility) ||
+          sibling.owner_id === user?.id
+        ) {
+          visibleSubchapterIds.add(sibling.id);
+        }
+      }
+    }
+    publicItinerary = {
+      ...publicItinerary,
+      days: publicItinerary.days.map((day) => ({
+        ...day,
+        linked_subchapter_id:
+          day.linked_subchapter_id &&
+          visibleSubchapterIds.has(day.linked_subchapter_id)
+            ? day.linked_subchapter_id
+            : null,
+      })),
+    };
+  }
 
   const viewerChapter = await toViewerChapter(
     chapterRow,
@@ -212,6 +256,7 @@ async function SharedChapterContent({
           canDownload={canDownload}
           shareToken={shareToken}
           creatorProfile={creatorProfile}
+          publicItinerary={publicItinerary}
         />
       )}
     </>

@@ -44,6 +44,10 @@ export default function TripPlanWorkspace({
   email,
   favoriteCountries,
   readOnly = false,
+  companionMode = false,
+  companionName = "",
+  onLock,
+  apiBase,
 }: {
   planId: string;
   initialDetail?: PlanDetail;
@@ -53,8 +57,13 @@ export default function TripPlanWorkspace({
   email: string | null;
   favoriteCountries: string[];
   readOnly?: boolean;
+  companionMode?: boolean;
+  companionName?: string;
+  onLock?: () => void;
+  apiBase?: string;
 }) {
   const router = useRouter();
+  const baseApi = apiBase ?? `/api/plans/${planId}`;
   const [detail, setDetail] = useState<PlanDetail | null>(initialDetail ?? null);
   const [activeDayId, setActiveDayId] = useState(initialDetail?.days[0]?.id ?? "");
   const [loading, setLoading] = useState(!initialDetail);
@@ -68,7 +77,7 @@ export default function TripPlanWorkspace({
   const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
 
   async function reload() {
-    const response = await fetch(`/api/plans/${planId}`);
+    const response = await fetch(baseApi);
     const payload = (await response.json()) as PlanDetail & { error?: string };
     if (!response.ok || !payload.plan) {
       throw new Error(payload.error ?? "Unable to load this plan.");
@@ -130,7 +139,7 @@ export default function TripPlanWorkspace({
 
   async function savePlan(nextPlan: Partial<Plan>) {
     try {
-      await action(`/api/plans/${planId}`, "PATCH", nextPlan);
+      await action(baseApi, "PATCH", nextPlan);
       await reload();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Unable to save plan.");
@@ -149,7 +158,7 @@ export default function TripPlanWorkspace({
 
   async function saveDay(dayId: string, patch: Pick<PlanDay, "title" | "plan_date" | "summary">) {
     try {
-      await action(`/api/plans/${planId}/days/${dayId}`, "PATCH", patch);
+      await action(`${baseApi}/days/${dayId}`, "PATCH", patch);
       await reload();
     } catch (dayError) {
       setError(dayError instanceof Error ? dayError.message : "Unable to save day.");
@@ -159,7 +168,7 @@ export default function TripPlanWorkspace({
   async function addDay() {
     try {
       const payload = await action<{ day: PlanDay }>(
-        `/api/plans/${planId}/days`,
+        `${baseApi}/days`,
         "POST",
         {},
       );
@@ -202,10 +211,10 @@ export default function TripPlanWorkspace({
     }
     try {
       if (stopEditor?.stop) {
-        await action(`/api/plans/${planId}/stops/${stopEditor.stop.id}`, "PATCH", stopDraft);
+        await action(`${baseApi}/stops/${stopEditor.stop.id}`, "PATCH", stopDraft);
       } else {
         await action(
-          `/api/plans/${planId}/days/${activeDay.id}/stops`,
+          `${baseApi}/days/${activeDay.id}/stops`,
           "POST",
           stopDraft,
         );
@@ -230,7 +239,7 @@ export default function TripPlanWorkspace({
     [reordered[index], reordered[next]] = [reordered[next], reordered[index]];
     try {
       await action(
-        `/api/plans/${planId}/days/${stop.day_id}/stops/reorder`,
+        `${baseApi}/days/${stop.day_id}/stops/reorder`,
         "PATCH",
         { orderedStopIds: reordered.map((item) => item.id) },
       );
@@ -243,12 +252,14 @@ export default function TripPlanWorkspace({
   if (loading || !detail) {
     return (
       <main className="plan-shell">
-        <PlanDashboardHeader
-          displayName={displayName}
-          username={username}
-          avatarUrl={avatarUrl}
-          email={email}
-        />
+        {!companionMode && (
+          <PlanDashboardHeader
+            displayName={displayName}
+            username={username}
+            avatarUrl={avatarUrl}
+            email={email}
+          />
+        )}
         <section className="plan-loading-state">
           <p>{error || "Opening your plan..."}</p>
           {error && <Link href="/dashboard/plans">Back to all plans</Link>}
@@ -262,19 +273,39 @@ export default function TripPlanWorkspace({
 
   return (
     <main className="plan-shell">
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-      />
+      {!companionMode ? (
+        <PlanDashboardHeader
+          displayName={displayName}
+          username={username}
+          avatarUrl={avatarUrl}
+          email={email}
+        />
+      ) : (
+        <header className="plan-companion-header">
+          <span className="plan-companion-wordmark">hiplah</span>
+          <div>
+            <strong>{plan.title}</strong>
+            <span>
+              {[plan.country, formatDateRange(plan.start_date, plan.end_date, "Dates not set")]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+          <div className="plan-companion-identity">
+            <span>Editing as {companionName || "Guest"}</span>
+            <button type="button" onClick={onLock}>Lock</button>
+          </div>
+        </header>
+      )}
 
-      <div className="plan-workspace-topline">
-        <Link href="/dashboard/plans">← All Plans</Link>
-        <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>
-      </div>
+      {!companionMode && (
+        <div className="plan-workspace-topline">
+          <Link href="/dashboard/plans">← All Plans</Link>
+          <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>
+        </div>
+      )}
 
-      {!readOnly && (
+      {!readOnly && !companionMode && (
         <PlanMetaEditor
           plan={plan}
           favoriteCountries={favoriteCountries}
@@ -282,7 +313,7 @@ export default function TripPlanWorkspace({
           onSave={savePlan}
         />
       )}
-      {readOnly && (
+      {(readOnly || companionMode) && (
         <section className="plan-readonly-title">
           <p className="plan-kicker">{plan.country || "Trip itinerary"}</p>
           <h1>{plan.title}</h1>
@@ -290,7 +321,7 @@ export default function TripPlanWorkspace({
         </section>
       )}
 
-      <section className={`plan-link-bar ${plan.linked_chapter ? "is-linked" : ""}`}>
+      {!companionMode && <section className={`plan-link-bar ${plan.linked_chapter ? "is-linked" : ""}`}>
         {plan.linked_chapter ? (
           <>
             <div>
@@ -356,7 +387,7 @@ export default function TripPlanWorkspace({
             )}
           </>
         )}
-      </section>
+      </section>}
 
       <TripDaySwitcher
         days={detail.days}
@@ -376,6 +407,8 @@ export default function TripPlanWorkspace({
             onDelete={() => void deleteDay(activeDay.id)}
             onCreateSubchapter={() => void generateSubchapters(activeDay.id)}
             working={working}
+            canDeleteDay={!companionMode}
+            showOwnerActions={!companionMode}
           />
           <TripStopTimeline
             stops={activeStops}
@@ -387,7 +420,7 @@ export default function TripPlanWorkspace({
             }}
             onDelete={async (stop) => {
               try {
-                await action(`/api/plans/${planId}/stops/${stop.id}`, "DELETE");
+                await action(`${baseApi}/stops/${stop.id}`, "DELETE");
                 await reload();
               } catch (stopError) {
                 setError(
@@ -408,12 +441,13 @@ export default function TripPlanWorkspace({
         </section>
       )}
 
-      {!readOnly && (
+      {!readOnly && !companionMode && (
         <section className="plan-settings">
           <div>
             <p className="plan-kicker">PLAN SETTINGS</p>
             <h2>Visibility and cleanup</h2>
           </div>
+          <CompanionAccessCard plan={plan} onSaved={reload} disabled={working} />
           <label className="plan-field">
             <span>Itinerary on chapter</span>
             <select
@@ -677,6 +711,8 @@ function ActiveDayEditor({
   onSave,
   onDelete,
   onCreateSubchapter,
+  canDeleteDay = true,
+  showOwnerActions = true,
 }: {
   day: PlanDay;
   plan: Plan;
@@ -685,6 +721,8 @@ function ActiveDayEditor({
   onSave: (patch: Pick<PlanDay, "title" | "plan_date" | "summary">) => void;
   onDelete: () => void;
   onCreateSubchapter: () => void;
+  canDeleteDay?: boolean;
+  showOwnerActions?: boolean;
 }) {
   const [title, setTitle] = useState(day.title);
   const [summary, setSummary] = useState(day.summary ?? "");
@@ -744,7 +782,7 @@ function ActiveDayEditor({
       ) : (
         day.summary && <p className="plan-day-summary">{day.summary}</p>
       )}
-      <div className="plan-subchapter-action">
+      {showOwnerActions && <div className="plan-subchapter-action">
         {day.linked_subchapter ? (
           <Link
             className="plan-linked-pill"
@@ -759,12 +797,12 @@ function ActiveDayEditor({
         ) : (
           <span>Link a chapter to generate subchapters.</span>
         )}
-        {!readOnly && (
+        {!readOnly && canDeleteDay && (
           <button className="plan-delete-day" type="button" onClick={onDelete}>
             Delete day
           </button>
         )}
-      </div>
+      </div>}
     </section>
   );
 }
@@ -811,6 +849,9 @@ export function TripStopTimeline({
               </div>
               <div className="plan-stop-content">
                 <h3>{stop.title}</h3>
+                {stop.added_by && (
+                  <p className="plan-stop-added-by">Added by {stop.added_by}</p>
+                )}
                 {stop.address && (
                   <p className="plan-stop-address">
                     {stop.address}
@@ -888,4 +929,145 @@ function formatShortDate(value: string | null) {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${value}T00:00:00Z`));
+}
+
+function CompanionAccessCard({
+  plan,
+  onSaved,
+  disabled,
+}: {
+  plan: Plan;
+  onSaved: () => Promise<void>;
+  disabled: boolean;
+}) {
+  const [enabled, setEnabled] = useState(plan.companion_enabled);
+  const [hasPin, setHasPin] = useState(Boolean(plan.has_pin));
+  const [pin, setPin] = useState("");
+  const [working, setWorking] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [resetConfirm, setResetConfirm] = useState(false);
+
+  async function update(body: Record<string, unknown>) {
+    setWorking(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/plans/${plan.id}/companion`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        companion_enabled?: boolean;
+        has_pin?: boolean;
+        share_token?: string;
+      };
+      if (!response.ok) throw new Error(payload.error ?? "Unable to save companion access.");
+      setEnabled(Boolean(payload.companion_enabled));
+      setHasPin(Boolean(payload.has_pin));
+      setPin("");
+      setResetConfirm(false);
+      setMessage("Companion access saved.");
+      await onSaved();
+    } catch (updateError) {
+      setError(
+        updateError instanceof Error
+          ? updateError.message
+          : "Unable to save companion access.",
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function copyLink() {
+    if (!plan.share_token) return;
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/plan/${encodeURIComponent(plan.share_token)}`,
+      );
+      setMessage("Companion link copied.");
+    } catch {
+      setError("Copy failed. Select and copy the link manually.");
+    }
+  }
+
+  return (
+    <div className="plan-companion-card">
+      <div>
+        <p className="plan-kicker">COMPANION ACCESS</p>
+        <h3>Plan together</h3>
+      </div>
+      <label className="plan-field">
+        <span>Access</span>
+        <select
+          value={enabled ? "enabled" : "disabled"}
+          disabled={disabled || working}
+          onChange={(event) => {
+            const nextEnabled = event.target.value === "enabled";
+            if (nextEnabled && !hasPin) {
+              setError("Set a PIN before enabling companion access.");
+              return;
+            }
+            void update({ enabled: nextEnabled });
+          }}
+        >
+          <option value="disabled">Disabled</option>
+          <option value="enabled">Enabled with PIN</option>
+        </select>
+      </label>
+      <div className="plan-companion-pin-row">
+        <label className="plan-field">
+          <span>Trip PIN</span>
+          <input
+            type="password"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            minLength={4}
+            maxLength={8}
+            value={pin}
+            onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 8))}
+            placeholder="4 to 8 digits"
+            autoComplete="new-password"
+          />
+        </label>
+        <button
+          className="plan-primary-button"
+          type="button"
+          disabled={disabled || working || pin.length < 4}
+          onClick={() => void update({ enabled, pin })}
+        >
+          {hasPin ? "Update PIN" : "Set PIN"}
+        </button>
+      </div>
+      {enabled && plan.share_token && (
+        <div className="plan-companion-link-row">
+          <code>/plan/{plan.share_token}</code>
+          <button type="button" onClick={() => void copyLink()}>Copy Companion Link</button>
+        </div>
+      )}
+      <p>Friends with this link and PIN can view the itinerary and add or edit stops without an account.</p>
+      {enabled && (
+        !resetConfirm ? (
+          <button
+            className="plan-text-button"
+            type="button"
+            onClick={() => setResetConfirm(true)}
+          >
+            Reset Link
+          </button>
+        ) : (
+          <div className="plan-inline-confirm">
+            <span>The old companion link will stop working.</span>
+            <button type="button" onClick={() => void update({ enabled, regenerateToken: true })}>Reset</button>
+            <button type="button" onClick={() => setResetConfirm(false)}>Cancel</button>
+          </div>
+        )
+      )}
+      {message && <p className="plan-inline-success" role="status">{message}</p>}
+      {error && <p className="plan-error" role="alert">{error}</p>}
+    </div>
+  );
 }
