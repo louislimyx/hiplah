@@ -22,7 +22,7 @@ import { isLinkAccessible } from "@/lib/visibility";
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Omit<
   Database["public"]["Tables"]["photos"]["Row"],
-  "file_size_bytes"
+  "file_size_bytes" | "file_hash" | "original_filename"
 >;
 
 export async function generateMetadata({

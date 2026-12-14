@@ -327,6 +327,8 @@ export type Database = {
           thumb_key: string | null;
           is_cover: boolean;
           file_size_bytes: number | null;
+          file_hash: string | null;
+          original_filename: string | null;
           alt: string;
           aspect_ratio: string;
           orientation: "landscape" | "portrait";
@@ -348,6 +350,8 @@ export type Database = {
           thumb_key?: string | null;
           is_cover?: boolean;
           file_size_bytes?: number | null;
+          file_hash?: string | null;
+          original_filename?: string | null;
           alt?: string;
           aspect_ratio?: string;
           orientation?: "landscape" | "portrait";
@@ -368,6 +372,8 @@ export type Database = {
           thumb_key?: string | null;
           is_cover?: boolean;
           file_size_bytes?: number | null;
+          file_hash?: string | null;
+          original_filename?: string | null;
           alt?: string;
           aspect_ratio?: string;
           orientation?: "landscape" | "portrait";

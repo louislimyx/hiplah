@@ -27,7 +27,11 @@ import { loadShareQrModal } from "@/lib/lazy-modals";
 import type { Plan } from "@/lib/plan-types";
 import WorkspaceMenu from "@/components/WorkspaceMenu";
 import ProfileMenu from "@/components/ProfileMenu";
+import DuplicateUploadModal, {
+  type DuplicateUploadCandidate,
+} from "@/components/DuplicateUploadModal";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
+import FailedUploadsPanel, { type FailedUpload } from "./FailedUploadsPanel";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 
@@ -42,6 +46,9 @@ export type BuilderPhoto = Pick<
   | "display_key"
   | "thumb_key"
   | "is_cover"
+  | "file_size_bytes"
+  | "file_hash"
+  | "original_filename"
   | "alt"
   | "aspect_ratio"
   | "orientation"
@@ -62,6 +69,24 @@ type CompletedUpload = {
   fallbackTakenAt: string;
   originalName: string;
   selectionIndex: number;
+  selectionId: string;
+};
+
+type PendingUpload = {
+  id: string;
+  file: File;
+  uploadFileName: string;
+  fileHash: string | null;
+  lastModified: number;
+  selectionIndex: number;
+  targetChapterId: string;
+};
+
+type PendingUploadSelection = {
+  items: PendingUpload[];
+  duplicates: DuplicateUploadCandidate[];
+  isParentTarget: boolean;
+  targetChapterId: string;
 };
 
 type ChapterDetails = {
@@ -126,6 +151,11 @@ export default function ChapterBuilder({
   const [subchapterUploads, setSubchapterUploads] = useState<
     Record<string, UploadStatus[]>
   >({});
+  const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
+  const [pendingUploadSelection, setPendingUploadSelection] =
+    useState<PendingUploadSelection | null>(null);
+  const failedPreviewUrls = useRef(new Set<string>());
+  const parentPhotosRef = useRef(parentPhotos);
   const [actionError, setActionError] = useState("");
   const [reordering, setReordering] = useState(false);
   const [sortingPhotos, setSortingPhotos] = useState(false);
@@ -137,6 +167,7 @@ export default function ChapterBuilder({
   const [chapterShareToken, setChapterShareToken] = useState(chapter.share_token);
   const [isDraft, setIsDraft] = useState(draft);
   const [subchapters, setSubchapters] = useState(initialSubchapters);
+  const subchaptersRef = useRef(subchapters);
   const [selectedSubchapterId, setSelectedSubchapterId] = useState<string | null>(
     initialSection ?? initialSubchapters[0]?.id ?? null,
   );
@@ -173,6 +204,22 @@ export default function ChapterBuilder({
     city: "",
     category: "",
   });
+
+  useEffect(() => {
+    parentPhotosRef.current = parentPhotos;
+  }, [parentPhotos]);
+
+  useEffect(() => {
+    subchaptersRef.current = subchapters;
+  }, [subchapters]);
+
+  useEffect(() => {
+    const previewUrls = failedPreviewUrls.current;
+    return () => {
+      previewUrls.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!draft || draftDateDefaultsApplied.current) return;
@@ -409,10 +456,15 @@ export default function ChapterBuilder({
       setActionError("Upload chapter not found.");
       return;
     }
-    const targetCount = isParentTarget
-      ? parentPhotos.length
-      : targetSubchapter?.photos.length ?? 0;
-    if (targetCount >= MAX_PHOTOS_PER_CHAPTER) {
+    const targetPhotos = isParentTarget
+      ? parentPhotosRef.current
+      : targetSubchapter?.photos ?? [];
+    const queuedCount = isParentTarget
+      ? parentUploads.length
+      : subchapterUploads[targetChapterId]?.length ?? 0;
+    const remainingSlots =
+      MAX_PHOTOS_PER_CHAPTER - targetPhotos.length - queuedCount;
+    if (remainingSlots <= 0) {
       setActionError(
         `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
       );
@@ -429,175 +481,366 @@ export default function ChapterBuilder({
         return;
       }
     }
-    const imageFiles = files.filter((file) => file.size > 0);
+    const eligibleFiles = files.filter((file) => file.size > 0);
+    const imageFiles = eligibleFiles.slice(0, remainingSlots);
     if (imageFiles.length === 0) return;
-    setActionError("");
+    if (imageFiles.length < eligibleFiles.length) {
+      setActionError(
+        `Only ${remainingSlots} ${remainingSlots === 1 ? "photo can" : "photos can"} be added to this chapter.`,
+      );
+    } else {
+      setActionError("");
+    }
 
-    const initialUploads = imageFiles.map<UploadStatus>((file) => ({
-      id: crypto.randomUUID(),
-      name: file.name,
-      progress: 0,
-      stage: "queued",
-    }));
-    appendUploads(
-      isParentTarget,
-      resolvedTargetChapterId,
-      initialUploads,
+    const items = await Promise.all(
+      imageFiles.map(async (file, selectionIndex): Promise<PendingUpload> => ({
+        id: crypto.randomUUID(),
+        file,
+        uploadFileName: file.name,
+        fileHash: await hashFile(file),
+        lastModified: file.lastModified,
+        selectionIndex,
+        targetChapterId: resolvedTargetChapterId,
+      })),
     );
-
-    const preparedFiles: {
-      file: File;
-      uploadId: string;
-      selectionIndex: number;
-      fallbackTakenAt: string;
-      originalName: string;
-    }[] = [];
-    for (const [index, file] of imageFiles.entries()) {
-      const uploadId = initialUploads[index].id;
-      let preparedFile = file;
-      if (isHeicFile(file)) {
-        updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-          stage: "converting",
-        });
-        try {
-          preparedFile = await convertHeicToJpeg(file);
-          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-            name: preparedFile.name,
-            stage: "queued",
-            message: undefined,
-          });
-        } catch (error) {
-          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-            stage: "error",
-            message:
-              error instanceof Error ? error.message : "Could not convert HEIC file.",
-          });
-          continue;
+    const occupiedNames = new Set(
+      [
+        ...targetPhotos.map((photo) => photo.original_filename),
+        ...items.map((item) => item.file.name),
+      ]
+        .filter((name): name is string => Boolean(name))
+        .map(normalizeFilename),
+    );
+    const duplicates: DuplicateUploadCandidate[] = [];
+    const finalItems = items.map((item) => {
+      const matchingPhoto = targetPhotos.find((photo) => {
+        if (item.fileHash && photo.file_hash === item.fileHash) return true;
+        if (!photo.file_hash) {
+          return (
+            normalizeFilename(photo.original_filename ?? "") ===
+            normalizeFilename(item.file.name)
+          );
         }
-      }
-      preparedFiles.push({
-        file: preparedFile,
-        uploadId,
-        selectionIndex: index,
-        fallbackTakenAt: new Date(file.lastModified).toISOString(),
-        originalName: file.name,
+        return (
+          !item.fileHash &&
+          photo.original_filename &&
+          normalizeFilename(photo.original_filename) ===
+            normalizeFilename(item.file.name) &&
+          photo.file_size_bytes === item.file.size
+        );
       });
+      const matchingItem = items
+        .slice(0, item.selectionIndex)
+        .find(
+          (earlier) =>
+            (item.fileHash !== null && earlier.fileHash === item.fileHash) ||
+            (normalizeFilename(earlier.file.name) ===
+              normalizeFilename(item.file.name) &&
+              earlier.file.size === item.file.size),
+        );
+      if (!matchingPhoto && !matchingItem) return item;
+
+      const uploadFileName = createCopyFilename(item.file.name, occupiedNames);
+      occupiedNames.add(normalizeFilename(uploadFileName));
+      duplicates.push({
+        id: item.id,
+        file: item.file,
+        uploadFileName,
+        exactHashMatch: Boolean(
+          matchingPhoto?.file_hash &&
+            item.fileHash &&
+            matchingPhoto.file_hash === item.fileHash,
+        ),
+        existingPhoto: matchingPhoto
+          ? {
+              position:
+                targetPhotos.findIndex((photo) => photo.id === matchingPhoto.id) + 1,
+              filename: matchingPhoto.original_filename,
+              thumbnailUrl: matchingPhoto.thumbUrl,
+            }
+          : undefined,
+        earlierFile: matchingItem
+          ? {
+              file: matchingItem.file,
+              label: "Earlier selection",
+            }
+          : undefined,
+      });
+      return { ...item, uploadFileName };
+    });
+
+    if (duplicates.length > 0) {
+      setPendingUploadSelection({
+        items: finalItems,
+        duplicates,
+        isParentTarget,
+        targetChapterId: resolvedTargetChapterId,
+      });
+      return;
+    }
+    await runUploadBatch(finalItems, isParentTarget, resolvedTargetChapterId);
+  }
+
+  async function runUploadBatch(
+    items: PendingUpload[],
+    isParentTarget: boolean,
+    targetChapterId: string,
+    retry = false,
+  ) {
+    if (!retry) {
+      appendUploads(
+        isParentTarget,
+        targetChapterId,
+        items.map<UploadStatus>((item) => ({
+          id: item.id,
+          name: item.uploadFileName,
+          progress: 0,
+          stage: "queued",
+        })),
+      );
     }
 
     const completedPhotos = (
       await Promise.all(
-      preparedFiles.map(async ({
-        file,
-        uploadId,
-        selectionIndex,
-        fallbackTakenAt,
-        originalName,
-      }) => {
-        updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-          stage: "uploading",
-          message: undefined,
-        });
-        try {
-          const presignResponse = await fetch("/api/uploads/presign", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              targetChapterId: resolvedTargetChapterId,
-              filename: file.name,
-              contentType: file.type,
-              fileSize: file.size,
-            }),
-          });
-          if (!presignResponse.ok) {
-            throw new Error(await responseError(presignResponse));
-          }
-          const { uploadUrl, originalKey } = (await presignResponse.json()) as {
-            uploadUrl: string;
-            originalKey: string;
-          };
-
-          await putWithProgress(uploadUrl, file, (progress) => {
-            updateUpload(
-              isParentTarget,
-              resolvedTargetChapterId,
-              uploadId,
-              { progress },
-            );
-          });
-          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-            progress: 100,
-            stage: "processing",
-          });
-
-          const processResponse = await fetch("/api/uploads/process", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              targetChapterId: resolvedTargetChapterId,
-              originalKey,
-              fallbackTakenAt,
-            }),
-          });
-          if (!processResponse.ok) {
-            throw new Error(await responseError(processResponse));
-          }
-          const payload = (await processResponse.json()) as {
-            photo?: BuilderPhoto;
-            takenAt?: string | null;
-            fallbackTakenAt?: string | null;
-          };
-          if (payload.photo) {
-            const createdPhoto = payload.photo;
-            updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-              stage: "complete",
-              message: "Added to chapter",
+        items.map(async (item) => {
+          try {
+            return await uploadItem(item, (patch) => {
+              if (!retry) {
+                updateUpload(
+                  isParentTarget,
+                  targetChapterId,
+                  item.id,
+                  patch,
+                );
+              }
             });
-            window.setTimeout(() => {
-              removeUpload(
-                isParentTarget,
-                resolvedTargetChapterId,
-                uploadId,
-              );
-            }, 2200);
-            return {
-              photo: createdPhoto,
-              takenAt: payload.takenAt ?? createdPhoto.taken_at,
-              fallbackTakenAt: payload.fallbackTakenAt ?? fallbackTakenAt,
-              originalName,
-              selectionIndex,
-            };
+          } catch (error) {
+            const errorMessage = uploadErrorMessage(error);
+            if (retry) {
+              updateFailedUpload(item.id, {
+                errorMessage,
+                retrying: false,
+              });
+            } else {
+              preserveFailedUpload(item, errorMessage);
+              removeUpload(isParentTarget, targetChapterId, item.id);
+            }
+            return null;
           }
-        } catch (error) {
-          updateUpload(isParentTarget, resolvedTargetChapterId, uploadId, {
-            stage: "error",
-            message: error instanceof Error ? error.message : "Upload failed.",
-          });
-        }
-        return null;
-      }),
-    )).filter((item): item is CompletedUpload => item !== null);
+        }),
+      )
+    ).filter((item): item is CompletedUpload => item !== null);
 
     if (completedPhotos.length > 0) {
       const sortedBatch = completedPhotos.sort(compareCompletedUploads);
-      const newPhotos = sortedBatch.map((item) => item.photo);
-      if (isParentTarget) {
-        const nextPhotos = [...parentPhotos, ...newPhotos];
-        await persistOrder(nextPhotos);
-      } else {
-        const nextPhotos = [
-          ...(targetSubchapter?.photos ?? []),
-          ...newPhotos,
-        ];
-        const persisted = await persistSubchapterOrder(
-          resolvedTargetChapterId,
-          nextPhotos,
-        );
-        if (!persisted) {
-          setActionError("Photos uploaded but their new order could not be saved.");
+      for (const completed of completedPhotos) {
+        if (retry) {
+          dismissFailedUpload(completed.selectionId);
+        } else {
+          updateUpload(isParentTarget, targetChapterId, completed.selectionId, {
+            stage: "complete",
+            progress: 100,
+            message: "Added to chapter",
+          });
+          window.setTimeout(
+            () =>
+              removeUpload(
+                isParentTarget,
+                targetChapterId,
+                completed.selectionId,
+              ),
+            2200,
+          );
         }
+      }
+      const existingPhotos = isParentTarget
+        ? parentPhotosRef.current
+        : subchaptersRef.current.find(
+            (subchapter) => subchapter.id === targetChapterId,
+          )?.photos ?? [];
+      const nextPhotos = [
+        ...existingPhotos,
+        ...sortedBatch.map((item) => item.photo),
+      ];
+      const persisted = isParentTarget
+        ? await persistOrder(nextPhotos)
+        : await persistSubchapterOrder(targetChapterId, nextPhotos);
+      if (!persisted) {
+        setActionError("Photos uploaded but their new order could not be saved.");
       }
     }
     router.refresh();
+  }
+
+  async function uploadItem(
+    item: PendingUpload,
+    onProgress: (patch: Partial<UploadStatus>) => void,
+  ): Promise<CompletedUpload> {
+    let uploadFile = item.file;
+    if (isHeicFile(item.file)) {
+      onProgress({ stage: "converting", message: undefined });
+      uploadFile = await convertHeicToJpeg(item.file);
+    }
+    onProgress({
+      name: item.uploadFileName,
+      stage: "uploading",
+      progress: 0,
+      message: undefined,
+    });
+    const presignResponse = await fetchWithTimeout(
+      "/api/uploads/presign",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetChapterId: item.targetChapterId,
+          filename: item.uploadFileName,
+          contentType: uploadFile.type,
+          fileSize: uploadFile.size,
+        }),
+      },
+      45_000,
+    );
+    if (!presignResponse.ok) {
+      throw new UploadHttpError(
+        await responseError(presignResponse),
+        presignResponse.status,
+      );
+    }
+    const { uploadUrl, originalKey } = (await presignResponse.json()) as {
+      uploadUrl: string;
+      originalKey: string;
+    };
+    await putWithProgress(uploadUrl, uploadFile, (progress) =>
+      onProgress({ progress }),
+    );
+    onProgress({ progress: 100, stage: "processing" });
+    const processResponse = await fetchWithTimeout(
+      "/api/uploads/process",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetChapterId: item.targetChapterId,
+          originalKey,
+          fallbackTakenAt: new Date(item.lastModified).toISOString(),
+          fileHash: item.fileHash,
+          originalFilename: item.uploadFileName,
+        }),
+      },
+      120_000,
+    );
+    if (!processResponse.ok) {
+      throw new UploadHttpError(
+        await responseError(processResponse),
+        processResponse.status,
+      );
+    }
+    const payload = (await processResponse.json()) as {
+      photo?: BuilderPhoto;
+      takenAt?: string | null;
+      fallbackTakenAt?: string | null;
+    };
+    if (!payload.photo) throw new Error("The server did not return the photo.");
+    return {
+      photo: payload.photo,
+      takenAt: payload.takenAt ?? payload.photo.taken_at,
+      fallbackTakenAt:
+        payload.fallbackTakenAt ?? new Date(item.lastModified).toISOString(),
+      originalName: item.uploadFileName,
+      selectionIndex: item.selectionIndex,
+      selectionId: item.id,
+    };
+  }
+
+  function preserveFailedUpload(item: PendingUpload, errorMessage: string) {
+    const previewUrl = URL.createObjectURL(item.file);
+    failedPreviewUrls.current.add(previewUrl);
+    const failed: FailedUpload = {
+      ...item,
+      previewUrl,
+      errorMessage,
+      retrying: false,
+    };
+    setFailedUploads((current) => [
+      ...current.filter((upload) => upload.id !== item.id),
+      failed,
+    ]);
+  }
+
+  function updateFailedUpload(id: string, patch: Partial<FailedUpload>) {
+    setFailedUploads((current) =>
+      current.map((upload) =>
+        upload.id === id ? { ...upload, ...patch } : upload,
+      ),
+    );
+  }
+
+  function dismissFailedUpload(id: string) {
+    const dismissed = failedUploads.find((upload) => upload.id === id);
+    if (dismissed) revokePreviewUrl(dismissed.previewUrl);
+    setFailedUploads((current) =>
+      current.filter((upload) => upload.id !== id),
+    );
+  }
+
+  function clearFailedUploads(targetChapterId: string) {
+    failedUploads
+      .filter((upload) => upload.targetChapterId === targetChapterId)
+      .forEach((upload) => revokePreviewUrl(upload.previewUrl));
+    setFailedUploads((current) =>
+      current.filter((upload) => upload.targetChapterId !== targetChapterId),
+    );
+  }
+
+  function revokePreviewUrl(url: string) {
+    URL.revokeObjectURL(url);
+    failedPreviewUrls.current.delete(url);
+  }
+
+  async function retryFailedUploads(items: FailedUpload[]) {
+    const available = items.filter((item) => !item.retrying);
+    if (available.length === 0) return;
+    const ids = new Set(available.map((item) => item.id));
+    setFailedUploads((current) =>
+      current.map((item) =>
+        ids.has(item.id) ? { ...item, retrying: true } : item,
+      ),
+    );
+    const targetChapterId = available[0].targetChapterId;
+    const isParentTarget = targetChapterId === chapterId;
+    await runUploadBatch(
+      available.map((item) => ({
+        id: item.id,
+        file: item.file,
+        uploadFileName: item.uploadFileName,
+        fileHash: item.fileHash,
+        lastModified: item.lastModified,
+        selectionIndex: item.selectionIndex,
+        targetChapterId: item.targetChapterId,
+      })),
+      isParentTarget,
+      targetChapterId,
+      true,
+    );
+  }
+
+  function continueDuplicateSelection(copyIds: string[]) {
+    const pending = pendingUploadSelection;
+    if (!pending) return;
+    const copySet = new Set(copyIds);
+    const duplicateIds = new Set(pending.duplicates.map((item) => item.id));
+    const selected = pending.items.filter(
+      (item) => !duplicateIds.has(item.id) || copySet.has(item.id),
+    );
+    setPendingUploadSelection(null);
+    if (selected.length > 0) {
+      void runUploadBatch(
+        selected,
+        pending.isParentTarget,
+        pending.targetChapterId,
+      );
+    }
   }
 
   function appendUploads(
@@ -654,7 +897,8 @@ export default function ChapterBuilder({
 
   async function persistOrder(nextPhotos: BuilderPhoto[]) {
     if (reordering) return false;
-    const previous = orderedPhotos;
+      const previous = parentPhotosRef.current;
+      parentPhotosRef.current = nextPhotos;
     setOrderedPhotos(nextPhotos);
     setParentPhotos(nextPhotos);
     setReordering(true);
@@ -674,6 +918,7 @@ export default function ChapterBuilder({
       if (!response.ok) throw new Error(await responseError(response));
       return true;
     } catch (error) {
+      parentPhotosRef.current = previous;
       setOrderedPhotos(previous);
       setParentPhotos(previous);
       setActionError(
@@ -694,6 +939,15 @@ export default function ChapterBuilder({
     );
     if (!target) return false;
     const previous = target.photos;
+    subchaptersRef.current = subchaptersRef.current.map((subchapter) =>
+      subchapter.id === targetChapterId
+        ? {
+            ...subchapter,
+            photos: nextPhotos,
+            photoCount: nextPhotos.length,
+          }
+        : subchapter,
+    );
     setSubchapters((current) =>
       current.map((subchapter) =>
         subchapter.id === targetChapterId
@@ -716,6 +970,11 @@ export default function ChapterBuilder({
       },
     );
     if (response.ok) return true;
+    subchaptersRef.current = subchaptersRef.current.map((subchapter) =>
+      subchapter.id === targetChapterId
+        ? { ...subchapter, photos: previous, photoCount: previous.length }
+        : subchapter,
+    );
     setSubchapters((current) =>
       current.map((subchapter) =>
         subchapter.id === targetChapterId
@@ -1371,6 +1630,9 @@ export default function ChapterBuilder({
           title={details.title}
           photos={parentPhotos}
           uploads={parentUploads}
+          failedUploads={failedUploads.filter(
+            (upload) => upload.targetChapterId === chapterId,
+          )}
           compact={subchapters.length > 0}
           actionError={actionError}
           coverPhotoId={coverPhotoId}
@@ -1386,6 +1648,10 @@ export default function ChapterBuilder({
           onSetCover={setCover}
           onDelete={removePhoto}
           onSort={() => void sortPhotosByTakenTime("parent")}
+          onRetryFailed={(upload) => void retryFailedUploads([upload])}
+          onRetryAllFailed={(items) => void retryFailedUploads(items)}
+          onDismissFailed={dismissFailedUpload}
+          onClearFailed={() => clearFailedUploads(chapterId)}
         />
       </section>
 
@@ -1524,6 +1790,9 @@ export default function ChapterBuilder({
           photos={selectedSubchapter.photos}
           targetChapterId={selectedSubchapter.id}
           uploads={subchapterUploads[selectedSubchapter.id] ?? []}
+          failedUploads={failedUploads.filter(
+            (upload) => upload.targetChapterId === selectedSubchapter.id,
+          )}
           sorting={
             sortingPhotos ||
             (subchapterUploads[selectedSubchapter.id]?.length ?? 0) > 0
@@ -1535,6 +1804,10 @@ export default function ChapterBuilder({
           onDelete={(photoId) => mutateSubchapterPhoto("delete", photoId)}
           onReorder={reorderSubchapterPhotos}
           onSort={() => void sortPhotosByTakenTime("subchapter")}
+          onRetryFailed={(upload) => void retryFailedUploads([upload])}
+          onRetryAllFailed={(items) => void retryFailedUploads(items)}
+          onDismissFailed={dismissFailedUpload}
+          onClearFailed={() => clearFailedUploads(selectedSubchapter.id)}
         />
       )}
       </div>
@@ -1553,6 +1826,14 @@ export default function ChapterBuilder({
           url={shareQr?.url ?? ""}
           title={shareQr?.title}
           linkCopied={shareQr?.linkCopied}
+        />
+      )}
+      {pendingUploadSelection && (
+        <DuplicateUploadModal
+          duplicates={pendingUploadSelection.duplicates}
+          selectedCount={pendingUploadSelection.items.length}
+          onCancel={() => setPendingUploadSelection(null)}
+          onContinue={continueDuplicateSelection}
         />
       )}
 
@@ -1599,6 +1880,7 @@ function ParentPhotoWorkspace({
   title,
   photos,
   uploads,
+  failedUploads,
   compact,
   actionError,
   coverPhotoId,
@@ -1614,11 +1896,16 @@ function ParentPhotoWorkspace({
   onSetCover,
   onDelete,
   onSort,
+  onRetryFailed,
+  onRetryAllFailed,
+  onDismissFailed,
+  onClearFailed,
 }: {
   targetChapterId: string;
   title: string;
   photos: BuilderPhoto[];
   uploads: UploadStatus[];
+  failedUploads: FailedUpload[];
   compact: boolean;
   actionError: string;
   coverPhotoId: string | null;
@@ -1634,6 +1921,10 @@ function ParentPhotoWorkspace({
   onSetCover: (photoId: string) => Promise<void>;
   onDelete: (photoId: string) => Promise<void>;
   onSort: () => void;
+  onRetryFailed: (upload: FailedUpload) => void;
+  onRetryAllFailed: (uploads: FailedUpload[]) => void;
+  onDismissFailed: (id: string) => void;
+  onClearFailed: () => void;
 }) {
   return (
     <>
@@ -1644,6 +1935,13 @@ function ParentPhotoWorkspace({
         uploads={uploads}
         onFiles={onFiles}
         compact={compact}
+      />
+      <FailedUploadsPanel
+        uploads={failedUploads}
+        onRetry={onRetryFailed}
+        onRetryAll={onRetryAllFailed}
+        onDismiss={onDismissFailed}
+        onClear={onClearFailed}
       />
       {actionError && <p className="builder-error" role="alert">{actionError}</p>}
       <PhotoSortToolbar
@@ -2013,6 +2311,7 @@ function SubchapterEditor({
   onSave,
   photos,
   uploads,
+  failedUploads,
   sorting,
   sortStatus,
   onFiles,
@@ -2021,6 +2320,10 @@ function SubchapterEditor({
   onDelete,
   onReorder,
   onSort,
+  onRetryFailed,
+  onRetryAllFailed,
+  onDismissFailed,
+  onClearFailed,
 }: {
   targetChapterId: string;
   details: ChapterDetails;
@@ -2028,6 +2331,7 @@ function SubchapterEditor({
   onSave: () => void;
   photos: BuilderPhoto[];
   uploads: UploadStatus[];
+  failedUploads: FailedUpload[];
   sorting: boolean;
   sortStatus: string;
   onFiles: (files: File[], targetChapterId: string) => void;
@@ -2036,6 +2340,10 @@ function SubchapterEditor({
   onDelete: (photoId: string) => Promise<void>;
   onReorder: (photos: BuilderPhoto[]) => Promise<void>;
   onSort: () => void;
+  onRetryFailed: (upload: FailedUpload) => void;
+  onRetryAllFailed: (uploads: FailedUpload[]) => void;
+  onDismissFailed: (id: string) => void;
+  onClearFailed: () => void;
 }) {
   return (
     <div className="active-subchapter-editor">
@@ -2088,6 +2396,13 @@ function SubchapterEditor({
         uploads={uploads}
         onFiles={onFiles}
       />
+      <FailedUploadsPanel
+        uploads={failedUploads}
+        onRetry={onRetryFailed}
+        onRetryAll={onRetryAllFailed}
+        onDismiss={onDismissFailed}
+        onClear={onClearFailed}
+      />
       <PhotoSortToolbar
         photoCount={photos.length}
         disabled={sorting}
@@ -2134,6 +2449,7 @@ function putWithProgress(
   return new Promise<void>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", uploadUrl);
+    request.timeout = 120_000;
     request.setRequestHeader("Content-Type", file.type);
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) {
@@ -2145,8 +2461,87 @@ function putWithProgress(
       else reject(new Error(`R2 rejected the upload (${request.status}).`));
     };
     request.onerror = () => reject(new Error("The upload connection failed."));
+    request.onabort = () => reject(new DOMException("Upload aborted.", "AbortError"));
+    request.ontimeout = () => reject(new Error("The upload connection timed out."));
     request.send(file);
   });
+}
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeout: number,
+) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeout);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
+class UploadHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "UploadHttpError";
+  }
+}
+
+function uploadErrorMessage(error: unknown) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return "Connection interrupted. Tap Retry when back online.";
+  }
+  if (
+    error instanceof UploadHttpError &&
+    error.status >= 500
+  ) {
+    return `${error.message} Tap Retry when the server is ready.`;
+  }
+  if (error instanceof UploadHttpError) return error.message;
+  if (
+    error instanceof TypeError ||
+    (error instanceof DOMException && error.name === "AbortError") ||
+    (error instanceof Error &&
+      /connection|timed out|failed to fetch|network/i.test(error.message))
+  ) {
+    return "Connection interrupted. Tap Retry when back online.";
+  }
+  return error instanceof Error ? error.message : "Upload failed. Tap Retry.";
+}
+
+async function hashFile(file: File) {
+  if (!globalThis.crypto?.subtle) return null;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  } catch {
+    return null;
+  }
+}
+
+function normalizeFilename(filename: string) {
+  return filename.trim().toLocaleLowerCase();
+}
+
+function createCopyFilename(filename: string, occupiedNames: Set<string>) {
+  const extensionIndex = filename.lastIndexOf(".");
+  const hasExtension =
+    extensionIndex > 0 && extensionIndex < filename.length - 1;
+  const base = hasExtension ? filename.slice(0, extensionIndex) : filename;
+  const extension = hasExtension ? filename.slice(extensionIndex) : "";
+  let suffix = 2;
+  let candidate = `${base} (${suffix})${extension}`;
+  while (occupiedNames.has(normalizeFilename(candidate))) {
+    suffix += 1;
+    candidate = `${base} (${suffix})${extension}`;
+  }
+  return candidate;
 }
 
 async function responseError(response: Response) {
