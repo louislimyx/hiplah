@@ -12,6 +12,7 @@ import {
   isUuid,
   PLAN_SELECT,
   readJson,
+  syncPlanToLinkedChapter,
 } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
@@ -51,6 +52,15 @@ export async function POST(request: Request) {
         : data.country;
   if (country && country.length > 120) {
     return Response.json({ error: "Country is too long." }, { status: 400 });
+  }
+  if (
+    input.show_on_chapter !== undefined &&
+    typeof input.show_on_chapter !== "boolean"
+  ) {
+    return Response.json(
+      { error: "Itinerary visibility must be true or false." },
+      { status: 400 },
+    );
   }
 
   let chapterId: string | null = null;
@@ -141,6 +151,8 @@ export async function POST(request: Request) {
       start_date: data.start_date,
       end_date: data.end_date,
       share_token: createShareToken(),
+      show_on_chapter:
+        Boolean(input.show_on_chapter) && Boolean(chapterId),
     })
     .select(PLAN_SELECT)
     .single();
@@ -160,6 +172,9 @@ export async function POST(request: Request) {
       0,
       0,
     );
+    if (createdChapterId) {
+      await syncPlanToLinkedChapter(supabase, user.id, plan.id);
+    }
     return Response.json(
       {
         planId: plan.id,

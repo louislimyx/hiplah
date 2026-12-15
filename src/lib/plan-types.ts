@@ -25,7 +25,7 @@ export type Plan = {
   updated_at: string;
   day_count?: number;
   linked_chapter: PlanChapterSummary | null;
-  coverUrl?: string | null;
+  coverThumbnailUrl?: string | null;
 };
 
 export type PlanDay = {

@@ -75,6 +75,18 @@ export const generateMediaUrl = (key: string) =>
     responseCacheControl: "private, max-age=3600",
   });
 
+export async function resolveChapterCoverUrl(photo: {
+  thumb_key: string | null;
+  display_key: string | null;
+  src: string;
+}) {
+  const key = photo.thumb_key || photo.display_key;
+  if (key) return generateMediaUrl(key);
+  return /^https:\/\//i.test(photo.src) || photo.src.startsWith("/")
+    ? photo.src
+    : null;
+}
+
 export const generateOriginalDownloadUrl = (
   key: string,
   filename: string,

@@ -8,6 +8,7 @@ import {
   parseStayMapUrl,
   parseTransports,
   readJson,
+  syncPlanToLinkedChapter,
 } from "@/lib/plans";
 import { isValidDateString } from "@/lib/dates";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
@@ -150,5 +151,25 @@ export async function POST(request: Request, context: Context) {
     .select(DAY_SELECT)
     .single();
   if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (owned.plan.chapter_id) {
+    try {
+      await syncPlanToLinkedChapter(
+        owned.supabase,
+        owned.user.id,
+        owned.plan.id,
+      );
+    } catch (syncError) {
+      return Response.json(
+        {
+          error:
+            syncError instanceof Error
+              ? syncError.message
+              : "Day added but its subchapter could not be created.",
+          day: { ...day, stops: [] },
+        },
+        { status: 500 },
+      );
+    }
+  }
   return Response.json({ day: { ...day, stops: [] } }, { status: 201 });
 }

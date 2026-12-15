@@ -13,6 +13,7 @@ import {
   parseRequiredText,
   PLAN_SELECT,
   readJson,
+  syncPlanToLinkedChapter,
 } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
 
@@ -248,6 +249,27 @@ export async function POST(request: Request) {
         .eq("owner_id", user.id);
     }
     return Response.json({ error: dayError.message }, { status: 500 });
+  }
+  if (createdChapterId) {
+    try {
+      await syncPlanToLinkedChapter(supabase, user.id, plan.id);
+    } catch (syncError) {
+      await supabase.from("trip_plans").delete().eq("id", plan.id).eq("owner_id", user.id);
+      await supabase
+        .from("chapters")
+        .delete()
+        .eq("id", createdChapterId)
+        .eq("owner_id", user.id);
+      return Response.json(
+        {
+          error:
+            syncError instanceof Error
+              ? syncError.message
+              : "Unable to create linked day subchapters.",
+        },
+        { status: 500 },
+      );
+    }
   }
   const { data: linkedChapter, error: linkedChapterError } = chapterId
     ? await supabase

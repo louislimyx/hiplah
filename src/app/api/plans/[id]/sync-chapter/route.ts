@@ -1,0 +1,129 @@
+import {
+  getOwnedPlan,
+  getPlanContents,
+  PLAN_SELECT,
+  syncPlanToLinkedChapter,
+} from "@/lib/plans";
+
+type Context = { params: Promise<{ id: string }> };
+
+export async function POST(_request: Request, context: Context) {
+  const { id } = await context.params;
+  const owned = await getOwnedPlan(id);
+  if (owned.response) return owned.response;
+
+  try {
+    const sync = await syncPlanToLinkedChapter(
+      owned.supabase,
+      owned.user.id,
+      owned.plan.id,
+    );
+    const contents = await getPlanContents(owned.supabase, [owned.plan.id]);
+    if (contents.error) throw new Error(contents.error.message);
+    const [
+      { data: plan, error: planError },
+      { data: linkedChapter, error: chapterError },
+      { data: unlinkedChapters },
+    ] =
+      await Promise.all([
+        owned.supabase
+          .from("trip_plans")
+          .select(PLAN_SELECT)
+          .eq("id", owned.plan.id)
+          .eq("owner_id", owned.user.id)
+          .single(),
+        owned.plan.chapter_id
+          ? owned.supabase
+              .from("chapters")
+              .select(
+                "id, title, share_token, country, category, event_date, end_date",
+              )
+              .eq("id", owned.plan.chapter_id)
+              .eq("owner_id", owned.user.id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        owned.supabase
+          .from("chapters")
+          .select("id, title, share_token, country, category, event_date, end_date")
+          .eq("owner_id", owned.user.id)
+          .is("parent_chapter_id", null)
+          .order("title", { ascending: true }),
+      ]);
+    if (planError || chapterError || !plan) {
+      throw new Error(
+        planError?.message ?? chapterError?.message ?? "Unable to reload plan.",
+      );
+    }
+    const linkedIds = contents.days
+      .map((day) => day.linked_subchapter_id)
+      .filter((value): value is string => Boolean(value));
+    const [
+      { data: subchapters },
+      { data: photos },
+      { data: linkedPlans },
+      { data: companionAuth },
+    ] = await Promise.all([
+      linkedIds.length
+        ? owned.supabase
+            .from("chapters")
+            .select("id, title")
+            .in("id", linkedIds)
+            .eq("owner_id", owned.user.id)
+        : Promise.resolve({ data: [] }),
+      linkedIds.length
+        ? owned.supabase
+            .from("photos")
+            .select("chapter_id")
+            .in("chapter_id", linkedIds)
+        : Promise.resolve({ data: [] }),
+      owned.supabase
+        .from("trip_plans")
+        .select("chapter_id")
+        .eq("owner_id", owned.user.id)
+        .not("chapter_id", "is", null),
+      owned.supabase.rpc("get_trip_plan_companion_auth", {
+        p_share_token: plan.share_token,
+      }),
+    ]);
+    const unavailableIds = new Set(
+      (linkedPlans ?? [])
+        .map((item) => item.chapter_id)
+        .filter((value): value is string => Boolean(value)),
+    );
+    return Response.json({
+      ...sync,
+      plan: {
+        ...plan,
+        has_pin: Boolean(
+          companionAuth?.[0]?.pin_hash && companionAuth?.[0]?.pin_salt,
+        ),
+        linked_chapter: linkedChapter,
+      },
+      days: contents.days.map((day) => ({
+        ...day,
+        linked_subchapter: day.linked_subchapter_id
+          ? {
+              id: day.linked_subchapter_id,
+              title:
+                subchapters?.find(
+                  (subchapter) => subchapter.id === day.linked_subchapter_id,
+                )?.title ?? "Subchapter",
+              photo_count:
+                photos?.filter(
+                  (photo) => photo.chapter_id === day.linked_subchapter_id,
+                ).length ?? 0,
+            }
+          : null,
+      })),
+      stops: contents.stops,
+      unlinkedChapters: (unlinkedChapters ?? []).filter(
+        (chapter) => !unavailableIds.has(chapter.id),
+      ),
+    });
+  } catch (error) {
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Unable to sync chapter." },
+      { status: 400 },
+    );
+  }
+}

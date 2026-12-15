@@ -46,6 +46,7 @@ export default function PlanAiImportModal(props: CreateProps | ExistingProps) {
   const [country, setCountry] = useState("");
   const [createChapter, setCreateChapter] = useState(false);
   const [chapterId, setChapterId] = useState("");
+  const [showOnChapter, setShowOnChapter] = useState(false);
   const [importMode, setImportMode] = useState<"append" | "replace">(
     props.mode === "existing" && props.existingStopCount === 0
       ? "replace"
@@ -118,6 +119,7 @@ export default function PlanAiImportModal(props: CreateProps | ExistingProps) {
               countryOverride: country || null,
               createLinkedChapter: createChapter,
               chapterId: !createChapter && chapterId ? chapterId : null,
+              show_on_chapter: showOnChapter,
             }
           : {
               importData: parsed,
@@ -375,6 +377,23 @@ export default function PlanAiImportModal(props: CreateProps | ExistingProps) {
                     allowNone
                   />
                 )}
+                <label className="plan-field plan-visibility-field">
+                  <span>Itinerary on chapter</span>
+                  <select
+                    value={showOnChapter ? "show" : "private"}
+                    onChange={(event) =>
+                      setShowOnChapter(event.target.value === "show")
+                    }
+                  >
+                    <option value="private">Private</option>
+                    <option value="show">Show on chapter</option>
+                  </select>
+                  <small>
+                    {createChapter || chapterId
+                      ? "Private hides the itinerary from visitors. You can still open your plan from the chapter."
+                      : "Takes effect once linked to a photo chapter."}
+                  </small>
+                </label>
                 <button
                   className="plan-primary-button"
                   type="button"

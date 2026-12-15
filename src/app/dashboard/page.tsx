@@ -13,7 +13,7 @@ import {
   resolveChapterCover,
 } from "@/lib/data/chapters";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
-import { generateMediaUrl } from "@/lib/r2";
+import { generateMediaUrl, resolveChapterCoverUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import DashboardClient, { type DashboardChapter } from "./DashboardClient";
@@ -113,7 +113,7 @@ async function loadDashboardChapters(
     (chunk, from, to) =>
       supabase
         .from("photos")
-        .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at", {
+        .select("id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at", {
           count: "exact",
         })
         .in("chapter_id", chunk)
@@ -141,9 +141,9 @@ async function loadDashboardChapters(
         subchapters.reduce((total, subchapter) => total + subchapter.photos.length, 0);
 
       const coverPhoto = resolveChapterCover(directPhotos, subchapters);
-      const coverUrl = coverPhoto?.thumb_key
-        ? await generateMediaUrl(coverPhoto.thumb_key)
-        : coverPhoto?.src ?? null;
+      const coverUrl = coverPhoto
+        ? await resolveChapterCoverUrl(coverPhoto)
+        : null;
 
       return {
         ...chapter,

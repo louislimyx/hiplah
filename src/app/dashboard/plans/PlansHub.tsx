@@ -41,6 +41,8 @@ export default function PlansHub({
   const [chapterId, setChapterId] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
+  const [showOnChapter, setShowOnChapter] = useState(false);
 
   async function createPlan() {
     if (creating) return;
@@ -61,6 +63,7 @@ export default function PlansHub({
           end_date: endDate,
           createLinkedChapter: createChapter,
           chapterId: !createChapter && chapterId ? chapterId : undefined,
+          show_on_chapter: showOnChapter,
         }),
       });
       const payload = (await response.json()) as {
@@ -124,11 +127,19 @@ export default function PlansHub({
                 href={`/dashboard/plans/${plan.id}`}
                 aria-label={`View ${plan.title}`}
               >
-                {plan.coverUrl ? (
+                {plan.coverThumbnailUrl &&
+                !failedCovers.has(plan.id) &&
+                isUsableImageUrl(plan.coverThumbnailUrl) ? (
                   <Image
-                    src={plan.coverUrl}
+                    src={plan.coverThumbnailUrl}
                     alt=""
                     fill
+                    unoptimized
+                    onError={() =>
+                      setFailedCovers((current) =>
+                        new Set(current).add(plan.id),
+                      )
+                    }
                     sizes="(max-width: 720px) 100vw, 33vw"
                   />
                 ) : (
@@ -167,20 +178,22 @@ export default function PlansHub({
           <p className="plan-kicker">Start with the plan</p>
           <h2>Make a plan first.</h2>
           <p>You can create a plan on its own and link a Photo Chapter at any time.</p>
-          <button
-            className="plan-primary-button"
-            type="button"
-            onClick={() => setCreateOpen(true)}
-          >
-            Create your first plan
-          </button>
-          <button
-            className="plan-quiet-button"
-            type="button"
-            onClick={() => setImportOpen(true)}
-          >
-            Import from AI
-          </button>
+          <div className="plan-empty-state-actions">
+            <button
+              className="plan-primary-button"
+              type="button"
+              onClick={() => setCreateOpen(true)}
+            >
+              Create your first plan
+            </button>
+            <button
+              className="plan-quiet-button"
+              type="button"
+              onClick={() => setImportOpen(true)}
+            >
+              Import from AI
+            </button>
+          </div>
         </section>
       )}
 
@@ -255,6 +268,23 @@ export default function PlansHub({
                 />
               </div>
             )}
+            <label className="plan-field plan-visibility-field">
+              <span>Itinerary on chapter</span>
+              <select
+                value={showOnChapter ? "show" : "private"}
+                onChange={(event) =>
+                  setShowOnChapter(event.target.value === "show")
+                }
+              >
+                <option value="private">Private</option>
+                <option value="show">Show on chapter</option>
+              </select>
+              <small>
+                {createChapter || chapterId
+                  ? "Private hides the itinerary from visitors. You can still open your plan from the chapter."
+                  : "Takes effect once linked to a photo chapter."}
+              </small>
+            </label>
             {error && <p className="plan-error" role="alert">{error}</p>}
             <div className="plan-modal-actions">
               <button type="button" onClick={() => setCreateOpen(false)}>Cancel</button>
@@ -280,4 +310,8 @@ export default function PlansHub({
       )}
     </main>
   );
+}
+
+function isUsableImageUrl(value: string) {
+  return /^https:\/\//i.test(value) || value.startsWith("/");
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { generateMediaUrl } from "@/lib/r2";
+import { generateMediaUrl, resolveChapterCoverUrl } from "@/lib/r2";
 import {
   fetchRowsInChunks,
   groupBy,
@@ -112,7 +112,7 @@ async function PlansContent() {
       (chunk, from, to) =>
         supabase
           .from("photos")
-          .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at", {
+          .select("id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at", {
             count: "exact",
           })
           .in("chapter_id", chunk)
@@ -146,17 +146,17 @@ async function PlansContent() {
         subchapters,
       );
       if (!cover) return;
-      coverUrls.set(
-        chapterId,
-        cover.thumb_key ? await generateMediaUrl(cover.thumb_key) : cover.src,
-      );
+      const coverUrl = await resolveChapterCoverUrl(cover);
+      if (coverUrl) coverUrls.set(chapterId, coverUrl);
     }),
   );
   const initialPlans: Plan[] = planRows.map((plan) => ({
     ...plan,
     day_count: dayCounts.get(plan.id) ?? 0,
     linked_chapter: plan.chapter_id ? chapterById.get(plan.chapter_id) ?? null : null,
-    coverUrl: plan.chapter_id ? coverUrls.get(plan.chapter_id) ?? null : null,
+    coverThumbnailUrl: plan.chapter_id
+      ? coverUrls.get(plan.chapter_id) ?? null
+      : null,
   }));
 
   return (

@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
@@ -80,6 +87,9 @@ export default function TripPlanWorkspace({
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [linkChapterId, setLinkChapterId] = useState("");
   const [importOpen, setImportOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const saveMetadataBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
   const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
 
   async function reload() {
@@ -221,6 +231,45 @@ export default function TripPlanWorkspace({
     }
   }
 
+  async function syncWithChapter() {
+    if (syncing || !detail?.plan.chapter_id) return;
+    setSyncing(true);
+    setError("");
+    setSyncStatus("");
+    try {
+      await saveMetadataBeforeSyncRef.current();
+      const response = await fetch(`/api/plans/${planId}/sync-chapter`, {
+        method: "POST",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        updatedSubchapters?: number;
+        createdSubchapters?: number;
+        skippedAtCap?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to sync with chapter.");
+      }
+      const changed =
+        (payload.updatedSubchapters ?? 0) +
+        (payload.createdSubchapters ?? 0);
+      setSyncStatus(
+        changed > 0
+          ? `Synced with chapter: ${payload.updatedSubchapters ?? 0} subchapters updated, ${payload.createdSubchapters ?? 0} created.${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`
+          : `Synced with chapter (all days up to date).${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`,
+      );
+      await reload();
+    } catch (syncError) {
+      setError(
+        syncError instanceof Error
+          ? syncError.message
+          : "Unable to sync with chapter.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function saveStop(event: FormEvent) {
     event.preventDefault();
     if (!activeDay || !stopDraft.title.trim()) {
@@ -327,11 +376,12 @@ export default function TripPlanWorkspace({
         <PlanMetaEditor
           plan={plan}
           favoriteCountries={favoriteCountries}
-          disabled={working}
+          disabled={working || syncing}
           onSave={savePlan}
           builder={builder}
           planId={planId}
           onImport={() => setImportOpen(true)}
+          saveBeforeSyncRef={saveMetadataBeforeSyncRef}
         />
       )}
       {(readOnly || companionMode) && (
@@ -363,16 +413,19 @@ export default function TripPlanWorkspace({
               {!readOnly && (
                 <button
                   type="button"
-                  disabled={working}
-                  onClick={() => void generateSubchapters()}
+                  disabled={working || syncing}
+                  onClick={() => void syncWithChapter()}
                 >
-                  Generate Subchapters
+                  {syncing ? "Syncing..." : "Sync with Chapter"}
                 </button>
               )}
               {!readOnly && !unlinkConfirm && (
                 <button type="button" onClick={() => setUnlinkConfirm(true)}>Unlink</button>
               )}
             </div>
+            {syncStatus && (
+              <p className="plan-sync-status" role="status">{syncStatus}</p>
+            )}
             {unlinkConfirm && (
               <div className="plan-inline-confirm">
                 <span>Keep the chapter and remove only this link?</span>
@@ -672,14 +725,16 @@ function PlanMetaEditor({
   builder,
   planId,
   onImport,
+  saveBeforeSyncRef,
 }: {
   plan: Plan;
   favoriteCountries: string[];
   disabled: boolean;
-  onSave: (plan: Partial<Plan>) => void;
+  onSave: (plan: Partial<Plan>) => Promise<void>;
   builder: boolean;
   planId: string;
   onImport: () => void;
+  saveBeforeSyncRef: RefObject<() => Promise<void>>;
 }) {
   const [title, setTitle] = useState(plan.title);
   const [country, setCountry] = useState(plan.country ?? "");
@@ -690,6 +745,25 @@ function PlanMetaEditor({
     country !== (plan.country ?? "") ||
     startDate !== (plan.start_date ?? "") ||
     endDate !== (plan.end_date ?? "");
+  useEffect(() => {
+    saveBeforeSyncRef.current = async () => {
+      if (!dirty || !title.trim()) return;
+      await onSave({
+        title: title.trim(),
+        country: country || null,
+        start_date: startDate || null,
+        end_date: endDate || null,
+      });
+    };
+  }, [
+    country,
+    dirty,
+    endDate,
+    onSave,
+    saveBeforeSyncRef,
+    startDate,
+    title,
+  ]);
   return (
     <section className="plan-meta-editor">
       <div className="plan-meta-heading-row">
