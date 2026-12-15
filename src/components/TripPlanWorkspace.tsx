@@ -90,6 +90,7 @@ export default function TripPlanWorkspace({
   const [syncStatus, setSyncStatus] = useState("");
   const [syncing, setSyncing] = useState(false);
   const saveMetadataBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
+  const saveActiveDayBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
   const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
 
   async function reload() {
@@ -238,6 +239,7 @@ export default function TripPlanWorkspace({
     setSyncStatus("");
     try {
       await saveMetadataBeforeSyncRef.current();
+      await saveActiveDayBeforeSyncRef.current();
       const response = await fetch(`/api/plans/${planId}/sync-chapter`, {
         method: "POST",
       });
@@ -414,6 +416,7 @@ export default function TripPlanWorkspace({
                 <button
                   type="button"
                   disabled={working || syncing}
+                  className="plan-sync-button"
                   onClick={() => void syncWithChapter()}
                 >
                   {syncing ? "Syncing..." : "Sync with Chapter"}
@@ -497,6 +500,7 @@ export default function TripPlanWorkspace({
             working={working}
             canDeleteDay={!companionMode}
             showOwnerActions={!companionMode}
+            saveBeforeSyncRef={saveActiveDayBeforeSyncRef}
           />
           <TripStopTimeline
             stops={activeStops}
@@ -859,6 +863,7 @@ function ActiveDayEditor({
   onCreateSubchapter,
   canDeleteDay = true,
   showOwnerActions = true,
+  saveBeforeSyncRef,
 }: {
   day: PlanDay;
   previousDay: PlanDay | null;
@@ -881,6 +886,7 @@ function ActiveDayEditor({
   onCreateSubchapter: () => void;
   canDeleteDay?: boolean;
   showOwnerActions?: boolean;
+  saveBeforeSyncRef?: RefObject<() => Promise<void>>;
 }) {
   const [title, setTitle] = useState(day.title);
   const [summary, setSummary] = useState(day.summary ?? "");
@@ -898,6 +904,32 @@ function ActiveDayEditor({
     stayName !== (day.stay_name ?? "") ||
     stayMapUrl !== (day.stay_map_url ?? "") ||
     transports.join("\n") !== (day.transports ?? []).join("\n");
+  useEffect(() => {
+    if (!saveBeforeSyncRef) return;
+    saveBeforeSyncRef.current = async () => {
+      if (!dirty || !title.trim()) return;
+      await onSave({
+        title,
+        plan_date: planDate || null,
+        summary,
+        night_area: nightArea || null,
+        stay_name: stayName || null,
+        stay_map_url: stayMapUrl || null,
+        transports,
+      });
+    };
+  }, [
+    dirty,
+    nightArea,
+    onSave,
+    planDate,
+    saveBeforeSyncRef,
+    stayMapUrl,
+    stayName,
+    summary,
+    title,
+    transports,
+  ]);
 
   function addTransport(value: string) {
     const next = value.trim();

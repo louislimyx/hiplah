@@ -21,6 +21,8 @@ export default function PlanViewClient({
 }) {
   const [detail, setDetail] = useState<PlanDetail | null>(null);
   const [error, setError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -44,6 +46,44 @@ export default function PlanViewClient({
     };
   }, [planId]);
 
+  async function syncWithChapter() {
+    if (syncing || !detail?.plan.chapter_id) return;
+    setSyncing(true);
+    setError("");
+    setSyncStatus("");
+    try {
+      const response = await fetch(`/api/plans/${planId}/sync-chapter`, {
+        method: "POST",
+      });
+      const payload = (await response.json()) as PlanDetail & {
+        error?: string;
+        updatedSubchapters?: number;
+        createdSubchapters?: number;
+        skippedAtCap?: number;
+      };
+      if (!response.ok || !payload.plan) {
+        throw new Error(payload.error ?? "Unable to sync with chapter.");
+      }
+      setDetail(payload);
+      const changed =
+        (payload.updatedSubchapters ?? 0) +
+        (payload.createdSubchapters ?? 0);
+      setSyncStatus(
+        changed > 0
+          ? `Synced with chapter: ${payload.updatedSubchapters ?? 0} updated, ${payload.createdSubchapters ?? 0} created.${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`
+          : "Chapter is already up to date.",
+      );
+    } catch (syncError) {
+      setError(
+        syncError instanceof Error
+          ? syncError.message
+          : "Unable to sync with chapter.",
+      );
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   return (
     <main className="plan-shell">
       <PlanDashboardHeader
@@ -53,18 +93,34 @@ export default function PlanViewClient({
         email={email}
       />
       {detail ? (
-        <TripPlanOptionCView
-          plan={detail.plan}
-          days={detail.days}
-          stops={detail.stops}
-          editHref={`/dashboard/plans/${planId}/edit`}
-          chapterHref={
-            detail.plan.linked_chapter
-              ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
-              : undefined
-          }
-          backLink={{ href: "/dashboard/plans", label: "← Plans" }}
-        />
+        <>
+          <TripPlanOptionCView
+            plan={detail.plan}
+            days={detail.days}
+            stops={detail.stops}
+            editHref={`/dashboard/plans/${planId}/edit`}
+            chapterHref={
+              detail.plan.linked_chapter
+                ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
+                : undefined
+            }
+            backLink={{ href: "/dashboard/plans", label: "← Plans" }}
+            heroActions={
+              detail.plan.chapter_id ? (
+                <button
+                  type="button"
+                  disabled={syncing}
+                  onClick={() => void syncWithChapter()}
+                >
+                  {syncing ? "Syncing..." : "Sync with Chapter"}
+                </button>
+              ) : null
+            }
+          />
+          {syncStatus && (
+            <p className="plan-view-sync-status" role="status">{syncStatus}</p>
+          )}
+        </>
       ) : (
         <section className="plan-loading-state">
           <p>{error || "Opening your plan..."}</p>

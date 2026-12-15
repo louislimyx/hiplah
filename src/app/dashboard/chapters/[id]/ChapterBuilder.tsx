@@ -199,6 +199,8 @@ export default function ChapterBuilder({
   const [planActionPending, setPlanActionPending] = useState(false);
   const [planActionError, setPlanActionError] = useState("");
   const [existingPlanId, setExistingPlanId] = useState("");
+  const [syncingFromPlan, setSyncingFromPlan] = useState(false);
+  const [syncFromPlanStatus, setSyncFromPlanStatus] = useState("");
   const detailsDirty = !chapterDetailsEqual(details, savedDetails);
   const selectedSubchapter = subchapters.find(
     (subchapter) => subchapter.id === selectedSubchapterId,
@@ -464,6 +466,39 @@ export default function ChapterBuilder({
     }
   }
 
+  async function syncFromLinkedPlan() {
+    if (!linkedTripPlan || syncingFromPlan) return;
+    setSyncingFromPlan(true);
+    setSyncFromPlanStatus("");
+    setActionError("");
+    try {
+      const response = await fetch(
+        `/api/plans/${linkedTripPlan.id}/sync-chapter`,
+        { method: "POST" },
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        updatedSubchapters?: number;
+        createdSubchapters?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to sync from plan.");
+      }
+      setSyncFromPlanStatus(
+        `Synced from plan: ${payload.updatedSubchapters ?? 0} updated, ${payload.createdSubchapters ?? 0} created.`,
+      );
+      router.refresh();
+    } catch (syncError) {
+      setActionError(
+        syncError instanceof Error
+          ? syncError.message
+          : "Unable to sync from plan.",
+      );
+    } finally {
+      setSyncingFromPlan(false);
+    }
+  }
+
   async function addFiles(files: File[], targetChapterId: string) {
     const isParentTarget =
       targetChapterId === chapterId || targetChapterId === chapter.id;
@@ -474,6 +509,7 @@ export default function ChapterBuilder({
       setActionError("Upload chapter not found.");
       return;
     }
+
     const targetPhotos = isParentTarget
       ? parentPhotosRef.current
       : targetSubchapter?.photos ?? [];
@@ -1626,12 +1662,24 @@ export default function ChapterBuilder({
       <div className="builder-detail-actions">
         {!isDraft && (
           linkedTripPlan ? (
-            <Link
-              className="builder-plan-action"
-              href={`/dashboard/plans/${linkedTripPlan.id}`}
-            >
-              Chapter Plan ({linkedTripPlan.day_count ?? 0} days)
-            </Link>
+            <>
+              <Link
+                className="builder-plan-action"
+                href={`/dashboard/plans/${linkedTripPlan.id}`}
+              >
+                Chapter Plan ({linkedTripPlan.day_count ?? 0} days)
+              </Link>
+              {!chapter.parent_chapter_id && (
+                <button
+                  className="builder-sync-plan-action"
+                  type="button"
+                  disabled={syncingFromPlan}
+                  onClick={() => void syncFromLinkedPlan()}
+                >
+                  {syncingFromPlan ? "Syncing..." : "Sync from Plan"}
+                </button>
+              )}
+            </>
           ) : (
             <button
               className="builder-plan-action"
@@ -1658,6 +1706,11 @@ export default function ChapterBuilder({
           </button>
         )}
       </div>
+      {syncFromPlanStatus && (
+        <p className="builder-plan-sync-status" role="status">
+          {syncFromPlanStatus}
+        </p>
+      )}
       {planActionOpen && (
         <section className="builder-plan-popover" aria-label="Link a plan">
           <div>
@@ -2421,12 +2474,8 @@ function InfoTooltip({ align = "left" }: { align?: "left" | "right" }) {
         role="tooltip"
         data-open={open}
       >
-        <strong>Chapters and Subchapters</strong>
-        <span>
-          Use a chapter for a full trip, event, or collection. Add subchapters
-          to organize it by day, city, or stop so
-          photos stay easy to browse and share through one link.
-        </span>
+        Use a chapter for a trip or event, and add subchapters to organize
+        photos by day or stop under one link.
       </span>
     </span>
   );
