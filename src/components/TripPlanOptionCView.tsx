@@ -23,6 +23,7 @@ export type TripPlanOptionCViewProps = {
   onViewDayPhotos?: (subchapterId: string) => void;
   backLink?: { href: string; label: string };
   heroActions?: React.ReactNode;
+  defaultOverviewCollapsed?: boolean;
 };
 
 export default function TripPlanOptionCView({
@@ -35,13 +36,25 @@ export default function TripPlanOptionCView({
   onViewDayPhotos,
   backLink,
   heroActions,
+  defaultOverviewCollapsed = false,
 }: TripPlanOptionCViewProps) {
   const [activeDayId, setActiveDayId] = useState(days[0]?.id ?? "");
+  const [isOverviewCollapsed, setIsOverviewCollapsed] = useState(
+    defaultOverviewCollapsed,
+  );
   const activeDay =
     days.find((day) => day.id === activeDayId) ?? days[0] ?? null;
   const activeStops = stops
     .filter((stop) => stop.day_id === activeDay?.id)
     .sort((left, right) => left.sort_order - right.sort_order);
+  const stayCount = days.filter((day) => day.stay_name).length;
+  const overviewSummary = [
+    `${days.length} ${days.length === 1 ? "day" : "days"}`,
+    `${stops.length} ${stops.length === 1 ? "stop" : "stops"}`,
+    ...(stayCount > 0
+      ? [`${stayCount} ${stayCount === 1 ? "stay" : "stays"}`]
+      : []),
+  ].join(" · ");
 
   return (
     <div className="plan-option-c">
@@ -70,57 +83,89 @@ export default function TripPlanOptionCView({
       )}
 
       <section className="plan-option-c-overview" aria-labelledby="trip-overview-title">
-        <div className="plan-option-c-section-heading">
-          <div>
-            <p className="plan-kicker">LOGISTICS</p>
-            <h2 id="trip-overview-title">Trip Overview</h2>
+        <button
+          type="button"
+          className="plan-option-c-section-heading plan-option-c-overview-toggle"
+          aria-expanded={!isOverviewCollapsed}
+          aria-controls="plan-overview-panel"
+          onClick={() => setIsOverviewCollapsed((current) => !current)}
+        >
+          <span className="plan-option-c-overview-heading-copy">
+            <span className="plan-kicker">LOGISTICS</span>
+            <strong id="trip-overview-title">Trip Overview</strong>
+            <small>{overviewSummary}</small>
+          </span>
+          <span className="plan-option-c-overview-toggle-action">
+            {isOverviewCollapsed ? "Expand" : "Collapse"}
+            <svg
+              className={isOverviewCollapsed ? "" : "is-expanded"}
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="m4 6 4 4 4-4" />
+            </svg>
+          </span>
+        </button>
+        <div
+          id="plan-overview-panel"
+          className="plan-option-c-overview-panel"
+          hidden={isOverviewCollapsed}
+        >
+          <div className="plan-logistics-table" role="table" aria-label="Trip overview">
+            <div className="plan-logistics-table-head" role="row">
+              {["Day", "Date", "Area", "Hotel / Stay", "Transport", "Stops"].map(
+                (heading) => <span role="columnheader" key={heading}>{heading}</span>,
+              )}
+            </div>
+            {days.map((day) => {
+              const dayStops = stops.filter((stop) => stop.day_id === day.id);
+              return (
+                <button
+                  type="button"
+                  role="row"
+                  className={`plan-logistics-row ${activeDay?.id === day.id ? "is-active" : ""}`}
+                  key={day.id}
+                  onClick={() => setActiveDayId(day.id)}
+                >
+                  <span role="cell"><strong>Day {day.day_number}</strong><small>{day.title}</small></span>
+                  <span role="cell">{formatDayDate(day.plan_date)}</span>
+                  <span role="cell">{day.night_area || "-"}</span>
+                  <span role="cell">
+                    {day.stay_name ? (
+                      day.stay_map_url ? (
+                        <a
+                          href={day.stay_map_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {day.stay_name} ↗
+                        </a>
+                      ) : day.stay_name
+                    ) : "-"}
+                  </span>
+                  <span role="cell" className="plan-logistics-transports">
+                    {day.transports.length > 0
+                      ? day.transports.map((transport) => (
+                          <i key={transport}>{transport}</i>
+                        ))
+                      : <span>-</span>}
+                  </span>
+                  <span role="cell">{dayStops.length}</span>
+                </button>
+              );
+            })}
           </div>
-          <span>{days.length} {days.length === 1 ? "day" : "days"}</span>
-        </div>
-        <div className="plan-logistics-table" role="table" aria-label="Trip overview">
-          <div className="plan-logistics-table-head" role="row">
-            {["Day", "Date", "Area", "Hotel / Stay", "Transport", "Stops"].map(
-              (heading) => <span role="columnheader" key={heading}>{heading}</span>,
-            )}
-          </div>
-          {days.map((day) => {
-            const dayStops = stops.filter((stop) => stop.day_id === day.id);
-            return (
+          {days.length >= 6 && (
+            <div className="plan-option-c-overview-bottom-action">
               <button
                 type="button"
-                role="row"
-                className={`plan-logistics-row ${activeDay?.id === day.id ? "is-active" : ""}`}
-                key={day.id}
-                onClick={() => setActiveDayId(day.id)}
+                onClick={() => setIsOverviewCollapsed(true)}
               >
-                <span role="cell"><strong>Day {day.day_number}</strong><small>{day.title}</small></span>
-                <span role="cell">{formatDayDate(day.plan_date)}</span>
-                <span role="cell">{day.night_area || "-"}</span>
-                <span role="cell">
-                  {day.stay_name ? (
-                    day.stay_map_url ? (
-                      <a
-                        href={day.stay_map_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {day.stay_name} ↗
-                      </a>
-                    ) : day.stay_name
-                  ) : "-"}
-                </span>
-                <span role="cell" className="plan-logistics-transports">
-                  {day.transports.length > 0
-                    ? day.transports.map((transport) => (
-                        <i key={transport}>{transport}</i>
-                      ))
-                    : <span>-</span>}
-                </span>
-                <span role="cell">{dayStops.length}</span>
+                Collapse overview
               </button>
-            );
-          })}
+            </div>
+          )}
         </div>
       </section>
 

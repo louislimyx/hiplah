@@ -9136,22 +9136,92 @@ a:focus-visible,
 }
 
 .plan-option-c-section-heading {
+  width: 100%;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 14px;
+  box-sizing: border-box;
 }
 
-.plan-option-c-section-heading h2 {
+.plan-option-c-overview-toggle {
+  margin-bottom: 14px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  background: #171614;
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.plan-option-c-overview-toggle:hover {
+  border-color: rgba(214, 199, 169, 0.42);
+}
+
+.plan-option-c-overview-heading-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.plan-option-c-overview-heading-copy .plan-kicker {
+  margin: 0;
+}
+
+.plan-option-c-overview-heading-copy > strong {
   margin: 0;
   font-family: var(--font-serif), serif;
   font-size: 30px;
   font-weight: 400;
 }
 
-.plan-option-c-section-heading > span {
+.plan-option-c-overview-heading-copy > small {
   color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-option-c-overview-toggle-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-option-c-overview-toggle-action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+  transition: transform 160ms ease;
+}
+
+.plan-option-c-overview-toggle-action svg.is-expanded {
+  transform: rotate(180deg);
+}
+
+.plan-option-c-overview-panel[hidden] {
+  display: none;
+}
+
+.plan-option-c-overview-bottom-action {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.plan-option-c-overview-bottom-action button {
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
   font-size: 9px;
 }
 
@@ -10733,6 +10803,20 @@ a:focus-visible,
 
   .plan-option-c-hero-actions {
     justify-content: flex-start;
+  }
+
+  .plan-option-c-overview-toggle {
+    align-items: center;
+    padding: 13px 12px;
+  }
+
+  .plan-option-c-overview-heading-copy > strong {
+    font-size: 26px;
+  }
+
+  .plan-option-c-overview-heading-copy > small {
+    overflow-wrap: anywhere;
+    line-height: 1.4;
   }
 
   .plan-logistics-table {
