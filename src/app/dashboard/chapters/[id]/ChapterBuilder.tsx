@@ -56,7 +56,7 @@ export type BuilderPhoto = Pick<
   | "taken_at"
   | "sort_order"
   | "created_at"
-> & { thumbUrl: string };
+> & { thumbUrl: string; displayUrl: string };
 export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
@@ -577,6 +577,7 @@ export default function ChapterBuilder({
               position:
                 targetPhotos.findIndex((photo) => photo.id === matchingPhoto.id) + 1,
               filename: matchingPhoto.original_filename,
+              displayUrl: matchingPhoto.displayUrl,
               thumbnailUrl: matchingPhoto.thumbUrl,
             }
           : undefined,

@@ -18,7 +18,7 @@ import ChapterBuilder, {
 import type { Plan } from "@/lib/plan-types";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
-type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl">;
+type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl" | "displayUrl">;
 
 export default function ChapterBuilderPage({
   params,
@@ -205,6 +205,10 @@ function signBuilderPhotos(photos: BuilderPhotoRow[]): Promise<BuilderPhoto[]> {
       thumbUrl:
         (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
         (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
+        photo.src,
+      displayUrl:
+        (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
+        (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
         photo.src,
     })),
   );

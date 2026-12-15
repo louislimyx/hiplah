@@ -158,7 +158,10 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (sortError) throw new Error(`Unable to determine photo order: ${sortError.message}`);
     const sortOrder = (lastPhoto?.sort_order ?? -1) + 1;
-    const thumbUrl = await generateMediaUrl(thumbKey);
+    const [thumbUrl, displayUrl] = await Promise.all([
+      generateMediaUrl(thumbKey),
+      generateMediaUrl(displayKey),
+    ]);
 
     const { data: photo, error } = await supabase
       .from("photos")
@@ -185,7 +188,7 @@ export async function POST(request: Request) {
 
     if (error) throw new Error(`Unable to save photo: ${error.message}`);
     return NextResponse.json({
-      photo: { ...photo, thumbUrl },
+      photo: { ...photo, thumbUrl, displayUrl },
       takenAt: safeExif.takenAt,
       fallbackTakenAt: input.fallbackTakenAt ?? null,
       fileHash: photo.file_hash,
