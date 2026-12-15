@@ -1876,7 +1876,10 @@ export default function ChapterBuilder({
                 Subchapters <InfoTooltip align="left" />
               </h2>
             </div>
-            <span>{subchapters.length}</span>
+            <span>
+              {subchapters.length}{" "}
+              {subchapters.length === 1 ? "subchapter" : "subchapters"}
+            </span>
           </div>
           {subchapterError && <p className="builder-error" role="alert">{subchapterError}</p>}
           <div className="subchapter-list">
