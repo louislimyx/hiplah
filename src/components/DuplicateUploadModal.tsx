@@ -23,35 +23,30 @@ export type DuplicateUploadCandidate = {
 
 export default function DuplicateUploadModal({
   duplicates,
-  selectedCount,
-  onCancel,
-  onContinue,
+  uploadingCount,
+  error,
+  onClose,
+  onUploadCopy,
+  onSkip,
+  onUploadAllCopies,
+  onSkipAll,
 }: {
   duplicates: DuplicateUploadCandidate[];
-  selectedCount: number;
-  onCancel: () => void;
-  onContinue: (copyIds: string[]) => void;
+  uploadingCount: number;
+  error: string;
+  onClose: () => void;
+  onUploadCopy: (id: string) => void;
+  onSkip: (id: string) => void;
+  onUploadAllCopies: () => void;
+  onSkipAll: () => void;
 }) {
-  const [choices, setChoices] = useState<Record<string, "copy" | "skip">>({});
-
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
+      if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onCancel]);
-
-  const copyIds = duplicates
-    .filter((duplicate) => choices[duplicate.id] === "copy")
-    .map((duplicate) => duplicate.id);
-  const uploadCount = selectedCount - (duplicates.length - copyIds.length);
-
-  function setAll(choice: "copy" | "skip") {
-    setChoices(
-      Object.fromEntries(duplicates.map((duplicate) => [duplicate.id, choice])),
-    );
-  }
+  }, [onClose]);
 
   return (
     <div className="duplicate-upload-backdrop" role="presentation">
@@ -66,26 +61,41 @@ export default function DuplicateUploadModal({
             <p className="chapter-kicker">Review your selection</p>
             <h2 id="duplicate-upload-title">Duplicate photos found</h2>
           </div>
-          <button type="button" onClick={onCancel} aria-label="Close duplicate photo review">
-            Close
+          <button type="button" onClick={onClose} aria-label="Close duplicate photo review">
+            ×
           </button>
         </header>
         <p className="duplicate-upload-intro">
-          Compare each pair. Skip it, or upload a renamed copy.
+          {uploadingCount > 0 &&
+            `${uploadingCount} new ${
+              uploadingCount === 1 ? "photo is" : "photos are"
+            } uploading. `}
+          Compare each pair. Choose copy or skip.
         </p>
+        {duplicates.length >= 2 && (
+          <div className="duplicate-upload-bulk">
+            <button type="button" onClick={onSkipAll}>
+              Skip all duplicates
+            </button>
+            <button type="button" onClick={onUploadAllCopies}>
+              Upload all as copies
+            </button>
+          </div>
+        )}
+        {error && <p className="duplicate-upload-error" role="alert">{error}</p>}
 
         <div className="duplicate-upload-list">
-          {duplicates.map((duplicate) => {
-            const choice = choices[duplicate.id] ?? "skip";
-            return (
-              <article className="duplicate-upload-item" key={duplicate.id}>
+          {duplicates.map((duplicate) => (
+            <article className="duplicate-upload-item" key={duplicate.id}>
                 <div className="duplicate-upload-pair">
                   <figure>
                     {duplicate.existingPhoto ? (
-                      <img
-                        src={duplicate.existingPhoto.thumbnailUrl}
-                        alt={`Existing photo ${duplicate.existingPhoto.position}`}
-                      />
+                      <span className="duplicate-upload-preview">
+                        <img
+                          src={duplicate.existingPhoto.thumbnailUrl}
+                          alt={`Existing photo ${duplicate.existingPhoto.position}`}
+                        />
+                      </span>
                     ) : duplicate.earlierFile ? (
                       <IncomingPhotoPreview
                         file={duplicate.earlierFile.file}
@@ -97,12 +107,12 @@ export default function DuplicateUploadModal({
                       <div className="duplicate-upload-preview-fallback">Preview unavailable</div>
                     )}
                     <figcaption>
-                      <strong>
+                      <strong>Existing</strong>
+                      <span>
                         {duplicate.existingPhoto
                           ? `Photo ${duplicate.existingPhoto.position}`
-                          : duplicate.earlierFile?.label}
-                      </strong>
-                      <span>
+                          : duplicate.earlierFile?.label ?? "Earlier file"}
+                        {" · "}
                         {duplicate.existingPhoto?.filename ??
                           duplicate.earlierFile?.file.name ??
                           "Existing photo"}
@@ -123,68 +133,25 @@ export default function DuplicateUploadModal({
                   </figure>
                 </div>
                 <div className="duplicate-upload-decision">
-                  <p>
-                    {choice === "copy"
-                      ? `Will upload as: ${duplicate.uploadFileName}`
-                      : `Original: ${duplicate.file.name}`}
-                  </p>
-                  <div className="duplicate-upload-segmented" aria-label={`Action for ${duplicate.file.name}`}>
+                  <p>Upload as: {duplicate.uploadFileName}</p>
+                  <div className="duplicate-upload-card-actions" aria-label={`Action for ${duplicate.file.name}`}>
                     <button
                       type="button"
-                      className={choice === "copy" ? "is-active" : ""}
-                      aria-pressed={choice === "copy"}
-                      onClick={() =>
-                        setChoices((current) => ({
-                          ...current,
-                          [duplicate.id]: "copy",
-                        }))
-                      }
+                      onClick={() => onUploadCopy(duplicate.id)}
                     >
                       Upload as copy
                     </button>
                     <button
                       type="button"
-                      className={choice === "skip" ? "is-active" : ""}
-                      aria-pressed={choice === "skip"}
-                      onClick={() =>
-                        setChoices((current) => ({
-                          ...current,
-                          [duplicate.id]: "skip",
-                        }))
-                      }
+                      onClick={() => onSkip(duplicate.id)}
                     >
-                      Cancel / Skip
+                      Skip
                     </button>
                   </div>
                 </div>
               </article>
-            );
-          })}
+            ))}
         </div>
-
-        <footer className="duplicate-upload-footer">
-          {duplicates.length > 1 && (
-            <div className="duplicate-upload-bulk">
-              <button type="button" onClick={() => setAll("skip")}>
-                Skip all duplicates
-              </button>
-              <button type="button" onClick={() => setAll("copy")}>
-                Upload all as copies
-              </button>
-            </div>
-          )}
-          <div className="duplicate-upload-actions">
-            <button type="button" onClick={onCancel}>Cancel</button>
-            <button
-              type="button"
-              className="duplicate-upload-primary"
-              disabled={uploadCount === 0}
-              onClick={() => onContinue(copyIds)}
-            >
-              {uploadCount === 1 ? "Upload 1 photo" : `Upload ${uploadCount} photos`}
-            </button>
-          </div>
-        </footer>
       </section>
     </div>
   );

@@ -83,10 +83,22 @@ type PendingUpload = {
 };
 
 type PendingUploadSelection = {
+  sessionId: string;
   items: PendingUpload[];
   duplicates: DuplicateUploadCandidate[];
+  uploadingCount: number;
   isParentTarget: boolean;
   targetChapterId: string;
+};
+
+type UploadSelectionSession = {
+  id: string;
+  isParentTarget: boolean;
+  targetChapterId: string;
+  unresolvedDuplicateIds: Set<string>;
+  activeUploads: number;
+  completedUploads: CompletedUpload[];
+  finalized: boolean;
 };
 
 type ChapterDetails = {
@@ -154,7 +166,9 @@ export default function ChapterBuilder({
   const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
   const [pendingUploadSelection, setPendingUploadSelection] =
     useState<PendingUploadSelection | null>(null);
+  const [duplicateActionError, setDuplicateActionError] = useState("");
   const failedPreviewUrls = useRef(new Set<string>());
+  const uploadSelectionSessions = useRef(new Map<string, UploadSelectionSession>());
   const parentPhotosRef = useRef(parentPhotos);
   const [actionError, setActionError] = useState("");
   const [reordering, setReordering] = useState(false);
@@ -462,8 +476,15 @@ export default function ChapterBuilder({
     const queuedCount = isParentTarget
       ? parentUploads.length
       : subchapterUploads[targetChapterId]?.length ?? 0;
+    const reservedDuplicateCount =
+      pendingUploadSelection?.targetChapterId === targetChapterId
+        ? pendingUploadSelection.duplicates.length
+        : 0;
     const remainingSlots =
-      MAX_PHOTOS_PER_CHAPTER - targetPhotos.length - queuedCount;
+      MAX_PHOTOS_PER_CHAPTER -
+      targetPhotos.length -
+      queuedCount -
+      reservedDuplicateCount;
     if (remainingSlots <= 0) {
       setActionError(
         `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
@@ -569,16 +590,131 @@ export default function ChapterBuilder({
       return { ...item, uploadFileName };
     });
 
+    const duplicateIds = new Set(duplicates.map((duplicate) => duplicate.id));
+    const uniqueItems = finalItems.filter((item) => !duplicateIds.has(item.id));
+    const session: UploadSelectionSession = {
+      id: crypto.randomUUID(),
+      isParentTarget,
+      targetChapterId: resolvedTargetChapterId,
+      unresolvedDuplicateIds: duplicateIds,
+      activeUploads: 0,
+      completedUploads: [],
+      finalized: false,
+    };
+    uploadSelectionSessions.current.set(session.id, session);
     if (duplicates.length > 0) {
+      setDuplicateActionError("");
       setPendingUploadSelection({
+        sessionId: session.id,
         items: finalItems,
         duplicates,
+        uploadingCount: uniqueItems.length,
         isParentTarget,
         targetChapterId: resolvedTargetChapterId,
       });
+    }
+    startSelectionUploads(session, uniqueItems);
+    if (duplicates.length === 0) {
+      session.unresolvedDuplicateIds.clear();
+      void finalizeSelectionUploads(session);
+    }
+  }
+
+  function startSelectionUploads(
+    session: UploadSelectionSession,
+    items: PendingUpload[],
+  ) {
+    if (items.length === 0) return;
+    appendUploads(
+      session.isParentTarget,
+      session.targetChapterId,
+      items.map<UploadStatus>((item) => ({
+        id: item.id,
+        name: item.uploadFileName,
+        progress: 0,
+        stage: "queued",
+      })),
+    );
+    session.activeUploads += items.length;
+    for (const item of items) {
+      void uploadItem(item, (patch) =>
+        updateUpload(
+          session.isParentTarget,
+          session.targetChapterId,
+          item.id,
+          patch,
+        ),
+      )
+        .then((completed) => {
+          session.completedUploads.push(completed);
+          updateUpload(
+            session.isParentTarget,
+            session.targetChapterId,
+            completed.selectionId,
+            {
+              stage: "complete",
+              progress: 100,
+              message: "Added to chapter",
+            },
+          );
+          window.setTimeout(
+            () =>
+              removeUpload(
+                session.isParentTarget,
+                session.targetChapterId,
+                completed.selectionId,
+              ),
+            2200,
+          );
+        })
+        .catch((error) => {
+          preserveFailedUpload(item, uploadErrorMessage(error));
+          removeUpload(
+            session.isParentTarget,
+            session.targetChapterId,
+            item.id,
+          );
+        })
+        .finally(() => {
+          session.activeUploads -= 1;
+          void finalizeSelectionUploads(session);
+        });
+    }
+  }
+
+  async function finalizeSelectionUploads(session: UploadSelectionSession) {
+    if (
+      session.finalized ||
+      session.unresolvedDuplicateIds.size > 0 ||
+      session.activeUploads > 0
+    ) {
       return;
     }
-    await runUploadBatch(finalItems, isParentTarget, resolvedTargetChapterId);
+    session.finalized = true;
+    uploadSelectionSessions.current.delete(session.id);
+    if (session.completedUploads.length > 0) {
+      const sortedBatch = [...session.completedUploads].sort(
+        compareCompletedUploads,
+      );
+      const existingPhotos = session.isParentTarget
+        ? parentPhotosRef.current
+        : subchaptersRef.current.find(
+            (subchapter) => subchapter.id === session.targetChapterId,
+          )?.photos ?? [];
+      const persisted = session.isParentTarget
+        ? await persistOrder([
+            ...existingPhotos,
+            ...sortedBatch.map((item) => item.photo),
+          ])
+        : await persistSubchapterOrder(session.targetChapterId, [
+            ...existingPhotos,
+            ...sortedBatch.map((item) => item.photo),
+          ]);
+      if (!persisted) {
+        setActionError("Photos uploaded but their new order could not be saved.");
+      }
+    }
+    router.refresh();
   }
 
   async function runUploadBatch(
@@ -825,22 +961,82 @@ export default function ChapterBuilder({
     );
   }
 
-  function continueDuplicateSelection(copyIds: string[]) {
+  function currentSessionPhotos(session: UploadSelectionSession) {
+    return session.isParentTarget
+      ? parentPhotosRef.current
+      : subchaptersRef.current.find(
+          (subchapter) => subchapter.id === session.targetChapterId,
+        )?.photos ?? [];
+  }
+
+  function canStartSessionItems(
+    session: UploadSelectionSession,
+    count: number,
+  ) {
+    const usedSlots =
+      currentSessionPhotos(session).length +
+      session.activeUploads +
+      session.completedUploads.length;
+    if (usedSlots + count <= MAX_PHOTOS_PER_CHAPTER) return true;
+    setDuplicateActionError(
+      `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
+    );
+    return false;
+  }
+
+  function resolveDuplicate(id: string, uploadAsCopy: boolean) {
     const pending = pendingUploadSelection;
     if (!pending) return;
-    const copySet = new Set(copyIds);
-    const duplicateIds = new Set(pending.duplicates.map((item) => item.id));
-    const selected = pending.items.filter(
-      (item) => !duplicateIds.has(item.id) || copySet.has(item.id),
+    const session = uploadSelectionSessions.current.get(pending.sessionId);
+    if (!session) return;
+    const duplicate = pending.duplicates.find((item) => item.id === id);
+    if (!duplicate) return;
+    if (uploadAsCopy) {
+      if (!canStartSessionItems(session, 1)) return;
+      const item = pending.items.find((candidate) => candidate.id === id);
+      if (!item) return;
+      startSelectionUploads(session, [item]);
+    }
+    session.unresolvedDuplicateIds.delete(id);
+    const remaining = pending.duplicates.filter((item) => item.id !== id);
+    setDuplicateActionError("");
+    setPendingUploadSelection(
+      remaining.length > 0 ? { ...pending, duplicates: remaining } : null,
     );
-    setPendingUploadSelection(null);
-    if (selected.length > 0) {
-      void runUploadBatch(
-        selected,
-        pending.isParentTarget,
-        pending.targetChapterId,
+    void finalizeSelectionUploads(session);
+  }
+
+  function resolveAllDuplicates(uploadAll: boolean) {
+    const pending = pendingUploadSelection;
+    if (!pending) return;
+    const session = uploadSelectionSessions.current.get(pending.sessionId);
+    if (!session) return;
+    if (uploadAll) {
+      if (!canStartSessionItems(session, pending.duplicates.length)) return;
+      const remainingIds = new Set(
+        pending.duplicates.map((duplicate) => duplicate.id),
+      );
+      startSelectionUploads(
+        session,
+        pending.items.filter((item) => remainingIds.has(item.id)),
       );
     }
+    session.unresolvedDuplicateIds.clear();
+    setDuplicateActionError("");
+    setPendingUploadSelection(null);
+    void finalizeSelectionUploads(session);
+  }
+
+  function dismissDuplicateSelection() {
+    const pending = pendingUploadSelection;
+    if (!pending) return;
+    const session = uploadSelectionSessions.current.get(pending.sessionId);
+    if (session) {
+      session.unresolvedDuplicateIds.clear();
+      void finalizeSelectionUploads(session);
+    }
+    setDuplicateActionError("");
+    setPendingUploadSelection(null);
   }
 
   function appendUploads(
@@ -1831,9 +2027,13 @@ export default function ChapterBuilder({
       {pendingUploadSelection && (
         <DuplicateUploadModal
           duplicates={pendingUploadSelection.duplicates}
-          selectedCount={pendingUploadSelection.items.length}
-          onCancel={() => setPendingUploadSelection(null)}
-          onContinue={continueDuplicateSelection}
+          uploadingCount={pendingUploadSelection.uploadingCount}
+          error={duplicateActionError}
+          onClose={dismissDuplicateSelection}
+          onUploadCopy={(id) => resolveDuplicate(id, true)}
+          onSkip={(id) => resolveDuplicate(id, false)}
+          onUploadAllCopies={() => resolveAllDuplicates(true)}
+          onSkipAll={() => resolveAllDuplicates(false)}
         />
       )}
 

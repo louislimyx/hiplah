@@ -2897,17 +2897,20 @@ a:focus-visible,
 }
 
 .duplicate-upload-header > button {
-  padding: 7px 0 7px 12px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--paper-faint);
   cursor: pointer;
   font: inherit;
-  font-size: 9px;
+  font-size: 25px;
+  line-height: 1;
 }
 
 .duplicate-upload-intro {
-  margin: 14px 0 22px;
+  margin: 14px 0 18px;
   color: var(--paper-muted);
   font-size: 11px;
   line-height: 1.55;
@@ -2916,6 +2919,39 @@ a:focus-visible,
 .duplicate-upload-list {
   display: grid;
   gap: 18px;
+}
+
+.duplicate-upload-bulk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.duplicate-upload-bulk button,
+.duplicate-upload-card-actions button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.duplicate-upload-bulk button:last-child,
+.duplicate-upload-card-actions button:first-child {
+  border-color: rgba(214, 199, 169, 0.62);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+}
+
+.duplicate-upload-error {
+  margin: -6px 0 16px;
+  color: #d8a69e;
+  font-size: 10px;
+  line-height: 1.45;
 }
 
 .duplicate-upload-item {
@@ -2936,7 +2972,6 @@ a:focus-visible,
   margin: 0;
 }
 
-.duplicate-upload-pair > figure > img,
 .duplicate-upload-preview {
   display: block;
   width: 100%;
@@ -2944,7 +2979,7 @@ a:focus-visible,
   aspect-ratio: 4 / 3;
   border: 1px solid var(--line);
   box-sizing: border-box;
-  background: #080808;
+  background: #0d0c0b;
   object-fit: contain;
 }
 
@@ -2998,89 +3033,28 @@ a:focus-visible,
 }
 
 .duplicate-upload-decision {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 16px;
-  padding-top: 14px;
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
 .duplicate-upload-decision p {
   min-width: 0;
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
   color: var(--paper-muted);
   font-size: 9px;
   line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.duplicate-upload-segmented {
+.duplicate-upload-card-actions {
   display: grid;
-  flex: 0 0 auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--line-strong);
-}
-
-.duplicate-upload-segmented button {
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--paper-faint);
-  cursor: pointer;
-  font: inherit;
-  font-size: 9px;
-}
-
-.duplicate-upload-segmented button + button {
-  border-left: 1px solid var(--line-strong);
-}
-
-.duplicate-upload-segmented button.is-active {
-  background: rgba(214, 199, 169, 0.14);
-  color: var(--accent-bright);
-}
-
-.duplicate-upload-footer {
-  margin-top: 22px;
-}
-
-.duplicate-upload-bulk,
-.duplicate-upload-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.duplicate-upload-bulk {
-  margin-bottom: 16px;
-  justify-content: flex-start;
-}
-
-.duplicate-upload-bulk button,
-.duplicate-upload-actions button {
-  min-height: 40px;
-  padding: 0 15px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--paper-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 9px;
-}
-
-.duplicate-upload-actions .duplicate-upload-primary {
-  border-color: var(--accent);
-  background: var(--accent-bright);
-  color: #191713;
-}
-
-.duplicate-upload-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+  gap: 8px;
 }
 
 .builder-error {
@@ -3469,14 +3443,15 @@ a:focus-visible,
   .failed-upload-preview { width: 58px; height: 46px; }
   .failed-upload-item-actions { grid-column: 2; }
   .duplicate-upload-backdrop { padding: 10px; }
-  .duplicate-upload-modal { max-height: calc(100dvh - 20px); padding: 20px 14px; }
-  .duplicate-upload-item { padding: 12px; }
-  .duplicate-upload-pair { grid-template-columns: 1fr; }
-  .duplicate-upload-decision { align-items: stretch; flex-direction: column; }
-  .duplicate-upload-segmented { width: 100%; }
-  .duplicate-upload-bulk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .duplicate-upload-bulk button { padding-inline: 9px; }
-  .duplicate-upload-actions button { flex: 1; }
+  .duplicate-upload-modal { max-height: calc(100dvh - 20px); padding: 16px 12px; }
+  .duplicate-upload-header h2 { font-size: 27px; }
+  .duplicate-upload-intro { margin-bottom: 14px; font-size: 10px; }
+  .duplicate-upload-item { padding: 10px; }
+  .duplicate-upload-pair { gap: 8px; }
+  .duplicate-upload-pair figcaption { gap: 2px; margin-top: 7px; }
+  .duplicate-upload-pair figcaption span { font-size: 8px; }
+  .duplicate-upload-bulk button,
+  .duplicate-upload-card-actions button { min-height: 38px; padding-inline: 7px; font-size: 8px; }
   .builder-photo-grid { grid-template-columns: 1fr; margin-top: 34px; }
   .chapter-danger-zone { align-items: stretch; flex-direction: column; }
   .chapter-delete-confirm { justify-content: flex-start; }
