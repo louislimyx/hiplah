@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import TripPlanWorkspace from "@/components/TripPlanWorkspace";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
+import PlanViewClient from "./PlanViewClient";
 
 export default function PlanPage({
   params,
@@ -34,7 +34,7 @@ async function PlanContent({ params }: { params: Promise<{ id: string }> }) {
   if (error) throw new Error(`Unable to load profile: ${error.message}`);
 
   return (
-    <TripPlanWorkspace
+    <PlanViewClient
       planId={id}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
@@ -42,7 +42,6 @@ async function PlanContent({ params }: { params: Promise<{ id: string }> }) {
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
-      favoriteCountries={profile?.favorite_countries ?? []}
     />
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import CountrySelect from "@/components/CountrySelect";
@@ -67,7 +68,7 @@ export default function PlansHub({
       if (!response.ok || !payload.plan) {
         throw new Error(payload.error ?? "Unable to create plan.");
       }
-      router.push(`/dashboard/plans/${payload.plan.id}`);
+      router.push(`/dashboard/plans/${payload.plan.id}/edit`);
     } catch (createError) {
       setError(
         createError instanceof Error ? createError.message : "Unable to create plan.",
@@ -103,25 +104,51 @@ export default function PlansHub({
       {initialPlans.length ? (
         <section className="plan-card-grid" aria-label="Plans">
           {initialPlans.map((plan) => (
-            <Link
+            <article
               className="plan-card"
-              href={`/dashboard/plans/${plan.id}`}
               key={plan.id}
             >
+              <Link
+                className="plan-card-cover"
+                href={`/dashboard/plans/${plan.id}`}
+                aria-label={`View ${plan.title}`}
+              >
+                {plan.coverUrl ? (
+                  <Image
+                    src={plan.coverUrl}
+                    alt=""
+                    fill
+                    sizes="(max-width: 720px) 100vw, 33vw"
+                  />
+                ) : (
+                  <span className="plan-card-cover-empty">
+                    <svg viewBox="0 0 38 26" aria-hidden="true">
+                      <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
+                      <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
+                    </svg>
+                    <small>{plan.country || `${plan.day_count ?? 0} days`}</small>
+                  </span>
+                )}
+              </Link>
+              <div className="plan-card-body">
               <div className="plan-card-topline">
                 <span>{plan.country || "Anywhere"}</span>
                 <span>{plan.day_count ?? 0} {(plan.day_count ?? 0) === 1 ? "day" : "days"}</span>
               </div>
-              <h2>{plan.title}</h2>
+              <h2><Link href={`/dashboard/plans/${plan.id}`}>{plan.title}</Link></h2>
               <p className="plan-card-date">
                 {formatDateRange(plan.start_date, plan.end_date, "Dates not set")}
               </p>
               <span className={plan.linked_chapter ? "plan-status-linked" : "plan-status"}>
                 {plan.linked_chapter
-                  ? `Linked to ${plan.linked_chapter.title}`
-                  : "Standalone plan"}
+                  ? `Linked: ${plan.linked_chapter.title}`
+                  : "Standalone"}
               </span>
-            </Link>
+              </div>
+              <div className="plan-card-actions">
+                <Link href={`/dashboard/plans/${plan.id}/edit`}>Edit Plan</Link>
+              </div>
+            </article>
           ))}
         </section>
       ) : (

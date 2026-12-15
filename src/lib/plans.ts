@@ -9,7 +9,7 @@ export const MAX_PLAN_DAYS = 31;
 export const PLAN_SELECT =
   "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at";
 export const DAY_SELECT =
-  "id, plan_id, day_number, plan_date, title, summary, linked_subchapter_id, sort_order, created_at, updated_at";
+  "id, plan_id, day_number, plan_date, title, summary, night_area, stay_name, stay_map_url, transports, linked_subchapter_id, sort_order, created_at, updated_at";
 export const STOP_SELECT =
   "id, day_id, plan_id, start_time, title, address, map_url, drive_duration, notes, backup_option, added_by, sort_order, created_at, updated_at";
 
@@ -59,6 +59,7 @@ export function parseMapUrl(value: unknown) {
   if ("error" in parsed || parsed.value === undefined || parsed.value === null) {
     return parsed;
   }
+
   try {
     const url = new URL(parsed.value);
     if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -66,6 +67,44 @@ export function parseMapUrl(value: unknown) {
     }
   } catch {
     return { error: "Enter a valid map URL." } as const;
+  }
+  return parsed;
+}
+
+export function parseStayMapUrl(value: unknown) {
+  return parseMapUrlWithLabel(value, "Stay map link");
+}
+
+export function parseTransports(value: unknown) {
+  if (value === undefined) return { value: undefined } as const;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    return { error: "Transport must be a list of text items." } as const;
+  }
+  const seen = new Set<string>();
+  const transports = value
+    .map((item) => item.trim())
+    .filter((item) => {
+      const normalized = item.toLocaleLowerCase();
+      if (!item || seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    })
+    .slice(0, 10);
+  return { value: transports } as const;
+}
+
+function parseMapUrlWithLabel(value: unknown, label: string) {
+  const parsed = parseOptionalText(value, label);
+  if ("error" in parsed || parsed.value === undefined || parsed.value === null) {
+    return parsed;
+  }
+  try {
+    const url = new URL(parsed.value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return { error: `${label} must use http or https.` } as const;
+    }
+  } catch {
+    return { error: `Enter a valid ${label.toLocaleLowerCase()}.` } as const;
   }
   return parsed;
 }

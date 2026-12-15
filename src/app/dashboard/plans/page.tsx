@@ -2,6 +2,11 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { generateMediaUrl } from "@/lib/r2";
+import {
+  fetchRowsInChunks,
+  groupBy,
+  resolveChapterCover,
+} from "@/lib/data/chapters";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
 import { createClient } from "@/lib/supabase/server";
 import PlansHub from "./PlansHub";
@@ -85,10 +90,73 @@ async function PlansContent() {
   for (const day of days ?? []) {
     dayCounts.set(day.plan_id, (dayCounts.get(day.plan_id) ?? 0) + 1);
   }
+  const { data: linkedSubchapters, error: linkedSubchapterError } =
+    linkedChapterIds.length > 0
+      ? await supabase
+          .from("chapters")
+          .select("id, parent_chapter_id, sort_order, created_at")
+          .in("parent_chapter_id", linkedChapterIds)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+      : { data: [], error: null };
+  if (linkedSubchapterError) {
+    throw new Error(`Unable to load linked subchapters: ${linkedSubchapterError.message}`);
+  }
+  const photoChapterIds = [
+    ...linkedChapterIds,
+    ...(linkedSubchapters ?? []).map((chapter) => chapter.id),
+  ];
+  const { data: coverPhotos, error: coverPhotoError } =
+    await fetchRowsInChunks(
+      photoChapterIds,
+      (chunk, from, to) =>
+        supabase
+          .from("photos")
+          .select("id, chapter_id, thumb_key, src, is_cover, sort_order, created_at", {
+            count: "exact",
+          })
+          .in("chapter_id", chunk)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+    );
+  if (coverPhotoError) {
+    throw new Error(`Unable to load plan covers: ${coverPhotoError.message}`);
+  }
+  const photosByChapter = groupBy(
+    coverPhotos,
+    (photo) => photo.chapter_id,
+  );
+  const subchaptersByChapter = groupBy(
+    linkedSubchapters ?? [],
+    (chapter) => chapter.parent_chapter_id ?? "",
+  );
+  const coverUrls = new Map<string, string>();
+  await Promise.all(
+    linkedChapterIds.map(async (chapterId) => {
+      const subchapters = (subchaptersByChapter.get(chapterId) ?? []).map(
+        (subchapter) => ({
+          ...subchapter,
+          photos: photosByChapter.get(subchapter.id) ?? [],
+        }),
+      );
+      const cover = resolveChapterCover(
+        photosByChapter.get(chapterId) ?? [],
+        subchapters,
+      );
+      if (!cover) return;
+      coverUrls.set(
+        chapterId,
+        cover.thumb_key ? await generateMediaUrl(cover.thumb_key) : cover.src,
+      );
+    }),
+  );
   const initialPlans: Plan[] = planRows.map((plan) => ({
     ...plan,
     day_count: dayCounts.get(plan.id) ?? 0,
     linked_chapter: plan.chapter_id ? chapterById.get(plan.chapter_id) ?? null : null,
+    coverUrl: plan.chapter_id ? coverUrls.get(plan.chapter_id) ?? null : null,
   }));
 
   return (

@@ -5,6 +5,8 @@ import {
   MAX_PLAN_DAYS,
   parseOptionalText,
   parseRequiredText,
+  parseStayMapUrl,
+  parseTransports,
   readJson,
 } from "@/lib/plans";
 import { isValidDateString } from "@/lib/dates";
@@ -47,6 +49,14 @@ export async function POST(request: Request, context: Context) {
     );
   }
   const summary = parseOptionalText(input.summary, "Summary");
+  const nightArea = parseOptionalText(input.night_area, "Night area");
+  const stayName = parseOptionalText(input.stay_name, "Stay name");
+  const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+  const transports = parseTransports(input.transports);
+  if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+  if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+  if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+  if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
   if ("error" in summary) {
     return Response.json({ error: summary.error }, { status: 400 });
   }
@@ -128,6 +138,10 @@ export async function POST(request: Request, context: Context) {
       plan_id: owned.plan.id,
       title,
       summary: summary.value ?? null,
+      night_area: nightArea.value ?? null,
+      stay_name: stayName.value ?? null,
+      stay_map_url: stayMapUrl.value ?? null,
+      transports: transports.value ?? [],
       plan_date: planDate.value ?? fallbackDate,
       linked_subchapter_id: linkedSubchapterId,
       day_number: (lastDay?.day_number ?? 0) + 1,

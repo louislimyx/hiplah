@@ -25,6 +25,7 @@ export type Plan = {
   updated_at: string;
   day_count?: number;
   linked_chapter: PlanChapterSummary | null;
+  coverUrl?: string | null;
 };
 
 export type PlanDay = {
@@ -34,6 +35,10 @@ export type PlanDay = {
   plan_date: string | null;
   title: string;
   summary: string | null;
+  night_area: string | null;
+  stay_name: string | null;
+  stay_map_url: string | null;
+  transports: string[];
   linked_subchapter_id: string | null;
   sort_order: number;
   created_at: string;
@@ -86,6 +91,7 @@ export type PublicPlanStop = Pick<
 export type PublicPlanDay = Pick<
   PlanDay,
   "id" | "day_number" | "plan_date" | "title" | "summary" | "linked_subchapter_id"
+  | "night_area" | "stay_name" | "stay_map_url" | "transports"
 > & {
   stops: PublicPlanStop[];
 };

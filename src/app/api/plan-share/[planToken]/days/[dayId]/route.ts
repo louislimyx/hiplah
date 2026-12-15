@@ -1,6 +1,13 @@
 import { isValidDateString } from "@/lib/dates";
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
-import { isUuid, parseOptionalText, parseRequiredText, readJson } from "@/lib/plans";
+import {
+  isUuid,
+  parseOptionalText,
+  parseRequiredText,
+  parseStayMapUrl,
+  parseTransports,
+  readJson,
+} from "@/lib/plans";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 
 type Context = { params: Promise<{ planToken: string; dayId: string }> };
@@ -25,8 +32,16 @@ export async function PATCH(request: Request, context: Context) {
   }
   const summary = parseOptionalText(input.summary, "Summary");
   const date = parseOptionalText(input.planDate ?? input.plan_date, "Plan date");
+  const nightArea = parseOptionalText(input.night_area, "Night area");
+  const stayName = parseOptionalText(input.stay_name, "Stay name");
+  const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+  const transports = parseTransports(input.transports);
   if ("error" in summary) return Response.json({ error: summary.error }, { status: 400 });
   if ("error" in date) return Response.json({ error: date.error }, { status: 400 });
+  if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+  if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+  if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+  if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
   if (date.value && !isValidDateString(date.value)) {
     return Response.json({ error: "Enter a valid plan date." }, { status: 400 });
   }
@@ -38,6 +53,10 @@ export async function PATCH(request: Request, context: Context) {
       p_title: title.value,
       p_plan_date: date.value ?? null,
       p_summary: summary.value ?? null,
+      p_night_area: nightArea.value ?? null,
+      p_stay_name: stayName.value ?? null,
+      p_stay_map_url: stayMapUrl.value ?? null,
+      p_transports: transports.value ?? [],
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });

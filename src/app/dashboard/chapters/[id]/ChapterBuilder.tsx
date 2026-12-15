@@ -336,7 +336,11 @@ export default function ChapterBuilder({
         throw new Error(payload.error ?? "Unable to link a plan.");
       }
       setLinkedTripPlan(payload.plan);
-      router.push(`/dashboard/plans/${payload.plan.id}`);
+      router.push(
+        planId
+          ? `/dashboard/plans/${payload.plan.id}`
+          : `/dashboard/plans/${payload.plan.id}/edit`,
+      );
     } catch (planError) {
       setPlanActionError(
         planError instanceof Error ? planError.message : "Unable to link a plan.",

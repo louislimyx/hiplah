@@ -47,7 +47,9 @@ export default function TripPlanWorkspace({
   companionMode = false,
   companionName = "",
   onLock,
+  onFinishEditing,
   apiBase,
+  builder = false,
 }: {
   planId: string;
   initialDetail?: PlanDetail;
@@ -60,7 +62,9 @@ export default function TripPlanWorkspace({
   companionMode?: boolean;
   companionName?: string;
   onLock?: () => void;
+  onFinishEditing?: () => void;
   apiBase?: string;
+  builder?: boolean;
 }) {
   const router = useRouter();
   const baseApi = apiBase ?? `/api/plans/${planId}`;
@@ -156,7 +160,19 @@ export default function TripPlanWorkspace({
     }
   }
 
-  async function saveDay(dayId: string, patch: Pick<PlanDay, "title" | "plan_date" | "summary">) {
+  async function saveDay(
+    dayId: string,
+    patch: Pick<
+      PlanDay,
+      | "title"
+      | "plan_date"
+      | "summary"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "transports"
+    >,
+  ) {
     try {
       await action(`${baseApi}/days/${dayId}`, "PATCH", patch);
       await reload();
@@ -258,6 +274,7 @@ export default function TripPlanWorkspace({
             username={username}
             avatarUrl={avatarUrl}
             email={email}
+            builderPlanId={builder ? planId : undefined}
           />
         )}
         <section className="plan-loading-state">
@@ -279,6 +296,7 @@ export default function TripPlanWorkspace({
           username={username}
           avatarUrl={avatarUrl}
           email={email}
+          builderPlanId={builder ? planId : undefined}
         />
       ) : (
         <header className="plan-companion-header">
@@ -298,9 +316,9 @@ export default function TripPlanWorkspace({
         </header>
       )}
 
-      {!companionMode && (
+      {!companionMode && !builder && (
         <div className="plan-workspace-topline">
-          <Link href="/dashboard/plans">← All Plans</Link>
+          <Link href="/dashboard/plans">← Plans</Link>
           <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>
         </div>
       )}
@@ -318,6 +336,15 @@ export default function TripPlanWorkspace({
           <p className="plan-kicker">{plan.country || "Plan itinerary"}</p>
           <h1>{plan.title}</h1>
           <p>{formatDateRange(plan.start_date, plan.end_date, "Dates not set")}</p>
+          {onFinishEditing && (
+            <button
+              className="plan-companion-edit-toggle"
+              type="button"
+              onClick={onFinishEditing}
+            >
+              Done Editing
+            </button>
+          )}
         </section>
       )}
 
@@ -401,6 +428,11 @@ export default function TripPlanWorkspace({
           <ActiveDayEditor
             key={activeDay.id}
             day={activeDay}
+            previousDay={
+              detail.days.find(
+                (day) => day.day_number === activeDay.day_number - 1,
+              ) ?? null
+            }
             plan={plan}
             readOnly={readOnly}
             onSave={(patch) => void saveDay(activeDay.id, patch)}
@@ -705,6 +737,7 @@ export function TripDaySwitcher({
 
 function ActiveDayEditor({
   day,
+  previousDay,
   plan,
   readOnly,
   working,
@@ -715,10 +748,22 @@ function ActiveDayEditor({
   showOwnerActions = true,
 }: {
   day: PlanDay;
+  previousDay: PlanDay | null;
   plan: Plan;
   readOnly: boolean;
   working: boolean;
-  onSave: (patch: Pick<PlanDay, "title" | "plan_date" | "summary">) => void;
+  onSave: (
+    patch: Pick<
+      PlanDay,
+      | "title"
+      | "plan_date"
+      | "summary"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "transports"
+    >,
+  ) => void;
   onDelete: () => void;
   onCreateSubchapter: () => void;
   canDeleteDay?: boolean;
@@ -727,10 +772,32 @@ function ActiveDayEditor({
   const [title, setTitle] = useState(day.title);
   const [summary, setSummary] = useState(day.summary ?? "");
   const [planDate, setPlanDate] = useState(day.plan_date ?? "");
+  const [nightArea, setNightArea] = useState(day.night_area ?? "");
+  const [stayName, setStayName] = useState(day.stay_name ?? "");
+  const [stayMapUrl, setStayMapUrl] = useState(day.stay_map_url ?? "");
+  const [transports, setTransports] = useState(day.transports ?? []);
+  const [transportInput, setTransportInput] = useState("");
   const dirty =
     title !== day.title ||
     summary !== (day.summary ?? "") ||
-    planDate !== (day.plan_date ?? "");
+    planDate !== (day.plan_date ?? "") ||
+    nightArea !== (day.night_area ?? "") ||
+    stayName !== (day.stay_name ?? "") ||
+    stayMapUrl !== (day.stay_map_url ?? "") ||
+    transports.join("\n") !== (day.transports ?? []).join("\n");
+
+  function addTransport(value: string) {
+    const next = value.trim();
+    if (
+      !next ||
+      transports.some((item) => item.toLocaleLowerCase() === next.toLocaleLowerCase()) ||
+      transports.length >= 10
+    ) {
+      return;
+    }
+    setTransports((current) => [...current, next]);
+    setTransportInput("");
+  }
   return (
     <section className="plan-active-day">
       <div className="plan-active-day-heading">
@@ -762,7 +829,17 @@ function ActiveDayEditor({
               className="plan-quiet-button"
               type="button"
               disabled={working || !dirty}
-              onClick={() => onSave({ title, plan_date: planDate || null, summary })}
+              onClick={() =>
+                onSave({
+                  title,
+                  plan_date: planDate || null,
+                  summary,
+                  night_area: nightArea || null,
+                  stay_name: stayName || null,
+                  stay_map_url: stayMapUrl || null,
+                  transports,
+                })
+              }
             >
               Save day
             </button>
@@ -781,6 +858,117 @@ function ActiveDayEditor({
         </label>
       ) : (
         day.summary && <p className="plan-day-summary">{day.summary}</p>
+      )}
+      {!readOnly && (
+        <section className="plan-night-transport" aria-label="Night and transport">
+          <div className="plan-night-transport-heading">
+            <div>
+              <p className="plan-kicker">NIGHT &amp; TRANSPORT</p>
+              <span>Keep the practical details close to the day.</span>
+            </div>
+            {previousDay && (previousDay.night_area || previousDay.stay_name) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNightArea(previousDay.night_area ?? "");
+                  setStayName(previousDay.stay_name ?? "");
+                  setStayMapUrl(previousDay.stay_map_url ?? "");
+                }}
+              >
+                Copy from Day {previousDay.day_number}
+              </button>
+            )}
+          </div>
+          <div className="plan-night-fields">
+            <label className="plan-field">
+              <span>Area for the night</span>
+              <input
+                value={nightArea}
+                onChange={(event) => setNightArea(event.target.value)}
+                placeholder="e.g. Shinjuku or Apollo Bay"
+              />
+            </label>
+            <label className="plan-field">
+              <span>Hotel / Stay</span>
+              <input
+                value={stayName}
+                onChange={(event) => setStayName(event.target.value)}
+                placeholder="e.g. Park Hyatt or Coastal Airbnb"
+              />
+            </label>
+            <label className="plan-field">
+              <span>Stay map link</span>
+              <input
+                type="url"
+                value={stayMapUrl}
+                onChange={(event) => setStayMapUrl(event.target.value)}
+                placeholder="https://..."
+              />
+            </label>
+          </div>
+          <div className="plan-transport-builder">
+            <span className="plan-transport-label">Transport</span>
+            <div className="plan-transport-pills">
+              {transports.map((transport) => (
+                <span key={transport}>
+                  {transport}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${transport}`}
+                    onClick={() =>
+                      setTransports((current) =>
+                        current.filter((item) => item !== transport),
+                      )
+                    }
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="plan-transport-add">
+              <input
+                value={transportInput}
+                maxLength={80}
+                onChange={(event) => setTransportInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addTransport(transportInput);
+                  }
+                }}
+                placeholder="SQ215 or Avis 8-seater"
+              />
+              <button
+                type="button"
+                disabled={!transportInput.trim() || transports.length >= 10}
+                onClick={() => addTransport(transportInput)}
+              >
+                Add
+              </button>
+            </div>
+            <div className="plan-transport-suggestions">
+              {["Flight", "Car Rental", "Train", "Bus", "Ferry", "Taxi / Grab", "Walk"].map(
+                (transport) => (
+                  <button
+                    type="button"
+                    key={transport}
+                    disabled={
+                      transports.length >= 10 ||
+                      transports.some(
+                        (item) =>
+                          item.toLocaleLowerCase() === transport.toLocaleLowerCase(),
+                      )
+                    }
+                    onClick={() => addTransport(transport)}
+                  >
+                    {transport}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+        </section>
       )}
       {showOwnerActions && <div className="plan-subchapter-action">
         {day.linked_subchapter ? (

@@ -207,6 +207,10 @@ export type Database = {
           plan_date: string | null;
           title: string;
           summary: string | null;
+          night_area: string | null;
+          stay_name: string | null;
+          stay_map_url: string | null;
+          transports: string[];
           linked_subchapter_id: string | null;
           sort_order: number;
           created_at: string;
@@ -219,6 +223,10 @@ export type Database = {
           plan_date?: string | null;
           title?: string;
           summary?: string | null;
+          night_area?: string | null;
+          stay_name?: string | null;
+          stay_map_url?: string | null;
+          transports?: string[];
           linked_subchapter_id?: string | null;
           sort_order?: number;
           created_at?: string;
@@ -230,6 +238,10 @@ export type Database = {
           plan_date?: string | null;
           title?: string;
           summary?: string | null;
+          night_area?: string | null;
+          stay_name?: string | null;
+          stay_map_url?: string | null;
+          transports?: string[];
           linked_subchapter_id?: string | null;
           sort_order?: number;
           created_at?: string;
@@ -557,6 +569,10 @@ export type Database = {
           p_title?: string | null;
           p_plan_date?: string | null;
           p_summary?: string | null;
+          p_night_area?: string | null;
+          p_stay_name?: string | null;
+          p_stay_map_url?: string | null;
+          p_transports?: string[];
         };
         Returns: Json;
       };
@@ -567,6 +583,10 @@ export type Database = {
           p_title: string;
           p_plan_date: string | null;
           p_summary: string | null;
+          p_night_area?: string | null;
+          p_stay_name?: string | null;
+          p_stay_map_url?: string | null;
+          p_transports?: string[];
         };
         Returns: Json;
       };
