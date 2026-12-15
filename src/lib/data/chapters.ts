@@ -6,7 +6,7 @@ export const CHAPTER_COLUMNS =
   "id, owner_id, parent_chapter_id, sort_order, country, region, city, category, title, subtitle, event_date, end_date, visibility, allow_downloads, view_count, share_token, created_at";
 
 export const BUILDER_PHOTO_COLUMNS =
-  "id, chapter_id, src, display_key, thumb_key, is_cover, alt, aspect_ratio, orientation, caption, taken_at, sort_order, created_at";
+  "id, chapter_id, src, display_key, thumb_key, is_cover, file_size_bytes, file_hash, original_filename, alt, aspect_ratio, orientation, caption, taken_at, sort_order, created_at";
 
 export const VIEWER_PHOTO_COLUMNS =
   "id, chapter_id, src, original_key, display_key, thumb_key, is_cover, alt, aspect_ratio, orientation, caption, camera, lens, aperture, iso, taken_at, sort_order, created_at";

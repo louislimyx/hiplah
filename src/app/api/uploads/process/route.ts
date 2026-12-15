@@ -158,7 +158,10 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (sortError) throw new Error(`Unable to determine photo order: ${sortError.message}`);
     const sortOrder = (lastPhoto?.sort_order ?? -1) + 1;
-    const thumbUrl = await generateMediaUrl(thumbKey);
+    const [thumbUrl, displayUrl] = await Promise.all([
+      generateMediaUrl(thumbKey),
+      generateMediaUrl(displayKey),
+    ]);
 
     const { data: photo, error } = await supabase
       .from("photos")
@@ -169,6 +172,8 @@ export async function POST(request: Request) {
         display_key: displayKey,
         thumb_key: thumbKey,
         file_size_bytes: originalBuffer.byteLength,
+        file_hash: input.fileHash ?? null,
+        original_filename: input.originalFilename ?? null,
         aspect_ratio: aspectRatio,
         orientation,
         camera: safeExif.camera,
@@ -183,9 +188,11 @@ export async function POST(request: Request) {
 
     if (error) throw new Error(`Unable to save photo: ${error.message}`);
     return NextResponse.json({
-      photo: { ...photo, thumbUrl },
+      photo: { ...photo, thumbUrl, displayUrl },
       takenAt: safeExif.takenAt,
       fallbackTakenAt: input.fallbackTakenAt ?? null,
+      fileHash: photo.file_hash,
+      originalFilename: photo.original_filename,
     });
   } catch (error) {
     console.error("Photo processing failed", error);
@@ -206,6 +213,8 @@ function isProcessInput(
   targetChapterId: string;
   originalKey: string;
   fallbackTakenAt?: string;
+  fileHash?: string | null;
+  originalFilename?: string;
 } {
   if (!input || typeof input !== "object") return false;
   const value = input as Record<string, unknown>;
@@ -213,7 +222,15 @@ function isProcessInput(
     typeof value.targetChapterId === "string" &&
     typeof value.originalKey === "string" &&
     (value.fallbackTakenAt === undefined ||
-      typeof value.fallbackTakenAt === "string")
+      typeof value.fallbackTakenAt === "string") &&
+    (value.fileHash === undefined ||
+      value.fileHash === null ||
+      (typeof value.fileHash === "string" &&
+        /^[0-9a-f]{64}$/i.test(value.fileHash))) &&
+    (value.originalFilename === undefined ||
+      (typeof value.originalFilename === "string" &&
+        value.originalFilename.length > 0 &&
+        value.originalFilename.length <= 255))
   );
 }
 
