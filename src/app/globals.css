@@ -7717,6 +7717,21 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
+.viewer-plan-link {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid rgba(214, 199, 169, 0.28);
+  border-radius: 999px;
+  color: var(--accent-bright);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .plan-unlock-shell {
   display: grid;
   min-height: 100dvh;
@@ -7887,6 +7902,32 @@ a:focus-visible,
   justify-content: space-between;
   gap: 20px;
   padding-bottom: 24px;
+}
+
+.chapter-itinerary-owner-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chapter-itinerary-owner-actions a {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-bright);
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.chapter-itinerary-private {
+  padding: 6px 9px;
+  border: 1px solid rgba(214, 199, 169, 0.2);
+  color: var(--paper-faint);
+  font-size: 8px;
+  white-space: nowrap;
 }
 
 .chapter-itinerary-modal > header h2 {
@@ -8786,34 +8827,45 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
-.plan-builder-header-actions {
+.plan-meta-heading-row {
   display: flex;
   align-items: center;
-  gap: 16px;
-  margin-left: auto;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 
-.plan-builder-header-actions a,
-.plan-builder-header-actions button {
-  color: var(--paper-faint);
-  font-size: 9px;
-  letter-spacing: 0.05em;
-  text-decoration: none;
+.plan-meta-heading-row .plan-kicker {
+  margin: 0;
 }
 
-.plan-builder-header-actions button {
-  padding: 9px 12px;
+.plan-builder-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plan-builder-page-actions button,
+.plan-builder-page-actions a {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 11px;
   border: 1px solid var(--line-strong);
   background: transparent;
+  color: var(--paper-muted);
   cursor: pointer;
-  font-family: inherit;
+  font: inherit;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.plan-builder-header-actions a:last-child {
-  padding: 9px 12px;
-  border: 1px solid var(--line-strong);
-  color: var(--paper-muted);
-  text-transform: uppercase;
+.plan-builder-page-actions button:hover,
+.plan-builder-page-actions a:hover {
+  border-color: rgba(214, 199, 169, 0.58);
+  color: var(--accent-bright);
 }
 
 .plan-night-transport {
@@ -10359,11 +10411,22 @@ a:focus-visible,
     flex: 1;
   }
 
-  .plan-builder-header-actions {
-    order: 3;
+  .plan-meta-heading-row {
+    align-items: center;
+  }
+
+  .plan-builder-page-actions {
+    flex: 0 1 auto;
+  }
+
+  .chapter-itinerary-modal > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .chapter-itinerary-owner-actions {
     width: 100%;
-    margin: 10px 0 0;
-    justify-content: space-between;
+    justify-content: flex-start;
   }
 
   .plan-ai-import-backdrop {

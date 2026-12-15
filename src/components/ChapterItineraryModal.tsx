@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import type { PlanDay, PlanStop, PublicItinerary } from "@/lib/plan-types";
 
@@ -9,11 +10,15 @@ export default function ChapterItineraryModal({
   itinerary,
   onClose,
   onViewDayPhotos,
+  ownerPlanHref,
+  isItineraryPrivate = false,
 }: {
   isOpen: boolean;
   itinerary: PublicItinerary;
   onClose: () => void;
   onViewDayPhotos: (subchapterId: string) => void;
+  ownerPlanHref?: string;
+  isItineraryPrivate?: boolean;
 }) {
   useEffect(() => {
     if (!isOpen) return;
@@ -71,7 +76,15 @@ export default function ChapterItineraryModal({
             <p className="plan-kicker">ITINERARY</p>
             <h2 id="chapter-itinerary-title">{itinerary.title}</h2>
           </div>
-          <button type="button" onClick={onClose}>Close</button>
+          <div className="chapter-itinerary-owner-actions">
+            {isItineraryPrivate && (
+              <span className="chapter-itinerary-private">
+                Private: only visible to you
+              </span>
+            )}
+            {ownerPlanHref && <Link href={ownerPlanHref}>Open Plan</Link>}
+            <button type="button" onClick={onClose}>Close</button>
+          </div>
         </header>
         <TripPlanOptionCView
           plan={{

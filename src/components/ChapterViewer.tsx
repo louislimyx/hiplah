@@ -26,6 +26,8 @@ interface ChapterViewerProps {
     avatarUrl: string | null;
   } | null;
   publicItinerary?: PublicItinerary | null;
+  ownerPlanHref?: string;
+  isItineraryPrivate?: boolean;
 }
 
 type LiveReaction = {
@@ -175,6 +177,8 @@ export default function ChapterViewer({
   shareToken = "",
   creatorProfile = null,
   publicItinerary = null,
+  ownerPlanHref,
+  isItineraryPrivate = false,
 }: ChapterViewerProps) {
   const downloadsAvailable = isOwner || canDownload;
   const availableSubchapters = chapter.subchapters?.filter(
@@ -772,9 +776,14 @@ export default function ChapterViewer({
                     type="button"
                     onClick={() => setItineraryOpen(true)}
                   >
-                    Itinerary
+                    Itinerary{isItineraryPrivate ? " · Private" : ""}
                   </button>
                 ) : null}
+                {ownerPlanHref && (
+                  <Link className="viewer-plan-link" href={ownerPlanHref}>
+                    Open Plan
+                  </Link>
+                )}
                 {downloadsAvailable && (
                   <HdDownloadActions photo={activePhoto} />
                 )}
@@ -893,9 +902,14 @@ export default function ChapterViewer({
                 type="button"
                 onClick={() => setItineraryOpen(true)}
               >
-                Itinerary
+                Itinerary{isItineraryPrivate ? " · Private" : ""}
               </button>
             ) : null}
+            {ownerPlanHref && (
+              <Link className="viewer-plan-link" href={ownerPlanHref}>
+                Open Plan
+              </Link>
+            )}
             {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
             <button
               className="share-inline-button"
@@ -1099,6 +1113,9 @@ export default function ChapterViewer({
         <ChapterItineraryModal
           isOpen={itineraryOpen}
           itinerary={publicItinerary}
+          {...(ownerPlanHref
+            ? { ownerPlanHref, isItineraryPrivate }
+            : {})}
           onClose={() => setItineraryOpen(false)}
           onViewDayPhotos={(subchapterId) => {
             setItineraryOpen(false);

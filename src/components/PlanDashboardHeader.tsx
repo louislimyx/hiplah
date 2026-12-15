@@ -7,15 +7,11 @@ export default function PlanDashboardHeader({
   username,
   avatarUrl,
   email,
-  builderPlanId,
-  onImport,
 }: {
   displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
-  builderPlanId?: string;
-  onImport?: () => void;
 }) {
   return (
     <header className="dashboard-header plan-dashboard-header">
@@ -26,13 +22,6 @@ export default function PlanDashboardHeader({
         </svg>
         <span>hiplah</span>
       </Link>
-      {builderPlanId && (
-        <div className="plan-builder-header-actions">
-          <Link href="/dashboard/plans">← Plans</Link>
-          <button type="button" onClick={onImport}>Import from AI</button>
-          <Link href={`/dashboard/plans/${builderPlanId}`}>View Plan</Link>
-        </div>
-      )}
       <nav className="dashboard-nav-links" aria-label="Dashboard account navigation">
         <ProfileMenu
           displayName={displayName}

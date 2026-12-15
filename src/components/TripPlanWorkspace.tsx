@@ -276,8 +276,6 @@ export default function TripPlanWorkspace({
             username={username}
             avatarUrl={avatarUrl}
             email={email}
-            builderPlanId={builder ? planId : undefined}
-            onImport={builder ? () => setImportOpen(true) : undefined}
           />
         )}
         <section className="plan-loading-state">
@@ -299,8 +297,6 @@ export default function TripPlanWorkspace({
           username={username}
           avatarUrl={avatarUrl}
           email={email}
-          builderPlanId={builder ? planId : undefined}
-          onImport={builder ? () => setImportOpen(true) : undefined}
         />
       ) : (
         <header className="plan-companion-header">
@@ -320,10 +316,10 @@ export default function TripPlanWorkspace({
         </header>
       )}
 
-      {!companionMode && !builder && (
+      {!companionMode && (
         <div className="plan-workspace-topline">
           <Link href="/dashboard/plans">← Plans</Link>
-          <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>
+          {!builder && <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>}
         </div>
       )}
 
@@ -333,6 +329,9 @@ export default function TripPlanWorkspace({
           favoriteCountries={favoriteCountries}
           disabled={working}
           onSave={savePlan}
+          builder={builder}
+          planId={planId}
+          onImport={() => setImportOpen(true)}
         />
       )}
       {(readOnly || companionMode) && (
@@ -499,6 +498,12 @@ export default function TripPlanWorkspace({
             {!plan.linked_chapter && (
               <small>Link a photo chapter before showing this itinerary there.</small>
             )}
+            {plan.linked_chapter && (
+              <small>
+                Private hides the itinerary from visitors. You can still view and
+                open your plan from the chapter.
+              </small>
+            )}
           </label>
           <div className="plan-delete-zone">
             {!deleteConfirm ? (
@@ -664,11 +669,17 @@ function PlanMetaEditor({
   favoriteCountries,
   disabled,
   onSave,
+  builder,
+  planId,
+  onImport,
 }: {
   plan: Plan;
   favoriteCountries: string[];
   disabled: boolean;
   onSave: (plan: Partial<Plan>) => void;
+  builder: boolean;
+  planId: string;
+  onImport: () => void;
 }) {
   const [title, setTitle] = useState(plan.title);
   const [country, setCountry] = useState(plan.country ?? "");
@@ -681,7 +692,15 @@ function PlanMetaEditor({
     endDate !== (plan.end_date ?? "");
   return (
     <section className="plan-meta-editor">
-      <p className="plan-kicker">HIPLAH PLAN</p>
+      <div className="plan-meta-heading-row">
+        <p className="plan-kicker">HIPLAH PLAN</p>
+        {builder && (
+          <div className="plan-builder-page-actions">
+            <button type="button" onClick={onImport}>Import from AI</button>
+            <Link href={`/dashboard/plans/${planId}`}>View Plan</Link>
+          </div>
+        )}
+      </div>
       <label className="sr-only" htmlFor="plan-title-input">Plan title</label>
       <input
         id="plan-title-input"
