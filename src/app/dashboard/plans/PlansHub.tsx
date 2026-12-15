@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange, getLocalTodayDateString } from "@/lib/dates";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
 
@@ -30,6 +32,7 @@ export default function PlansHub({
   const router = useRouter();
   const today = getLocalTodayDateString();
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [country, setCountry] = useState("");
   const [startDate, setStartDate] = useState(today);
@@ -38,6 +41,8 @@ export default function PlansHub({
   const [chapterId, setChapterId] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
+  const [showOnChapter, setShowOnChapter] = useState(false);
 
   async function createPlan() {
     if (creating) return;
@@ -58,6 +63,7 @@ export default function PlansHub({
           end_date: endDate,
           createLinkedChapter: createChapter,
           chapterId: !createChapter && chapterId ? chapterId : undefined,
+          show_on_chapter: showOnChapter,
         }),
       });
       const payload = (await response.json()) as {
@@ -67,7 +73,7 @@ export default function PlansHub({
       if (!response.ok || !payload.plan) {
         throw new Error(payload.error ?? "Unable to create plan.");
       }
-      router.push(`/dashboard/plans/${payload.plan.id}`);
+      router.push(`/dashboard/plans/${payload.plan.id}/edit`);
     } catch (createError) {
       setError(
         createError instanceof Error ? createError.message : "Unable to create plan.",
@@ -91,37 +97,80 @@ export default function PlansHub({
           <h1>Plans</h1>
           <p>Plan the days first. Add the photo chapter whenever you are ready.</p>
         </div>
-        <button
-          className="plan-primary-button"
-          type="button"
-          onClick={() => setCreateOpen(true)}
-        >
-          <span aria-hidden="true">+</span> New Plan
-        </button>
+        <div className="plan-hub-actions">
+          <button
+            className="plan-quiet-button"
+            type="button"
+            onClick={() => setImportOpen(true)}
+          >
+            Import from AI
+          </button>
+          <button
+            className="plan-primary-button"
+            type="button"
+            onClick={() => setCreateOpen(true)}
+          >
+            <span aria-hidden="true">+</span> New Plan
+          </button>
+        </div>
       </section>
 
       {initialPlans.length ? (
         <section className="plan-card-grid" aria-label="Plans">
           {initialPlans.map((plan) => (
-            <Link
+            <article
               className="plan-card"
-              href={`/dashboard/plans/${plan.id}`}
               key={plan.id}
             >
+              <Link
+                className="plan-card-cover"
+                href={`/dashboard/plans/${plan.id}`}
+                aria-label={`View ${plan.title}`}
+              >
+                {plan.coverThumbnailUrl &&
+                !failedCovers.has(plan.id) &&
+                isUsableImageUrl(plan.coverThumbnailUrl) ? (
+                  <Image
+                    src={plan.coverThumbnailUrl}
+                    alt=""
+                    fill
+                    unoptimized
+                    onError={() =>
+                      setFailedCovers((current) =>
+                        new Set(current).add(plan.id),
+                      )
+                    }
+                    sizes="(max-width: 720px) 100vw, 33vw"
+                  />
+                ) : (
+                  <span className="plan-card-cover-empty">
+                    <svg viewBox="0 0 38 26" aria-hidden="true">
+                      <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
+                      <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
+                    </svg>
+                    <small>{plan.country || `${plan.day_count ?? 0} days`}</small>
+                  </span>
+                )}
+              </Link>
+              <div className="plan-card-body">
               <div className="plan-card-topline">
                 <span>{plan.country || "Anywhere"}</span>
                 <span>{plan.day_count ?? 0} {(plan.day_count ?? 0) === 1 ? "day" : "days"}</span>
               </div>
-              <h2>{plan.title}</h2>
+              <h2><Link href={`/dashboard/plans/${plan.id}`}>{plan.title}</Link></h2>
               <p className="plan-card-date">
                 {formatDateRange(plan.start_date, plan.end_date, "Dates not set")}
               </p>
               <span className={plan.linked_chapter ? "plan-status-linked" : "plan-status"}>
                 {plan.linked_chapter
-                  ? `Linked to ${plan.linked_chapter.title}`
-                  : "Standalone plan"}
+                  ? `Linked: ${plan.linked_chapter.title}`
+                  : "Standalone"}
               </span>
-            </Link>
+              </div>
+              <div className="plan-card-actions">
+                <Link href={`/dashboard/plans/${plan.id}/edit`}>Edit Plan</Link>
+              </div>
+            </article>
           ))}
         </section>
       ) : (
@@ -129,13 +178,22 @@ export default function PlansHub({
           <p className="plan-kicker">Start with the plan</p>
           <h2>Make a plan first.</h2>
           <p>You can create a plan on its own and link a Photo Chapter at any time.</p>
-          <button
-            className="plan-primary-button"
-            type="button"
-            onClick={() => setCreateOpen(true)}
-          >
-            Create your first plan
-          </button>
+          <div className="plan-empty-state-actions">
+            <button
+              className="plan-primary-button"
+              type="button"
+              onClick={() => setCreateOpen(true)}
+            >
+              Create your first plan
+            </button>
+            <button
+              className="plan-quiet-button"
+              type="button"
+              onClick={() => setImportOpen(true)}
+            >
+              Import from AI
+            </button>
+          </div>
         </section>
       )}
 
@@ -210,6 +268,23 @@ export default function PlansHub({
                 />
               </div>
             )}
+            <label className="plan-field plan-visibility-field">
+              <span>Itinerary on chapter</span>
+              <select
+                value={showOnChapter ? "show" : "private"}
+                onChange={(event) =>
+                  setShowOnChapter(event.target.value === "show")
+                }
+              >
+                <option value="private">Private</option>
+                <option value="show">Show on chapter</option>
+              </select>
+              <small>
+                {createChapter || chapterId
+                  ? "Private hides the itinerary from visitors. You can still open your plan from the chapter."
+                  : "Takes effect once linked to a photo chapter."}
+              </small>
+            </label>
             {error && <p className="plan-error" role="alert">{error}</p>}
             <div className="plan-modal-actions">
               <button type="button" onClick={() => setCreateOpen(false)}>Cancel</button>
@@ -225,6 +300,18 @@ export default function PlansHub({
           </section>
         </div>
       )}
+      {importOpen && (
+        <PlanAiImportModal
+          mode="create"
+          onClose={() => setImportOpen(false)}
+          unlinkedChapters={unlinkedChapters}
+          favoriteCountries={favoriteCountries}
+        />
+      )}
     </main>
   );
+}
+
+function isUsableImageUrl(value: string) {
+  return /^https:\/\//i.test(value) || value.startsWith("/");
 }

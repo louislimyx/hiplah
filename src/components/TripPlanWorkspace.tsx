@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from "react";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
 import type {
   Plan,
@@ -47,7 +55,9 @@ export default function TripPlanWorkspace({
   companionMode = false,
   companionName = "",
   onLock,
+  onFinishEditing,
   apiBase,
+  builder = false,
 }: {
   planId: string;
   initialDetail?: PlanDetail;
@@ -60,7 +70,9 @@ export default function TripPlanWorkspace({
   companionMode?: boolean;
   companionName?: string;
   onLock?: () => void;
+  onFinishEditing?: () => void;
   apiBase?: string;
+  builder?: boolean;
 }) {
   const router = useRouter();
   const baseApi = apiBase ?? `/api/plans/${planId}`;
@@ -74,6 +86,11 @@ export default function TripPlanWorkspace({
   const [unlinkConfirm, setUnlinkConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [linkChapterId, setLinkChapterId] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const saveMetadataBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
+  const saveActiveDayBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
   const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
 
   async function reload() {
@@ -156,7 +173,19 @@ export default function TripPlanWorkspace({
     }
   }
 
-  async function saveDay(dayId: string, patch: Pick<PlanDay, "title" | "plan_date" | "summary">) {
+  async function saveDay(
+    dayId: string,
+    patch: Pick<
+      PlanDay,
+      | "title"
+      | "plan_date"
+      | "summary"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "transports"
+    >,
+  ) {
     try {
       await action(`${baseApi}/days/${dayId}`, "PATCH", patch);
       await reload();
@@ -200,6 +229,46 @@ export default function TripPlanWorkspace({
           ? subchapterError.message
           : "Unable to create subchapters.",
       );
+    }
+  }
+
+  async function syncWithChapter() {
+    if (syncing || !detail?.plan.chapter_id) return;
+    setSyncing(true);
+    setError("");
+    setSyncStatus("");
+    try {
+      await saveMetadataBeforeSyncRef.current();
+      await saveActiveDayBeforeSyncRef.current();
+      const response = await fetch(`/api/plans/${planId}/sync-chapter`, {
+        method: "POST",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        updatedSubchapters?: number;
+        createdSubchapters?: number;
+        skippedAtCap?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to sync with chapter.");
+      }
+      const changed =
+        (payload.updatedSubchapters ?? 0) +
+        (payload.createdSubchapters ?? 0);
+      setSyncStatus(
+        changed > 0
+          ? `Synced with chapter: ${payload.updatedSubchapters ?? 0} subchapters updated, ${payload.createdSubchapters ?? 0} created.${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`
+          : `Synced with chapter (all days up to date).${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`,
+      );
+      await reload();
+    } catch (syncError) {
+      setError(
+        syncError instanceof Error
+          ? syncError.message
+          : "Unable to sync with chapter.",
+      );
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -300,8 +369,8 @@ export default function TripPlanWorkspace({
 
       {!companionMode && (
         <div className="plan-workspace-topline">
-          <Link href="/dashboard/plans">← All Plans</Link>
-          <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>
+          <Link href="/dashboard/plans">← Plans</Link>
+          {!builder && <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>}
         </div>
       )}
 
@@ -309,8 +378,12 @@ export default function TripPlanWorkspace({
         <PlanMetaEditor
           plan={plan}
           favoriteCountries={favoriteCountries}
-          disabled={working}
+          disabled={working || syncing}
           onSave={savePlan}
+          builder={builder}
+          planId={planId}
+          onImport={() => setImportOpen(true)}
+          saveBeforeSyncRef={saveMetadataBeforeSyncRef}
         />
       )}
       {(readOnly || companionMode) && (
@@ -318,6 +391,15 @@ export default function TripPlanWorkspace({
           <p className="plan-kicker">{plan.country || "Plan itinerary"}</p>
           <h1>{plan.title}</h1>
           <p>{formatDateRange(plan.start_date, plan.end_date, "Dates not set")}</p>
+          {onFinishEditing && (
+            <button
+              className="plan-companion-edit-toggle"
+              type="button"
+              onClick={onFinishEditing}
+            >
+              Done Editing
+            </button>
+          )}
         </section>
       )}
 
@@ -333,16 +415,20 @@ export default function TripPlanWorkspace({
               {!readOnly && (
                 <button
                   type="button"
-                  disabled={working}
-                  onClick={() => void generateSubchapters()}
+                  disabled={working || syncing}
+                  className="plan-sync-button"
+                  onClick={() => void syncWithChapter()}
                 >
-                  Generate Subchapters
+                  {syncing ? "Syncing..." : "Sync with Chapter"}
                 </button>
               )}
               {!readOnly && !unlinkConfirm && (
                 <button type="button" onClick={() => setUnlinkConfirm(true)}>Unlink</button>
               )}
             </div>
+            {syncStatus && (
+              <p className="plan-sync-status" role="status">{syncStatus}</p>
+            )}
             {unlinkConfirm && (
               <div className="plan-inline-confirm">
                 <span>Keep the chapter and remove only this link?</span>
@@ -401,6 +487,11 @@ export default function TripPlanWorkspace({
           <ActiveDayEditor
             key={activeDay.id}
             day={activeDay}
+            previousDay={
+              detail.days.find(
+                (day) => day.day_number === activeDay.day_number - 1,
+              ) ?? null
+            }
             plan={plan}
             readOnly={readOnly}
             onSave={(patch) => void saveDay(activeDay.id, patch)}
@@ -409,6 +500,7 @@ export default function TripPlanWorkspace({
             working={working}
             canDeleteDay={!companionMode}
             showOwnerActions={!companionMode}
+            saveBeforeSyncRef={saveActiveDayBeforeSyncRef}
           />
           <TripStopTimeline
             stops={activeStops}
@@ -462,6 +554,12 @@ export default function TripPlanWorkspace({
             </select>
             {!plan.linked_chapter && (
               <small>Link a photo chapter before showing this itinerary there.</small>
+            )}
+            {plan.linked_chapter && (
+              <small>
+                Private hides the itinerary from visitors. You can still view and
+                open your plan from the chapter.
+              </small>
             )}
           </label>
           <div className="plan-delete-zone">
@@ -603,6 +701,22 @@ export default function TripPlanWorkspace({
           </form>
         </div>
       )}
+      {importOpen && detail && builder && (
+        <PlanAiImportModal
+          mode="existing"
+          onClose={() => setImportOpen(false)}
+          planId={planId}
+          existingDayCount={detail.days.length}
+          existingStopCount={detail.stops.length}
+          linkedSubchapterCount={
+            detail.days.filter((day) => day.linked_subchapter_id).length
+          }
+          onImported={(nextDetail) => {
+            setDetail(nextDetail);
+            setActiveDayId(nextDetail.days[0]?.id ?? "");
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -612,11 +726,19 @@ function PlanMetaEditor({
   favoriteCountries,
   disabled,
   onSave,
+  builder,
+  planId,
+  onImport,
+  saveBeforeSyncRef,
 }: {
   plan: Plan;
   favoriteCountries: string[];
   disabled: boolean;
-  onSave: (plan: Partial<Plan>) => void;
+  onSave: (plan: Partial<Plan>) => Promise<void>;
+  builder: boolean;
+  planId: string;
+  onImport: () => void;
+  saveBeforeSyncRef: RefObject<() => Promise<void>>;
 }) {
   const [title, setTitle] = useState(plan.title);
   const [country, setCountry] = useState(plan.country ?? "");
@@ -627,9 +749,36 @@ function PlanMetaEditor({
     country !== (plan.country ?? "") ||
     startDate !== (plan.start_date ?? "") ||
     endDate !== (plan.end_date ?? "");
+  useEffect(() => {
+    saveBeforeSyncRef.current = async () => {
+      if (!dirty || !title.trim()) return;
+      await onSave({
+        title: title.trim(),
+        country: country || null,
+        start_date: startDate || null,
+        end_date: endDate || null,
+      });
+    };
+  }, [
+    country,
+    dirty,
+    endDate,
+    onSave,
+    saveBeforeSyncRef,
+    startDate,
+    title,
+  ]);
   return (
     <section className="plan-meta-editor">
-      <p className="plan-kicker">HIPLAH PLAN</p>
+      <div className="plan-meta-heading-row">
+        <p className="plan-kicker">HIPLAH PLAN</p>
+        {builder && (
+          <div className="plan-builder-page-actions">
+            <button type="button" onClick={onImport}>Import from AI</button>
+            <Link href={`/dashboard/plans/${planId}`}>View Plan</Link>
+          </div>
+        )}
+      </div>
       <label className="sr-only" htmlFor="plan-title-input">Plan title</label>
       <input
         id="plan-title-input"
@@ -705,6 +854,7 @@ export function TripDaySwitcher({
 
 function ActiveDayEditor({
   day,
+  previousDay,
   plan,
   readOnly,
   working,
@@ -713,24 +863,86 @@ function ActiveDayEditor({
   onCreateSubchapter,
   canDeleteDay = true,
   showOwnerActions = true,
+  saveBeforeSyncRef,
 }: {
   day: PlanDay;
+  previousDay: PlanDay | null;
   plan: Plan;
   readOnly: boolean;
   working: boolean;
-  onSave: (patch: Pick<PlanDay, "title" | "plan_date" | "summary">) => void;
+  onSave: (
+    patch: Pick<
+      PlanDay,
+      | "title"
+      | "plan_date"
+      | "summary"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "transports"
+    >,
+  ) => void;
   onDelete: () => void;
   onCreateSubchapter: () => void;
   canDeleteDay?: boolean;
   showOwnerActions?: boolean;
+  saveBeforeSyncRef?: RefObject<() => Promise<void>>;
 }) {
   const [title, setTitle] = useState(day.title);
   const [summary, setSummary] = useState(day.summary ?? "");
   const [planDate, setPlanDate] = useState(day.plan_date ?? "");
+  const [nightArea, setNightArea] = useState(day.night_area ?? "");
+  const [stayName, setStayName] = useState(day.stay_name ?? "");
+  const [stayMapUrl, setStayMapUrl] = useState(day.stay_map_url ?? "");
+  const [transports, setTransports] = useState(day.transports ?? []);
+  const [transportInput, setTransportInput] = useState("");
   const dirty =
     title !== day.title ||
     summary !== (day.summary ?? "") ||
-    planDate !== (day.plan_date ?? "");
+    planDate !== (day.plan_date ?? "") ||
+    nightArea !== (day.night_area ?? "") ||
+    stayName !== (day.stay_name ?? "") ||
+    stayMapUrl !== (day.stay_map_url ?? "") ||
+    transports.join("\n") !== (day.transports ?? []).join("\n");
+  useEffect(() => {
+    if (!saveBeforeSyncRef) return;
+    saveBeforeSyncRef.current = async () => {
+      if (!dirty || !title.trim()) return;
+      await onSave({
+        title,
+        plan_date: planDate || null,
+        summary,
+        night_area: nightArea || null,
+        stay_name: stayName || null,
+        stay_map_url: stayMapUrl || null,
+        transports,
+      });
+    };
+  }, [
+    dirty,
+    nightArea,
+    onSave,
+    planDate,
+    saveBeforeSyncRef,
+    stayMapUrl,
+    stayName,
+    summary,
+    title,
+    transports,
+  ]);
+
+  function addTransport(value: string) {
+    const next = value.trim();
+    if (
+      !next ||
+      transports.some((item) => item.toLocaleLowerCase() === next.toLocaleLowerCase()) ||
+      transports.length >= 10
+    ) {
+      return;
+    }
+    setTransports((current) => [...current, next]);
+    setTransportInput("");
+  }
   return (
     <section className="plan-active-day">
       <div className="plan-active-day-heading">
@@ -762,7 +974,17 @@ function ActiveDayEditor({
               className="plan-quiet-button"
               type="button"
               disabled={working || !dirty}
-              onClick={() => onSave({ title, plan_date: planDate || null, summary })}
+              onClick={() =>
+                onSave({
+                  title,
+                  plan_date: planDate || null,
+                  summary,
+                  night_area: nightArea || null,
+                  stay_name: stayName || null,
+                  stay_map_url: stayMapUrl || null,
+                  transports,
+                })
+              }
             >
               Save day
             </button>
@@ -781,6 +1003,117 @@ function ActiveDayEditor({
         </label>
       ) : (
         day.summary && <p className="plan-day-summary">{day.summary}</p>
+      )}
+      {!readOnly && (
+        <section className="plan-night-transport" aria-label="Night and transport">
+          <div className="plan-night-transport-heading">
+            <div>
+              <p className="plan-kicker">NIGHT &amp; TRANSPORT</p>
+              <span>Keep the practical details close to the day.</span>
+            </div>
+            {previousDay && (previousDay.night_area || previousDay.stay_name) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNightArea(previousDay.night_area ?? "");
+                  setStayName(previousDay.stay_name ?? "");
+                  setStayMapUrl(previousDay.stay_map_url ?? "");
+                }}
+              >
+                Copy from Day {previousDay.day_number}
+              </button>
+            )}
+          </div>
+          <div className="plan-night-fields">
+            <label className="plan-field">
+              <span>Area for the night</span>
+              <input
+                value={nightArea}
+                onChange={(event) => setNightArea(event.target.value)}
+                placeholder="e.g. Shinjuku or Apollo Bay"
+              />
+            </label>
+            <label className="plan-field">
+              <span>Hotel / Stay</span>
+              <input
+                value={stayName}
+                onChange={(event) => setStayName(event.target.value)}
+                placeholder="e.g. Park Hyatt or Coastal Airbnb"
+              />
+            </label>
+            <label className="plan-field">
+              <span>Stay map link</span>
+              <input
+                type="url"
+                value={stayMapUrl}
+                onChange={(event) => setStayMapUrl(event.target.value)}
+                placeholder="https://..."
+              />
+            </label>
+          </div>
+          <div className="plan-transport-builder">
+            <span className="plan-transport-label">Transport</span>
+            <div className="plan-transport-pills">
+              {transports.map((transport) => (
+                <span key={transport}>
+                  {transport}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${transport}`}
+                    onClick={() =>
+                      setTransports((current) =>
+                        current.filter((item) => item !== transport),
+                      )
+                    }
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="plan-transport-add">
+              <input
+                value={transportInput}
+                maxLength={80}
+                onChange={(event) => setTransportInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addTransport(transportInput);
+                  }
+                }}
+                placeholder="SQ215 or Avis 8-seater"
+              />
+              <button
+                type="button"
+                disabled={!transportInput.trim() || transports.length >= 10}
+                onClick={() => addTransport(transportInput)}
+              >
+                Add
+              </button>
+            </div>
+            <div className="plan-transport-suggestions">
+              {["Flight", "Car Rental", "Train", "Bus", "Ferry", "Taxi / Grab", "Walk"].map(
+                (transport) => (
+                  <button
+                    type="button"
+                    key={transport}
+                    disabled={
+                      transports.length >= 10 ||
+                      transports.some(
+                        (item) =>
+                          item.toLocaleLowerCase() === transport.toLocaleLowerCase(),
+                      )
+                    }
+                    onClick={() => addTransport(transport)}
+                  >
+                    {transport}
+                  </button>
+                ),
+              )}
+            </div>
+          </div>
+        </section>
       )}
       {showOwnerActions && <div className="plan-subchapter-action">
         {day.linked_subchapter ? (

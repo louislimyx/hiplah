@@ -6,6 +6,8 @@ import {
   isUuid,
   parseOptionalText,
   parseRequiredText,
+  parseStayMapUrl,
+  parseTransports,
   readJson,
 } from "@/lib/plans";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
@@ -28,6 +30,10 @@ export async function PATCH(request: Request, context: Context) {
     summary?: string | null;
     plan_date?: string | null;
     linked_subchapter_id?: string | null;
+    night_area?: string | null;
+    stay_name?: string | null;
+    stay_map_url?: string | null;
+    transports?: string[];
     updated_at: string;
   } = { updated_at: new Date().toISOString() };
   if (input.title !== undefined) {
@@ -47,6 +53,26 @@ export async function PATCH(request: Request, context: Context) {
     const summary = parseOptionalText(input.summary, "Summary");
     if ("error" in summary) {
       return Response.json({ error: summary.error }, { status: 400 });
+    }
+    if (input.night_area !== undefined) {
+      const nightArea = parseOptionalText(input.night_area, "Night area");
+      if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+      update.night_area = nightArea.value;
+    }
+    if (input.stay_name !== undefined) {
+      const stayName = parseOptionalText(input.stay_name, "Stay name");
+      if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+      update.stay_name = stayName.value;
+    }
+    if (input.stay_map_url !== undefined) {
+      const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+      if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+      update.stay_map_url = stayMapUrl.value;
+    }
+    if (input.transports !== undefined) {
+      const transports = parseTransports(input.transports);
+      if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
+      update.transports = transports.value;
     }
     update.summary = summary.value;
   }

@@ -1,6 +1,11 @@
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
 import { isValidDateString } from "@/lib/dates";
-import { parseOptionalText, readJson } from "@/lib/plans";
+import {
+  parseOptionalText,
+  parseStayMapUrl,
+  parseTransports,
+  readJson,
+} from "@/lib/plans";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 
 type Context = { params: Promise<{ planToken: string }> };
@@ -17,9 +22,17 @@ export async function POST(request: Request, context: Context) {
   const title = parseOptionalText(input.title, "Day title");
   const summary = parseOptionalText(input.summary, "Summary");
   const date = parseOptionalText(input.planDate ?? input.plan_date, "Plan date");
+  const nightArea = parseOptionalText(input.night_area, "Night area");
+  const stayName = parseOptionalText(input.stay_name, "Stay name");
+  const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+  const transports = parseTransports(input.transports);
   if ("error" in title) return Response.json({ error: title.error }, { status: 400 });
   if ("error" in summary) return Response.json({ error: summary.error }, { status: 400 });
   if ("error" in date) return Response.json({ error: date.error }, { status: 400 });
+  if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+  if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+  if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+  if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
   if ((title.value?.length ?? 0) > MAX_CHAPTER_TITLE_LENGTH) {
     return Response.json(
       { error: `Day title must be ${MAX_CHAPTER_TITLE_LENGTH} characters or fewer.` },
@@ -36,6 +49,10 @@ export async function POST(request: Request, context: Context) {
       p_title: title.value ?? null,
       p_plan_date: date.value ?? null,
       p_summary: summary.value ?? null,
+      p_night_area: nightArea.value ?? null,
+      p_stay_name: stayName.value ?? null,
+      p_stay_map_url: stayMapUrl.value ?? null,
+      p_transports: transports.value ?? [],
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });

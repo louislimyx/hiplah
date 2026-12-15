@@ -26,6 +26,8 @@ interface ChapterViewerProps {
     avatarUrl: string | null;
   } | null;
   publicItinerary?: PublicItinerary | null;
+  ownerPlanHref?: string;
+  isItineraryPrivate?: boolean;
 }
 
 type LiveReaction = {
@@ -175,6 +177,7 @@ export default function ChapterViewer({
   shareToken = "",
   creatorProfile = null,
   publicItinerary = null,
+  ownerPlanHref,
 }: ChapterViewerProps) {
   const downloadsAvailable = isOwner || canDownload;
   const availableSubchapters = chapter.subchapters?.filter(
@@ -766,7 +769,11 @@ export default function ChapterViewer({
                 </div>
               )}
               <div className="portrait-actions">
-                {publicItinerary?.days.length ? (
+                {ownerPlanHref ? (
+                  <Link className="viewer-itinerary-button" href={ownerPlanHref}>
+                    Itinerary
+                  </Link>
+                ) : publicItinerary?.days.length ? (
                   <button
                     className="viewer-itinerary-button"
                     type="button"
@@ -872,43 +879,48 @@ export default function ChapterViewer({
         <div className="photo-caption-row">
           <div className="photo-caption-copy">
             <p>{activePhoto.caption}</p>
-            <span>{activePhoto.exif.camera}</span>
           </div>
-          <div className="photo-tools">
+          <div className="photo-controls">
             <span className="photo-counter" aria-label={`Photo ${activeIndex + 1} of ${activeChapter.photos.length}`}>
               {String(activeIndex + 1).padStart(2, "0")} / {String(activeChapter.photos.length).padStart(2, "0")}
             </span>
-            <button
-              className="exif-toggle"
-              type="button"
-              onClick={() => setMetadataVisible((current) => !current)}
-              aria-pressed={metadataVisible}
-              aria-controls={metadataId}
-            >
-              EXIF
-            </button>
-            {publicItinerary?.days.length ? (
+            <div className="photo-tools">
               <button
-                className="viewer-itinerary-button"
+                className="exif-toggle"
                 type="button"
-                onClick={() => setItineraryOpen(true)}
+                onClick={() => setMetadataVisible((current) => !current)}
+                aria-pressed={metadataVisible}
+                aria-controls={metadataId}
               >
-                Itinerary
+                EXIF
               </button>
-            ) : null}
-            {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
-            <button
-              className="share-inline-button"
-              type="button"
-              onClick={copyMagicLink}
-            >
-              <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
-                <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
-              </svg>
-              <span className="viewer-share-label">
-                {shareCopied ? "Copied" : "Share Magic Link"}
-              </span>
-            </button>
+              {ownerPlanHref ? (
+                <Link className="viewer-itinerary-button" href={ownerPlanHref}>
+                  Itinerary
+                </Link>
+              ) : publicItinerary?.days.length ? (
+                <button
+                  className="viewer-itinerary-button"
+                  type="button"
+                  onClick={() => setItineraryOpen(true)}
+                >
+                  Itinerary
+                </button>
+              ) : null}
+              {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
+              <button
+                className="share-inline-button"
+                type="button"
+                onClick={copyMagicLink}
+              >
+                <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
+                  <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+                </svg>
+                <span className="viewer-share-label">
+                  {shareCopied ? "Copied" : "Share Magic Link"}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
         {metadataVisible && (
@@ -1095,7 +1107,7 @@ export default function ChapterViewer({
         title={chapter.title}
         linkCopied={shareLinkCopied}
       />
-      {publicItinerary && (
+      {!ownerPlanHref && publicItinerary && (
         <ChapterItineraryModal
           isOpen={itineraryOpen}
           itinerary={publicItinerary}

@@ -3,13 +3,15 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { normalizeDateRange } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { MAX_SUBCHAPTERS_PER_CHAPTER } from "@/lib/quotas";
+import { getRegionForCountry } from "@/lib/taxonomy";
 
 export const MAX_PLAN_DAYS = 31;
 
 export const PLAN_SELECT =
   "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at";
 export const DAY_SELECT =
-  "id, plan_id, day_number, plan_date, title, summary, linked_subchapter_id, sort_order, created_at, updated_at";
+  "id, plan_id, day_number, plan_date, title, summary, night_area, stay_name, stay_map_url, transports, linked_subchapter_id, sort_order, created_at, updated_at";
 export const STOP_SELECT =
   "id, day_id, plan_id, start_time, title, address, map_url, drive_duration, notes, backup_option, added_by, sort_order, created_at, updated_at";
 
@@ -59,6 +61,7 @@ export function parseMapUrl(value: unknown) {
   if ("error" in parsed || parsed.value === undefined || parsed.value === null) {
     return parsed;
   }
+
   try {
     const url = new URL(parsed.value);
     if (url.protocol !== "http:" && url.protocol !== "https:") {
@@ -66,6 +69,44 @@ export function parseMapUrl(value: unknown) {
     }
   } catch {
     return { error: "Enter a valid map URL." } as const;
+  }
+  return parsed;
+}
+
+export function parseStayMapUrl(value: unknown) {
+  return parseMapUrlWithLabel(value, "Stay map link");
+}
+
+export function parseTransports(value: unknown) {
+  if (value === undefined) return { value: undefined } as const;
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    return { error: "Transport must be a list of text items." } as const;
+  }
+  const seen = new Set<string>();
+  const transports = value
+    .map((item) => item.trim())
+    .filter((item) => {
+      const normalized = item.toLocaleLowerCase();
+      if (!item || seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    })
+    .slice(0, 10);
+  return { value: transports } as const;
+}
+
+function parseMapUrlWithLabel(value: unknown, label: string) {
+  const parsed = parseOptionalText(value, label);
+  if ("error" in parsed || parsed.value === undefined || parsed.value === null) {
+    return parsed;
+  }
+  try {
+    const url = new URL(parsed.value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return { error: `${label} must use http or https.` } as const;
+    }
+  } catch {
+    return { error: `Enter a valid ${label.toLocaleLowerCase()}.` } as const;
   }
   return parsed;
 }
@@ -216,6 +257,159 @@ export async function getPlanContents(supabase: PlanClient, planIds: string[]) {
     stops: stops ?? [],
     error: dayError ?? stopError,
   } as const;
+}
+
+export async function syncPlanToLinkedChapter(
+    supabase: PlanClient,
+    userId: string,
+    planId: string,
+  ) {
+    const { data: plan, error: planError } = await supabase
+      .from("trip_plans")
+      .select("id, owner_id, chapter_id, title, country, start_date, end_date")
+      .eq("id", planId)
+      .eq("owner_id", userId)
+      .maybeSingle();
+    if (planError) throw new Error(planError.message);
+    if (!plan) throw new Error("You cannot access this plan.");
+    if (!plan.chapter_id) {
+      throw new Error("Link or create a photo chapter first.");
+    }
+
+    const [
+      { data: parent, error: parentError },
+      { data: days, error: dayError },
+      { data: existingSubchapters, error: subchapterError },
+    ] = await Promise.all([
+      supabase
+        .from("chapters")
+        .select(
+          "id, owner_id, parent_chapter_id, category, visibility, allow_downloads",
+        )
+        .eq("id", plan.chapter_id)
+        .eq("owner_id", userId)
+        .maybeSingle(),
+      supabase
+        .from("trip_plan_days")
+        .select(
+          "id, day_number, title, plan_date, linked_subchapter_id, sort_order",
+        )
+        .eq("plan_id", plan.id)
+        .order("sort_order", { ascending: true })
+        .order("day_number", { ascending: true }),
+      supabase
+        .from("chapters")
+        .select("id, title")
+        .eq("parent_chapter_id", plan.chapter_id)
+        .eq("owner_id", userId),
+    ]);
+    if (parentError || dayError || subchapterError) {
+      throw new Error(
+        parentError?.message ?? dayError?.message ?? subchapterError?.message,
+      );
+    }
+    if (!parent || parent.parent_chapter_id) {
+      throw new Error("The linked chapter is not available.");
+    }
+
+    const { error: chapterUpdateError } = await supabase
+      .from("chapters")
+      .update({
+        title: plan.title,
+        country: plan.country,
+        region: getRegionForCountry(plan.country),
+        event_date: plan.start_date,
+        end_date: plan.end_date,
+      })
+      .eq("id", parent.id)
+      .eq("owner_id", userId);
+    if (chapterUpdateError) throw new Error(chapterUpdateError.message);
+
+    const subchaptersById = new Map<string, { id: string; title: string }>(
+      (existingSubchapters ?? []).map((subchapter) => [
+        subchapter.id,
+        subchapter,
+      ]),
+    );
+    let updatedSubchapters = 0;
+    let createdSubchapters = 0;
+    let skippedAtCap = 0;
+    const updatedLinks: { dayId: string; subchapterId: string }[] = [];
+
+    for (const [dayIndex, day] of (days ?? []).entries()) {
+      const title = day.title.trim() || `Day ${day.day_number}`;
+      const existing = day.linked_subchapter_id
+        ? subchaptersById.get(day.linked_subchapter_id)
+        : null;
+      if (existing) {
+        const { error } = await supabase
+          .from("chapters")
+          .update({
+            title,
+            event_date: day.plan_date,
+            end_date: day.plan_date,
+            country: plan.country,
+            region: getRegionForCountry(plan.country),
+            sort_order: dayIndex,
+          })
+          .eq("id", existing.id)
+          .eq("parent_chapter_id", parent.id)
+          .eq("owner_id", userId);
+        if (error) throw new Error(error.message);
+        updatedSubchapters += 1;
+        updatedLinks.push({ dayId: day.id, subchapterId: existing.id });
+        continue;
+      }
+      if (
+        (existingSubchapters?.length ?? 0) +
+          createdSubchapters >=
+        MAX_SUBCHAPTERS_PER_CHAPTER
+      ) {
+        skippedAtCap += 1;
+        continue;
+      }
+      const { data: created, error } = await supabase
+        .from("chapters")
+        .insert({
+          owner_id: userId,
+          parent_chapter_id: parent.id,
+          sort_order: dayIndex,
+          title,
+          event_date: day.plan_date,
+          end_date: day.plan_date,
+          visibility:
+            parent.visibility === "profile" ? "shareable" : parent.visibility,
+          allow_downloads: parent.allow_downloads,
+          country: plan.country,
+          region: getRegionForCountry(plan.country),
+          category: parent.category,
+        })
+        .select("id")
+        .single();
+      if (error) throw new Error(error.message);
+      const { error: linkError } = await supabase
+        .from("trip_plan_days")
+        .update({
+          linked_subchapter_id: created.id,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", day.id)
+        .eq("plan_id", plan.id);
+      if (linkError) {
+        await supabase.from("chapters").delete().eq("id", created.id).eq("owner_id", userId);
+        throw new Error(linkError.message);
+      }
+      createdSubchapters += 1;
+      updatedLinks.push({ dayId: day.id, subchapterId: created.id });
+    }
+
+    return {
+      updatedChapter: true,
+      updatedSubchapters,
+      createdSubchapters,
+      skippedAtCap,
+      updatedLinks,
+    };
 }
 
 function dateSequence(startDate: string | null, endDate: string | null) {

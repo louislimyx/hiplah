@@ -737,16 +737,23 @@
 }
 
 .builder-subchapters {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin-top: 48px;
   padding: 25px;
+  box-sizing: border-box;
+  overflow: visible;
   border: 1px solid rgba(255, 255, 255, 0.06);
   background: #181818;
 }
 
 .builder-subchapters-heading {
+  position: relative;
   display: flex;
   align-items: end;
   justify-content: space-between;
+  gap: 16px;
 }
 
 .builder-subchapters-heading h2 {
@@ -757,8 +764,10 @@
 }
 
 .builder-subchapters-heading > span {
+  flex: 0 0 auto;
   color: var(--paper-faint);
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .subchapter-form {
@@ -2320,6 +2329,8 @@ a:focus-visible,
 }
 
 .builder-workspace .builder-subchapters {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   margin-top: 0;
   padding: 18px;
@@ -2511,9 +2522,55 @@ a:focus-visible,
   left: auto;
 }
 
+.builder-subchapters-heading .info-tooltip {
+  position: static;
+}
+
+.builder-subchapters-heading .info-tooltip-card {
+  bottom: calc(100% + 8px);
+  right: auto;
+  left: 0;
+  z-index: 30;
+  width: min(320px, 100%);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
 .info-tooltip-card strong,
 .info-tooltip-card > span {
   display: block;
+}
+
+.plan-sync-button,
+.plan-option-c-hero-actions button,
+.builder-sync-plan-action {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(214, 199, 169, 0.6);
+  background: transparent;
+  color: var(--accent-bright);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.plan-sync-button:hover,
+.plan-option-c-hero-actions button:hover,
+.builder-sync-plan-action:hover {
+  background: rgba(214, 199, 169, 0.08);
+}
+
+.plan-view-sync-status,
+.builder-plan-sync-status {
+  margin: -18px 0 18px;
+  color: var(--accent-bright);
+  font-size: 9px;
+}
+
+.builder-plan-sync-status {
+  margin: -8px 0 18px;
 }
 
 .info-tooltip-card strong {
@@ -3478,15 +3535,30 @@ a:focus-visible,
   .builder-workspace-split { display: block; }
   .builder-workspace .builder-subchapters {
     margin-bottom: 20px;
-    overflow-x: auto;
+    overflow: visible;
   }
   .builder-workspace .subchapter-list {
     display: flex;
-    gap: 8px;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    gap: 0.625rem;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .builder-subchapters-heading .info-tooltip-card {
+    right: 0;
+    left: 0;
+    width: auto;
+    max-width: 100%;
   }
   .builder-workspace .subchapter-card {
+    width: auto;
     min-width: 190px;
-    padding: 10px 12px;
+    max-width: 240px;
+    flex: 0 0 auto;
+    padding: 12px 15px;
     border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 999px;
   }
@@ -3741,25 +3813,39 @@ a:focus-visible,
 
 .photo-tools {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: 9px;
+  min-width: 0;
 }
 
 .photo-counter {
   position: static;
   color: var(--paper-faint);
   font-size: 9px;
+  white-space: nowrap;
 }
 
 .photo-exif-details {
+  width: 100%;
   min-height: 30px;
+  box-sizing: border-box;
   padding: 7px 1px 0;
   color: var(--paper-faint);
   font-size: 8px;
   text-align: right;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+.photo-controls {
+  display: flex;
+  min-width: 0;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .filmstrip {
@@ -4116,7 +4202,9 @@ a:focus-visible,
   }
 
   .photo-caption-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
     min-height: 72px;
     padding-inline: 18px;
   }
@@ -4129,10 +4217,19 @@ a:focus-visible,
     gap: 6px;
   }
 
+  .photo-controls {
+    width: 100%;
+  }
+
+  .photo-tools {
+    justify-content: flex-end;
+  }
+
   .photo-exif-details {
     min-height: 24px;
     padding: 5px 18px 0;
     font-size: 7px;
+    text-align: left;
   }
 
   .filmstrip {
@@ -7704,7 +7801,10 @@ a:focus-visible,
 }
 
 .viewer-itinerary-button {
+  display: inline-flex;
   min-height: 30px;
+  align-items: center;
+  justify-content: center;
   padding: 6px 10px;
   border: 1px solid rgba(247, 246, 242, 0.2);
   border-radius: 999px;
@@ -7714,7 +7814,24 @@ a:focus-visible,
   font: inherit;
   font-size: 9px;
   letter-spacing: 0.08em;
+  text-decoration: none;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.viewer-plan-link {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid rgba(214, 199, 169, 0.28);
+  border-radius: 999px;
+  color: var(--accent-bright);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .plan-unlock-shell {
@@ -7887,6 +8004,32 @@ a:focus-visible,
   justify-content: space-between;
   gap: 20px;
   padding-bottom: 24px;
+}
+
+.chapter-itinerary-owner-actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chapter-itinerary-owner-actions a {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-bright);
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.chapter-itinerary-private {
+  padding: 6px 9px;
+  border: 1px solid rgba(214, 199, 169, 0.2);
+  color: var(--paper-faint);
+  font-size: 8px;
+  white-space: nowrap;
 }
 
 .chapter-itinerary-modal > header h2 {
@@ -8583,6 +8726,12 @@ a:focus-visible,
   padding: clamp(42px, 7vw, 82px) 0 38px;
 }
 
+.plan-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .plan-kicker {
   margin: 0 0 10px;
   color: var(--accent);
@@ -8654,7 +8803,7 @@ a:focus-visible,
   min-height: 250px;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 22px;
+  overflow: hidden;
   border: 1px solid var(--line);
   background: #171615;
   color: inherit;
@@ -8665,6 +8814,48 @@ a:focus-visible,
 .plan-card:hover {
   border-color: rgba(232, 223, 200, 0.42);
   transform: translateY(-2px);
+}
+
+.plan-card-cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #0d0c0b;
+}
+
+.plan-card-cover img {
+  object-fit: cover;
+}
+
+.plan-card-cover-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  color: var(--paper-faint);
+}
+
+.plan-card-cover-empty svg {
+  width: 44px;
+  fill: none;
+  stroke: rgba(214, 199, 169, 0.42);
+  stroke-width: 1;
+}
+
+.plan-card-cover-empty small {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.plan-card-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  padding: 20px 22px 0;
 }
 
 .plan-card-topline {
@@ -8678,11 +8869,32 @@ a:focus-visible,
 }
 
 .plan-card h2 {
-  margin: 40px 0 8px;
+  margin: 24px 0 8px;
   font-family: var(--font-serif), serif;
   font-size: clamp(25px, 3vw, 34px);
   font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+.plan-card h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.plan-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 22px -22px 0;
+  padding: 13px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-card-actions a {
+  color: var(--accent-bright);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
 }
 
 .plan-card-date {
@@ -8705,6 +8917,924 @@ a:focus-visible,
   font-size: 8px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.plan-view-plan-button {
+  padding: 9px 13px;
+  border: 1px solid var(--line-strong);
+  color: var(--paper-muted) !important;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.plan-meta-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.plan-meta-heading-row .plan-kicker {
+  margin: 0;
+}
+
+.plan-builder-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.plan-builder-page-actions button,
+.plan-builder-page-actions a {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plan-builder-page-actions button:hover,
+.plan-builder-page-actions a:hover {
+  border-color: rgba(214, 199, 169, 0.58);
+  color: var(--accent-bright);
+}
+
+.plan-night-transport {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  background: #141312;
+}
+
+.plan-night-transport-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.plan-night-transport-heading span,
+.plan-transport-label {
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-night-transport-heading button,
+.plan-transport-suggestions button {
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+}
+
+.plan-night-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.plan-night-fields .plan-field {
+  margin-top: 8px;
+}
+
+.plan-transport-builder {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-transport-pills,
+.plan-transport-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.plan-transport-pills > span,
+.plan-logistics-transports i,
+.plan-day-logistics-transport i {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid rgba(214, 199, 169, 0.28);
+  background: rgba(214, 199, 169, 0.07);
+  color: var(--accent-bright);
+  font-size: 8px;
+  font-style: normal;
+  line-height: 1.25;
+}
+
+.plan-transport-pills button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.plan-transport-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.plan-transport-add input {
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-right: 0;
+  background: #111110;
+  color: var(--paper);
+  font: inherit;
+  font-size: 10px;
+}
+
+.plan-transport-add button {
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #171512;
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-option-c-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding: clamp(38px, 6vw, 70px) 0 34px;
+}
+
+.plan-option-c-hero > div:first-child > a:first-child {
+  display: inline-block;
+  margin-bottom: 28px;
+  color: var(--paper-faint);
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.plan-option-c-hero h1 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(42px, 7vw, 78px);
+  font-weight: 400;
+  line-height: 1.03;
+}
+
+.plan-option-c-meta {
+  margin: 14px 0 0;
+  color: var(--paper-muted);
+  font-size: 11px;
+}
+
+.plan-option-c-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.plan-option-c-hero-actions > * {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  text-decoration: none;
+}
+
+.plan-option-c-overview,
+.plan-option-c-day {
+  margin-top: 24px;
+}
+
+.plan-option-c-section-heading {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.plan-option-c-overview-toggle {
+  margin-bottom: 14px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  background: #171614;
+  color: var(--paper);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.plan-option-c-overview-toggle:hover {
+  border-color: rgba(214, 199, 169, 0.42);
+}
+
+.plan-option-c-overview-heading-copy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.plan-option-c-overview-heading-copy .plan-kicker {
+  margin: 0;
+}
+
+.plan-option-c-overview-heading-copy > strong {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.plan-option-c-overview-heading-copy > small {
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-option-c-overview-toggle-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-option-c-overview-toggle-action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+  transition: transform 160ms ease;
+}
+
+.plan-option-c-overview-toggle-action svg.is-expanded {
+  transform: rotate(180deg);
+}
+
+.plan-option-c-overview-panel[hidden] {
+  display: none;
+}
+
+.plan-option-c-overview-bottom-action {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.plan-option-c-overview-bottom-action button {
+  padding: 7px 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-logistics-table {
+  width: 100%;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.plan-logistics-table-head,
+.plan-logistics-row {
+  display: grid;
+  grid-template-columns: 0.75fr 0.8fr 1fr 1.25fr 1.2fr 0.45fr;
+  min-width: 0;
+}
+
+.plan-logistics-table-head {
+  background: #191816;
+  color: var(--paper-faint);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.plan-logistics-table-head > span,
+.plan-logistics-row > span {
+  min-width: 0;
+  padding: 12px 13px;
+  border-right: 1px solid var(--line);
+}
+
+.plan-logistics-table-head > span:last-child,
+.plan-logistics-row > span:last-child {
+  border-right: 0;
+}
+
+.plan-logistics-row {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: #141312;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+  text-align: left;
+}
+
+.plan-logistics-row:hover,
+.plan-logistics-row.is-active {
+  background: rgba(214, 199, 169, 0.07);
+}
+
+.plan-logistics-row strong,
+.plan-logistics-row small {
+  display: block;
+}
+
+.plan-logistics-row strong {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.plan-logistics-row small {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-logistics-row a,
+.plan-day-logistics-strip a {
+  color: var(--accent-bright);
+  text-decoration: none;
+}
+
+.plan-logistics-transports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.plan-option-c-switcher {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  scrollbar-width: none;
+}
+
+.plan-option-c-switcher button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: #141312;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-option-c-switcher button.is-active {
+  border-color: rgba(214, 199, 169, 0.56);
+  color: var(--accent-bright);
+}
+
+.plan-day-sheet {
+  border: 1px solid var(--line);
+  background: #151413;
+}
+
+.plan-day-sheet > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px;
+}
+
+.plan-day-sheet > header h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 400;
+}
+
+.plan-day-sheet > header p:not(.plan-kicker) {
+  max-width: 650px;
+  margin: 10px 0 0;
+  color: var(--paper-muted);
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.plan-day-sheet > header > button,
+.plan-day-sheet > header > a {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  background: transparent;
+  color: var(--accent-bright);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+  text-decoration: none;
+}
+
+.plan-day-logistics-strip {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1.6fr;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-day-logistics-strip > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 18px;
+  border-right: 1px solid var(--line);
+}
+
+.plan-day-logistics-strip > div:last-child {
+  border-right: 0;
+}
+
+.plan-day-logistics-strip span {
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.plan-day-logistics-strip strong {
+  color: var(--paper-muted);
+  font-size: 9px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.plan-day-logistics-transport strong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.plan-schedule-head,
+.plan-schedule-row {
+  display: grid;
+  grid-template-columns: 0.65fr 3fr 0.8fr;
+}
+
+.plan-schedule-head {
+  color: var(--paper-faint);
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.plan-schedule-head > span,
+.plan-schedule-row > * {
+  min-width: 0;
+  padding: 12px 18px;
+  border-right: 1px solid var(--line);
+}
+
+.plan-schedule-head > span:last-child,
+.plan-schedule-row > *:last-child {
+  border-right: 0;
+}
+
+.plan-schedule-row {
+  border-top: 1px solid var(--line);
+  color: var(--paper-muted);
+  font-size: 9px;
+}
+
+.plan-schedule-stop h3 {
+  margin: 0;
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.plan-schedule-stop p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+.plan-schedule-stop p a {
+  margin-left: 7px;
+  color: var(--accent-bright);
+}
+
+.plan-schedule-stop small {
+  display: block;
+  margin-top: 8px;
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-schedule-empty {
+  margin: 0;
+  padding: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--paper-faint);
+  font-size: 10px;
+}
+
+.plan-companion-edit-toggle {
+  min-height: 38px;
+  margin-top: 18px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  background: #171614;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 5, 5, 0.82);
+}
+
+.plan-ai-import-modal {
+  width: min(900px, 100%);
+  max-height: calc(100dvh - 36px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid #332f29;
+  background: #171614;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.68);
+}
+
+.plan-ai-import-modal > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.plan-ai-import-modal > header h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(30px, 5vw, 42px);
+  font-weight: 400;
+}
+
+.plan-ai-import-modal > header > button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 27px;
+}
+
+.plan-ai-import-section {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-ai-import-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.plan-ai-import-section-title > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(214, 199, 169, 0.42);
+  color: var(--accent-bright);
+  font-size: 9px;
+}
+
+.plan-ai-import-section-title h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.plan-ai-import-section-title p {
+  margin: 6px 0 0;
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-ai-import-tabs,
+.plan-ai-import-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-strong);
+}
+
+.plan-ai-import-tabs button,
+.plan-ai-import-mode button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-tabs button + button,
+.plan-ai-import-mode button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.plan-ai-import-tabs button.is-active,
+.plan-ai-import-mode button.is-active {
+  background: rgba(214, 199, 169, 0.12);
+  color: var(--accent-bright);
+}
+
+.plan-ai-import-prompt-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.plan-ai-import-prompt-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-prompt-fields input,
+.plan-ai-import-section > textarea {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  background: #111110;
+  color: var(--paper);
+  font: inherit;
+  font-size: 10px;
+}
+
+.plan-ai-import-prompt-fields input {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+}
+
+.plan-ai-import-prompt {
+  max-height: 210px;
+  margin: 14px 0 0;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: #0e0e0d;
+  color: #c9c3b8;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-ai-import-prompt-actions,
+.plan-ai-import-parse-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 11px;
+}
+
+.plan-ai-import-prompt-actions {
+  justify-content: space-between;
+}
+
+.plan-ai-import-prompt-actions p {
+  margin: 0;
+  color: var(--paper-faint);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.plan-ai-import-prompt-actions button,
+.plan-ai-import-parse-actions > button:not(.plan-primary-button) {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--accent);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-section > textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  padding: 13px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  line-height: 1.55;
+}
+
+.plan-ai-import-error,
+.plan-ai-import-warning {
+  margin: 14px 0 0;
+  padding: 11px 12px;
+  border: 1px solid rgba(216, 166, 158, 0.32);
+  background: rgba(216, 166, 158, 0.06);
+  color: #d8aaa3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.plan-ai-import-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px;
+  border: 1px solid rgba(214, 199, 169, 0.3);
+  background: rgba(214, 199, 169, 0.06);
+  color: var(--accent-bright);
+  font-size: 10px;
+}
+
+.plan-ai-import-summary details {
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-summary summary {
+  cursor: pointer;
+}
+
+.plan-ai-import-summary ul {
+  max-width: 390px;
+  padding-left: 16px;
+}
+
+.plan-ai-import-days {
+  max-height: 330px;
+  margin-top: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+}
+
+.plan-ai-import-days article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-ai-import-days article:last-child {
+  border-bottom: 0;
+}
+
+.plan-ai-import-days p {
+  margin: 0 0 4px;
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-days h4 {
+  margin: 0;
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.plan-ai-import-days article > div > span {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-ai-import-days article > button {
+  align-self: start;
+  padding: 7px 9px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+}
+
+.plan-ai-import-days ol {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-ai-import-days li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  color: var(--paper-muted);
+  font-size: 9px;
+}
+
+.plan-ai-import-days li span {
+  color: var(--paper-faint);
+}
+
+.plan-ai-import-transports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.plan-ai-import-transports i {
+  padding: 4px 6px;
+  border: 1px solid rgba(214, 199, 169, 0.25);
+  color: var(--accent-bright);
+  font-size: 7px;
+  font-style: normal;
+}
+
+.plan-ai-import-confirm {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.plan-ai-import-confirm > .plan-primary-button {
+  justify-self: end;
+  min-width: 150px;
+}
+
+.plan-ai-import-confirm .plan-toggle-row {
+  margin-top: 0;
+}
+
+.plan-ai-import-mode-note {
+  margin: 0;
+  color: var(--paper-faint);
+  font-size: 9px;
 }
 
 .plan-status-linked,
@@ -8741,6 +9871,41 @@ a:focus-visible,
 
 .plan-empty-state.compact {
   min-height: 200px;
+}
+
+.plan-empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.plan-empty-state-actions > button {
+  min-width: 180px;
+  min-height: 42px;
+}
+
+.plan-visibility-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b5b0a7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+}
+
+.plan-visibility-field small {
+  margin-top: 1px;
+}
+
+.plan-sync-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--accent-bright);
+  font-size: 9px;
+  line-height: 1.45;
 }
 
 .plan-modal-backdrop {
@@ -9445,6 +10610,83 @@ a:focus-visible,
     align-self: flex-start;
   }
 
+  .plan-hub-actions {
+    width: 100%;
+  }
+
+  .plan-hub-actions > * {
+    flex: 1;
+  }
+
+  .plan-empty-state-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .plan-empty-state-actions > button {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .plan-meta-heading-row {
+    align-items: center;
+  }
+
+  .plan-builder-page-actions {
+    flex: 0 1 auto;
+  }
+
+  .chapter-itinerary-modal > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .chapter-itinerary-owner-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .plan-ai-import-backdrop {
+    padding: 8px;
+  }
+
+  .plan-ai-import-modal {
+    max-height: calc(100dvh - 16px);
+    padding: 18px 12px;
+  }
+
+  .plan-ai-import-prompt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-ai-import-prompt-actions,
+  .plan-ai-import-summary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .plan-ai-import-prompt-actions button {
+    width: 100%;
+  }
+
+  .plan-ai-import-summary details {
+    max-width: 100%;
+  }
+
+  .plan-ai-import-days article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-ai-import-days article > button {
+    justify-self: start;
+  }
+
+  .plan-ai-import-confirm > .plan-primary-button {
+    width: 100%;
+    justify-self: stretch;
+  }
+
   .plan-card-grid,
   .plan-create-selects,
   .plan-meta-fields,
@@ -9538,6 +10780,147 @@ a:focus-visible,
 
   .plan-delete-zone {
     grid-column: auto;
+  }
+
+  .plan-night-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-night-transport {
+    padding: 16px;
+  }
+
+  .plan-night-transport-heading,
+  .plan-option-c-hero,
+  .plan-day-sheet > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .plan-option-c-hero {
+    padding-top: 32px;
+  }
+
+  .plan-option-c-hero-actions {
+    justify-content: flex-start;
+  }
+
+  .plan-option-c-overview-toggle {
+    align-items: center;
+    padding: 13px 12px;
+  }
+
+  .plan-option-c-overview-heading-copy > strong {
+    font-size: 26px;
+  }
+
+  .plan-option-c-overview-heading-copy > small {
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+
+  .plan-logistics-table {
+    border: 0;
+    overflow: visible;
+  }
+
+  .plan-logistics-table-head {
+    display: none;
+  }
+
+  .plan-logistics-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    margin-bottom: 9px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+  }
+
+  .plan-logistics-row > span {
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .plan-logistics-row > span:nth-child(2) {
+    color: var(--paper-faint);
+    text-align: right;
+  }
+
+  .plan-logistics-row > span:nth-child(3)::before {
+    content: "Area: ";
+    color: var(--paper-faint);
+  }
+
+  .plan-logistics-row > span:nth-child(4)::before {
+    content: "Stay: ";
+    color: var(--paper-faint);
+  }
+
+  .plan-logistics-row > span:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+
+  .plan-logistics-row > span:nth-child(6) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    color: var(--paper-faint);
+  }
+
+  .plan-logistics-row > span:nth-child(6)::after {
+    content: " stops";
+  }
+
+  .plan-day-sheet > header {
+    padding: 18px;
+  }
+
+  .plan-day-logistics-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-day-logistics-strip > div {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+  }
+
+  .plan-day-logistics-strip > div:last-child {
+    border-bottom: 0;
+  }
+
+  .plan-schedule-head {
+    display: none;
+  }
+
+  .plan-schedule-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+  }
+
+  .plan-schedule-row > * {
+    padding: 0;
+    border: 0;
+  }
+
+  .plan-schedule-row > span:first-child {
+    color: var(--accent-bright);
+  }
+
+  .plan-schedule-stop {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .plan-schedule-row > span:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--paper-faint);
+    text-align: right;
   }
 
   .builder-plan-popover {

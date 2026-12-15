@@ -5,7 +5,10 @@ import {
   MAX_PLAN_DAYS,
   parseOptionalText,
   parseRequiredText,
+  parseStayMapUrl,
+  parseTransports,
   readJson,
+  syncPlanToLinkedChapter,
 } from "@/lib/plans";
 import { isValidDateString } from "@/lib/dates";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
@@ -47,6 +50,14 @@ export async function POST(request: Request, context: Context) {
     );
   }
   const summary = parseOptionalText(input.summary, "Summary");
+  const nightArea = parseOptionalText(input.night_area, "Night area");
+  const stayName = parseOptionalText(input.stay_name, "Stay name");
+  const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+  const transports = parseTransports(input.transports);
+  if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+  if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+  if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+  if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
   if ("error" in summary) {
     return Response.json({ error: summary.error }, { status: 400 });
   }
@@ -128,6 +139,10 @@ export async function POST(request: Request, context: Context) {
       plan_id: owned.plan.id,
       title,
       summary: summary.value ?? null,
+      night_area: nightArea.value ?? null,
+      stay_name: stayName.value ?? null,
+      stay_map_url: stayMapUrl.value ?? null,
+      transports: transports.value ?? [],
       plan_date: planDate.value ?? fallbackDate,
       linked_subchapter_id: linkedSubchapterId,
       day_number: (lastDay?.day_number ?? 0) + 1,
@@ -136,5 +151,25 @@ export async function POST(request: Request, context: Context) {
     .select(DAY_SELECT)
     .single();
   if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (owned.plan.chapter_id) {
+    try {
+      await syncPlanToLinkedChapter(
+        owned.supabase,
+        owned.user.id,
+        owned.plan.id,
+      );
+    } catch (syncError) {
+      return Response.json(
+        {
+          error:
+            syncError instanceof Error
+              ? syncError.message
+              : "Day added but its subchapter could not be created.",
+          day: { ...day, stops: [] },
+        },
+        { status: 500 },
+      );
+    }
+  }
   return Response.json({ day: { ...day, stops: [] } }, { status: 201 });
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import TripPlanWorkspace from "@/components/TripPlanWorkspace";
+import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import type { PlanDetail } from "@/lib/plan-types";
 
 type CompanionDetail = PlanDetail & {
@@ -17,6 +18,7 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [editingStops, setEditingStops] = useState(false);
   const apiBase = `/api/plan-share/${encodeURIComponent(planToken)}`;
 
   useEffect(() => {
@@ -80,21 +82,63 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
     setError("");
   }
 
+  async function finishEditing() {
+    try {
+      const response = await fetch(apiBase);
+      const payload = (await response.json()) as CompanionDetail & { error?: string };
+      if (response.ok && payload.plan) {
+        setDetail(payload);
+      } else {
+        setError(payload.error ?? "Unable to refresh this plan.");
+      }
+    } catch {
+      setError("Unable to refresh this plan.");
+    } finally {
+      setEditingStops(false);
+    }
+  }
+
   if (detail) {
+    if (!editingStops) {
+      return (
+        <main className="plan-shell plan-companion-view">
+          <header className="plan-companion-header">
+            <span className="plan-companion-wordmark">hiplah</span>
+            <div className="plan-companion-identity">
+              <span>Viewing as {detail.companionName || "Guest"}</span>
+              <button type="button" onClick={() => void lock()}>Lock</button>
+            </div>
+          </header>
+          <TripPlanOptionCView
+            plan={detail.plan}
+            days={detail.days}
+            stops={detail.stops}
+            heroActions={
+              <button type="button" onClick={() => setEditingStops(true)}>
+                Edit Stops
+              </button>
+            }
+          />
+        </main>
+      );
+    }
     return (
-      <TripPlanWorkspace
-        planId={planToken}
-        initialDetail={detail}
-        displayName={null}
-        username={null}
-        avatarUrl={null}
-        email={null}
-        favoriteCountries={[]}
-        companionMode
-        companionName={detail.companionName}
-        onLock={() => void lock()}
-        apiBase={apiBase}
-      />
+      <>
+        <TripPlanWorkspace
+          planId={planToken}
+          initialDetail={detail}
+          displayName={null}
+          username={null}
+          avatarUrl={null}
+          email={null}
+          favoriteCountries={[]}
+          companionMode
+          companionName={detail.companionName}
+          onLock={() => void lock()}
+          onFinishEditing={() => void finishEditing()}
+          apiBase={apiBase}
+        />
+      </>
     );
   }
 

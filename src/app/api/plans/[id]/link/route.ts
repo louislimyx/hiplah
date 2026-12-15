@@ -1,4 +1,10 @@
-import { getOwnedPlan, isUuid, PLAN_SELECT, readJson } from "@/lib/plans";
+import {
+  getOwnedPlan,
+  isUuid,
+  PLAN_SELECT,
+  readJson,
+  syncPlanToLinkedChapter,
+} from "@/lib/plans";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import { getRegionForCountry } from "@/lib/taxonomy";
@@ -155,6 +161,25 @@ export async function PATCH(request: Request, context: Context) {
     if (clearSubchaptersError) {
       return Response.json(
         { error: clearSubchaptersError.message },
+        { status: 500 },
+      );
+    }
+  }
+  if (createdChapterId) {
+    try {
+      await syncPlanToLinkedChapter(
+        owned.supabase,
+        owned.user.id,
+        owned.plan.id,
+      );
+    } catch (syncError) {
+      return Response.json(
+        {
+          error:
+            syncError instanceof Error
+              ? syncError.message
+              : "Chapter created but its day subchapters could not be synced.",
+        },
         { status: 500 },
       );
     }
