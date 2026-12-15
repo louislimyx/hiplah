@@ -7,6 +7,7 @@ import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
 import type {
   Plan,
@@ -78,6 +79,7 @@ export default function TripPlanWorkspace({
   const [unlinkConfirm, setUnlinkConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [linkChapterId, setLinkChapterId] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
 
   async function reload() {
@@ -275,6 +277,7 @@ export default function TripPlanWorkspace({
             avatarUrl={avatarUrl}
             email={email}
             builderPlanId={builder ? planId : undefined}
+            onImport={builder ? () => setImportOpen(true) : undefined}
           />
         )}
         <section className="plan-loading-state">
@@ -297,6 +300,7 @@ export default function TripPlanWorkspace({
           avatarUrl={avatarUrl}
           email={email}
           builderPlanId={builder ? planId : undefined}
+          onImport={builder ? () => setImportOpen(true) : undefined}
         />
       ) : (
         <header className="plan-companion-header">
@@ -634,6 +638,22 @@ export default function TripPlanWorkspace({
             </div>
           </form>
         </div>
+      )}
+      {importOpen && detail && builder && (
+        <PlanAiImportModal
+          mode="existing"
+          onClose={() => setImportOpen(false)}
+          planId={planId}
+          existingDayCount={detail.days.length}
+          existingStopCount={detail.stops.length}
+          linkedSubchapterCount={
+            detail.days.filter((day) => day.linked_subchapter_id).length
+          }
+          onImported={(nextDetail) => {
+            setDetail(nextDetail);
+            setActiveDayId(nextDetail.days[0]?.id ?? "");
+          }}
+        />
       )}
     </main>
   );

@@ -8583,6 +8583,12 @@ a:focus-visible,
   padding: clamp(42px, 7vw, 82px) 0 38px;
 }
 
+.plan-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .plan-kicker {
   margin: 0 0 10px;
   color: var(--accent);
@@ -8787,11 +8793,20 @@ a:focus-visible,
   margin-left: auto;
 }
 
-.plan-builder-header-actions a {
+.plan-builder-header-actions a,
+.plan-builder-header-actions button {
   color: var(--paper-faint);
   font-size: 9px;
   letter-spacing: 0.05em;
   text-decoration: none;
+}
+
+.plan-builder-header-actions button {
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
 }
 
 .plan-builder-header-actions a:last-child {
@@ -9247,6 +9262,354 @@ a:focus-visible,
   color: var(--paper-muted);
   cursor: pointer;
   font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(5, 5, 5, 0.82);
+}
+
+.plan-ai-import-modal {
+  width: min(900px, 100%);
+  max-height: calc(100dvh - 36px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid #332f29;
+  background: #171614;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.68);
+}
+
+.plan-ai-import-modal > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.plan-ai-import-modal > header h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(30px, 5vw, 42px);
+  font-weight: 400;
+}
+
+.plan-ai-import-modal > header > button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font-size: 27px;
+}
+
+.plan-ai-import-section {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-ai-import-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.plan-ai-import-section-title > span {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(214, 199, 169, 0.42);
+  color: var(--accent-bright);
+  font-size: 9px;
+}
+
+.plan-ai-import-section-title h3 {
+  margin: 2px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.plan-ai-import-section-title p {
+  margin: 6px 0 0;
+  color: var(--paper-faint);
+  font-size: 9px;
+}
+
+.plan-ai-import-tabs,
+.plan-ai-import-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-strong);
+}
+
+.plan-ai-import-tabs button,
+.plan-ai-import-mode button {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-tabs button + button,
+.plan-ai-import-mode button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.plan-ai-import-tabs button.is-active,
+.plan-ai-import-mode button.is-active {
+  background: rgba(214, 199, 169, 0.12);
+  color: var(--accent-bright);
+}
+
+.plan-ai-import-prompt-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.plan-ai-import-prompt-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-prompt-fields input,
+.plan-ai-import-section > textarea {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  background: #111110;
+  color: var(--paper);
+  font: inherit;
+  font-size: 10px;
+}
+
+.plan-ai-import-prompt-fields input {
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+}
+
+.plan-ai-import-prompt {
+  max-height: 210px;
+  margin: 14px 0 0;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: #0e0e0d;
+  color: #c9c3b8;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 9px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-ai-import-prompt-actions,
+.plan-ai-import-parse-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 11px;
+}
+
+.plan-ai-import-prompt-actions {
+  justify-content: space-between;
+}
+
+.plan-ai-import-prompt-actions p {
+  margin: 0;
+  color: var(--paper-faint);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.plan-ai-import-prompt-actions button,
+.plan-ai-import-parse-actions > button:not(.plan-primary-button) {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--accent);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+  cursor: pointer;
+  font: inherit;
+  font-size: 9px;
+}
+
+.plan-ai-import-section > textarea {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+  padding: 13px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  line-height: 1.55;
+}
+
+.plan-ai-import-error,
+.plan-ai-import-warning {
+  margin: 14px 0 0;
+  padding: 11px 12px;
+  border: 1px solid rgba(216, 166, 158, 0.32);
+  background: rgba(216, 166, 158, 0.06);
+  color: #d8aaa3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.plan-ai-import-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px;
+  border: 1px solid rgba(214, 199, 169, 0.3);
+  background: rgba(214, 199, 169, 0.06);
+  color: var(--accent-bright);
+  font-size: 10px;
+}
+
+.plan-ai-import-summary details {
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-summary summary {
+  cursor: pointer;
+}
+
+.plan-ai-import-summary ul {
+  max-width: 390px;
+  padding-left: 16px;
+}
+
+.plan-ai-import-days {
+  max-height: 330px;
+  margin-top: 12px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+}
+
+.plan-ai-import-days article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-ai-import-days article:last-child {
+  border-bottom: 0;
+}
+
+.plan-ai-import-days p {
+  margin: 0 0 4px;
+  color: var(--paper-faint);
+  font-size: 8px;
+}
+
+.plan-ai-import-days h4 {
+  margin: 0;
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.plan-ai-import-days article > div > span {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--paper-faint);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-ai-import-days article > button {
+  align-self: start;
+  padding: 7px 9px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 8px;
+}
+
+.plan-ai-import-days ol {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-ai-import-days li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  color: var(--paper-muted);
+  font-size: 9px;
+}
+
+.plan-ai-import-days li span {
+  color: var(--paper-faint);
+}
+
+.plan-ai-import-transports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.plan-ai-import-transports i {
+  padding: 4px 6px;
+  border: 1px solid rgba(214, 199, 169, 0.25);
+  color: var(--accent-bright);
+  font-size: 7px;
+  font-style: normal;
+}
+
+.plan-ai-import-confirm {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.plan-ai-import-confirm > .plan-primary-button {
+  justify-self: end;
+  min-width: 150px;
+}
+
+.plan-ai-import-confirm .plan-toggle-row {
+  margin-top: 0;
+}
+
+.plan-ai-import-mode-note {
+  margin: 0;
+  color: var(--paper-faint);
   font-size: 9px;
 }
 
@@ -9986,6 +10349,61 @@ a:focus-visible,
 
   .plan-hub-heading .plan-primary-button {
     align-self: flex-start;
+  }
+
+  .plan-hub-actions {
+    width: 100%;
+  }
+
+  .plan-hub-actions > * {
+    flex: 1;
+  }
+
+  .plan-builder-header-actions {
+    order: 3;
+    width: 100%;
+    margin: 10px 0 0;
+    justify-content: space-between;
+  }
+
+  .plan-ai-import-backdrop {
+    padding: 8px;
+  }
+
+  .plan-ai-import-modal {
+    max-height: calc(100dvh - 16px);
+    padding: 18px 12px;
+  }
+
+  .plan-ai-import-prompt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-ai-import-prompt-actions,
+  .plan-ai-import-summary {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .plan-ai-import-prompt-actions button {
+    width: 100%;
+  }
+
+  .plan-ai-import-summary details {
+    max-width: 100%;
+  }
+
+  .plan-ai-import-days article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-ai-import-days article > button {
+    justify-self: start;
+  }
+
+  .plan-ai-import-confirm > .plan-primary-button {
+    width: 100%;
+    justify-self: stretch;
   }
 
   .plan-card-grid,

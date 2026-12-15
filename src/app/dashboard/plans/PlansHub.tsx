@@ -8,6 +8,7 @@ import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange, getLocalTodayDateString } from "@/lib/dates";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
 
@@ -31,6 +32,7 @@ export default function PlansHub({
   const router = useRouter();
   const today = getLocalTodayDateString();
   const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [country, setCountry] = useState("");
   const [startDate, setStartDate] = useState(today);
@@ -92,13 +94,22 @@ export default function PlansHub({
           <h1>Plans</h1>
           <p>Plan the days first. Add the photo chapter whenever you are ready.</p>
         </div>
-        <button
-          className="plan-primary-button"
-          type="button"
-          onClick={() => setCreateOpen(true)}
-        >
-          <span aria-hidden="true">+</span> New Plan
-        </button>
+        <div className="plan-hub-actions">
+          <button
+            className="plan-quiet-button"
+            type="button"
+            onClick={() => setImportOpen(true)}
+          >
+            Import from AI
+          </button>
+          <button
+            className="plan-primary-button"
+            type="button"
+            onClick={() => setCreateOpen(true)}
+          >
+            <span aria-hidden="true">+</span> New Plan
+          </button>
+        </div>
       </section>
 
       {initialPlans.length ? (
@@ -162,6 +173,13 @@ export default function PlansHub({
             onClick={() => setCreateOpen(true)}
           >
             Create your first plan
+          </button>
+          <button
+            className="plan-quiet-button"
+            type="button"
+            onClick={() => setImportOpen(true)}
+          >
+            Import from AI
           </button>
         </section>
       )}
@@ -251,6 +269,14 @@ export default function PlansHub({
             </div>
           </section>
         </div>
+      )}
+      {importOpen && (
+        <PlanAiImportModal
+          mode="create"
+          onClose={() => setImportOpen(false)}
+          unlinkedChapters={unlinkedChapters}
+          favoriteCountries={favoriteCountries}
+        />
       )}
     </main>
   );
