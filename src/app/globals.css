@@ -944,12 +944,12 @@ a:focus-visible,
 }
 
 .brand-mark {
-  width: 36px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.15;
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 7px;
+  object-fit: cover;
 }
 
 .share-button {
@@ -3573,7 +3573,7 @@ a:focus-visible,
 @media (max-width: 640px) {
   .site-header { min-height: 70px; padding-inline: 18px; }
   .brand { gap: 10px; font-size: 24px; }
-  .brand-mark { width: 30px; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 6px; }
   .share-button { font-size: 10px; }
   .chapter-shell { padding: 31px 18px 42px; }
   .chapter-intro { padding-bottom: 27px; }
@@ -8879,11 +8879,11 @@ a:focus-visible,
   color: var(--paper-faint);
 }
 
-.plan-card-cover-empty svg {
-  width: 44px;
-  fill: none;
-  stroke: rgba(214, 199, 169, 0.42);
-  stroke-width: 1;
+.plan-card-cover-empty .brand-mark {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  opacity: 0.78;
 }
 
 .plan-card-cover-empty small {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import BrandMark from "@/components/BrandMark";
 import {
   fetchRowsInChunks,
   groupBy,
@@ -134,10 +135,7 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
     <div className="public-profile-page">
       <header className="public-profile-bar">
         <Link className="auth-brand" href="/" aria-label="hiplah home">
-          <svg className="brand-mark" viewBox="0 0 38 26" aria-hidden="true">
-            <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
-            <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
-          </svg>
+          <BrandMark />
           <span>hiplah</span>
         </Link>
         <CopyProfileLink username={profileUsername} />

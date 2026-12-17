@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import BrandMark from "@/components/BrandMark";
 import InstallGuide from "./InstallGuide";
 
 export const metadata: Metadata = {
@@ -12,10 +13,7 @@ export default function InstallPage() {
     <div className="install-page">
       <header className="install-header">
         <Link className="auth-brand" href="/" aria-label="hiplah home">
-          <svg className="brand-mark" viewBox="0 0 38 26" aria-hidden="true">
-            <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
-            <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
-          </svg>
+          <BrandMark />
           <span>hiplah</span>
         </Link>
         <Link className="install-back-link" href="/">Back to Home</Link>

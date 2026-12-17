@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import BrandMark from "@/components/BrandMark";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
@@ -144,10 +145,7 @@ export default function PlansHub({
                   />
                 ) : (
                   <span className="plan-card-cover-empty">
-                    <svg viewBox="0 0 38 26" aria-hidden="true">
-                      <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
-                      <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
-                    </svg>
+                    <BrandMark />
                     <small>{plan.country || `${plan.day_count ?? 0} days`}</small>
                   </span>
                 )}

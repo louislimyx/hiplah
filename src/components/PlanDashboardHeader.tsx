@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandMark from "@/components/BrandMark";
 import ProfileMenu from "@/components/ProfileMenu";
 import WorkspaceMenu from "@/components/WorkspaceMenu";
 
@@ -16,10 +17,7 @@ export default function PlanDashboardHeader({
   return (
     <header className="dashboard-header plan-dashboard-header">
       <Link className="auth-brand" href="/dashboard" aria-label="hiplah dashboard">
-        <svg className="brand-mark" viewBox="0 0 38 26" aria-hidden="true">
-          <path d="M17.25 3.5 2.75 6.4v15.8l14.5-2.45V3.5Z" />
-          <path d="m20.75 3.5 14.5 2.9v15.8l-14.5-2.45V3.5Z" />
-        </svg>
+        <BrandMark />
         <span>hiplah</span>
       </Link>
       <nav className="dashboard-nav-links" aria-label="Dashboard account navigation">
