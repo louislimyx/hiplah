@@ -8,7 +8,7 @@ export default function BrandMark({
   return (
     <img
       className={className}
-      src="/icons/hiplah-logo.svg"
+      src="/icons/hiplah-logo.svg?v=2"
       alt=""
       aria-hidden="true"
       width={34}

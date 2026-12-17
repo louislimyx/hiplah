@@ -276,7 +276,7 @@ public.rate_limit_events (id, bucket, created_at) - service-only durable sliding
   - Hairline Dividers: `--line: rgba(247, 246, 242, 0.14)`
   - Calendar Editorial Palette: Warm Sand `#D6C6AD`, Terracotta Clay `#C4785E`, Slate Blue `#7693AD`, Sage Moss `#7F9A7C`, Dusty Plum `#A38298`, Antique Ochre `#C9A255`.
 - **Typography:** `Playfair Display` (`--font-serif`) for editorial chapter titles and wordmark emphasis; `Inter` (`--font-sans`) for crisp UI labels, logistics tables, and metadata.
-- **Brand Mark:** Minimalist open-spread SVG icon (two angled side-by-side frames evoking both widescreen aspect ratio and a physical photo book).
+- **Brand Mark:** Custom teal (`#00897E`) and white layered photo-frame and location-pin monogram (`public/icons/hiplah-logo.svg`) unifying planning ("Plan the moments") and photography ("Keep the memories"), rendered via a shared `BrandMark` component and compiled into browser, Apple, and PWA icons.
 
 ### Navigation & Mobile Ergonomics
 - **Strict Minimal Navbar:** Wordmark on the left; quota indicator (on Chapters dashboard), `ProfileMenu` avatar, and `WorkspaceMenu` burger on the right. Page-level CTAs (`+ New Chapter`, `+ New Plan`, `Import from AI`, `Filters`, `Map`, `Calendar`) live strictly inside page headers, never crammed into the global navbar.
