@@ -7,7 +7,7 @@ export async function POST(
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
   const { shareToken } = await params;
-  const limit = rateLimit("view", getClientIp(request));
+  const limit = await rateLimit("view", getClientIp(request));
   if (!limit.allowed) {
     return apiError(
       "Too many chapter views from this device.",

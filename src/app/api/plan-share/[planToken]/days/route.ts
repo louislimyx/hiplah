@@ -42,7 +42,7 @@ export async function POST(request: Request, context: Context) {
   if (date.value && !isValidDateString(date.value)) {
     return Response.json({ error: "Enter a valid plan date." }, { status: 400 });
   }
-  const { data: day, error } = await access.supabase.rpc(
+  const { data: day, error } = await access.serviceSupabase.rpc(
     "companion_add_trip_plan_day",
     {
       p_plan_id: access.plan.id,
@@ -53,6 +53,7 @@ export async function POST(request: Request, context: Context) {
       p_stay_name: stayName.value ?? null,
       p_stay_map_url: stayMapUrl.value ?? null,
       p_transports: transports.value ?? [],
+      p_allow_owner: access.isOwner,
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });

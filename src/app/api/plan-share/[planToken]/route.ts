@@ -19,7 +19,11 @@ export async function GET(_request: Request, context: Context) {
     if (!access.isOwner && !access.session) {
       return companionUnauthorized(access.plan);
     }
-    const detail = await readCompanionDetail(access.supabase, access.plan.id);
+    const detail = await readCompanionDetail(
+      access.serviceSupabase,
+      access.plan.id,
+      access.isOwner,
+    );
     if (!detail) {
       return Response.json(
         { active: false, error: "This plan link is not active." },

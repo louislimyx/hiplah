@@ -1,9 +1,11 @@
+import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { MAX_PLAN_DAYS, getOwnedPlan, getPlanContents, readJson } from "@/lib/plans";
 import {
   type NormalizedPlanImport,
   normalizePlanImportValue,
   parsePlanImportText,
 } from "@/lib/planImport";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -221,8 +223,17 @@ async function loadOwnedDetail(
           .eq("owner_id", ownerId)
       : Promise.resolve({ data: [] }),
     linkedSubchapterIds.length
-      ? supabase.from("photos").select("chapter_id").in("chapter_id", linkedSubchapterIds)
-      : Promise.resolve({ data: [] }),
+      ? fetchRowsInChunks<{ chapter_id: string }>(
+          linkedSubchapterIds,
+          (chunk, from, to) =>
+            supabase
+              .from("photos")
+              .select("chapter_id", { count: "exact" })
+              .in("chapter_id", chunk)
+              .order("id", { ascending: true })
+              .range(from, to),
+        )
+      : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
     supabase
       .from("chapters")
       .select("id, title, share_token, country, category, event_date, end_date")
@@ -239,7 +250,8 @@ async function loadOwnedDetail(
       .map((item) => item.chapter_id)
       .filter((value): value is string => Boolean(value)),
   );
-  const { data: companionAuth } = await supabase.rpc(
+  const serviceSupabase = createServiceClient();
+  const { data: companionAuth } = await serviceSupabase.rpc(
     "get_trip_plan_companion_auth",
     { p_share_token: plan.share_token },
   );

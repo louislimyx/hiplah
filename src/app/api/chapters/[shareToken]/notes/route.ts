@@ -29,7 +29,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
-  const limit = rateLimit("note", getClientIp(request));
+  const limit = await rateLimit("note", getClientIp(request));
   if (!limit.allowed) {
     return apiError(
       "Too many notes. Please wait a few minutes and try again.",

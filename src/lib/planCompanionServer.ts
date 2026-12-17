@@ -8,23 +8,37 @@ import {
 } from "@/lib/planCompanionAuth";
 import type { PlanDetail } from "@/lib/plan-types";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 
 export async function getCompanionAuth(planToken: string) {
-  const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_trip_plan_companion_auth", {
-    p_share_token: planToken,
-  });
+  const [supabase, serviceSupabase] = await Promise.all([
+    createClient(),
+    Promise.resolve(createServiceClient()),
+  ]);
+  const { data, error } = await serviceSupabase.rpc(
+    "get_trip_plan_companion_auth",
+    { p_share_token: planToken },
+  );
   if (error) throw new Error(`Unable to load companion link: ${error.message}`);
-  return { supabase, plan: (data?.[0] as PlanCompanionAuth | undefined) ?? null };
+  return {
+    supabase,
+    serviceSupabase,
+    plan: (data?.[0] as PlanCompanionAuth | undefined) ?? null,
+  };
 }
 
 export async function readCompanionDetail(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  serviceSupabase: ReturnType<typeof createServiceClient>,
   planId: string,
+  allowOwner = false,
 ) {
-  const { data, error } = await supabase.rpc("get_trip_plan_companion_details", {
-    p_plan_id: planId,
-  });
+  const { data, error } = await serviceSupabase.rpc(
+    "get_trip_plan_companion_details",
+    {
+      p_plan_id: planId,
+      p_allow_owner: allowOwner,
+    },
+  );
   if (error) throw new Error(`Unable to load plan: ${error.message}`);
   return data as unknown as PlanDetail | null;
 }
@@ -63,9 +77,10 @@ export async function resolveCompanionAccess(planToken: string) {
 
 export function companionUnauthorized(plan: PlanCompanionAuth) {
   if (!plan.companion_enabled) {
-    return Response.json({ active: false, error: "This plan link is not active." }, {
-      status: 410,
-    });
+    return Response.json(
+      { active: false, error: "This plan link is not active." },
+      { status: 410 },
+    );
   }
   return Response.json(
     { active: true, title: plan.title, error: "Unlock this plan to continue." },

@@ -16,7 +16,6 @@ import { HEART_REACTION } from "@/lib/reactions";
 import { createClient, getCachedUser } from "@/lib/supabase/server";
 import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { PublicItinerary } from "@/lib/plan-types";
-import { DAY_SELECT, STOP_SELECT } from "@/lib/plans";
 import type { Database } from "@/types/database";
 import { isLinkAccessible } from "@/lib/visibility";
 
@@ -160,14 +159,11 @@ async function SharedChapterContent({
     (parentRow?.owner_id ?? chapterRow.owner_id) === user?.id;
   const canDownload = isOwner || effectiveAllowDownloads;
   let ownerPlanHref: string | undefined;
-  let isItineraryPrivate = false;
   let publicItinerary: PublicItinerary | null = null;
   if (isOwner) {
     const { data: ownerPlan, error: ownerPlanError } = await supabase
       .from("trip_plans")
-      .select(
-        "id, title, country, start_date, end_date, show_on_chapter, chapter_id",
-      )
+      .select("id")
       .eq("chapter_id", topLevelChapterId)
       .eq("owner_id", user?.id ?? "")
       .maybeSingle();
@@ -175,60 +171,7 @@ async function SharedChapterContent({
       throw new Error(`Unable to load linked plan: ${ownerPlanError.message}`);
     }
     if (ownerPlan) {
-      const [{ data: days, error: daysError }, { data: stops, error: stopsError }] =
-        await Promise.all([
-          supabase
-            .from("trip_plan_days")
-            .select(DAY_SELECT)
-            .eq("plan_id", ownerPlan.id)
-            .order("sort_order", { ascending: true }),
-          supabase
-            .from("trip_plan_stops")
-            .select(STOP_SELECT)
-            .eq("plan_id", ownerPlan.id)
-            .order("sort_order", { ascending: true }),
-        ]);
-      if (daysError || stopsError) {
-        throw new Error(
-          `Unable to load linked plan: ${
-            daysError?.message ?? stopsError?.message
-          }`,
-        );
-      }
-      publicItinerary = {
-        title: ownerPlan.title,
-        country: ownerPlan.country,
-        start_date: ownerPlan.start_date,
-        end_date: ownerPlan.end_date,
-        days: (days ?? []).map((day) => ({
-          id: day.id,
-          day_number: day.day_number,
-          plan_date: day.plan_date,
-          title: day.title,
-          summary: day.summary,
-          night_area: day.night_area,
-          stay_name: day.stay_name,
-          stay_map_url: day.stay_map_url,
-          transports: day.transports,
-          linked_subchapter_id: day.linked_subchapter_id,
-          stops: (stops ?? [])
-            .filter((stop) => stop.day_id === day.id)
-            .map((stop) => ({
-              id: stop.id,
-              start_time: stop.start_time,
-              title: stop.title,
-              address: stop.address,
-              map_url: stop.map_url,
-              drive_duration: stop.drive_duration,
-              notes: stop.notes,
-              backup_option: stop.backup_option,
-              added_by: stop.added_by,
-              sort_order: stop.sort_order,
-            })),
-        })),
-      };
       ownerPlanHref = `/dashboard/plans/${ownerPlan.id}`;
-      isItineraryPrivate = !ownerPlan.show_on_chapter;
     }
   } else {
     const { data: itineraryData, error: itineraryError } = await supabase.rpc(
@@ -332,9 +275,7 @@ async function SharedChapterContent({
           shareToken={shareToken}
           creatorProfile={creatorProfile}
           publicItinerary={publicItinerary}
-          {...(ownerPlanHref
-            ? { ownerPlanHref, isItineraryPrivate }
-            : {})}
+          {...(ownerPlanHref ? { ownerPlanHref } : {})}
         />
       )}
     </>
@@ -387,7 +328,10 @@ async function toViewerChapter(
         camera: photo.camera ?? "Camera unavailable",
         lens: photo.lens ?? "Unavailable",
         aperture: photo.aperture ?? "Unavailable",
+        shutterSpeed: photo.shutter_speed ?? null,
         iso: photo.iso,
+        gpsLatitude: photo.gps_latitude ?? null,
+        gpsLongitude: photo.gps_longitude ?? null,
       },
     })),
   );

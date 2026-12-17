@@ -4,6 +4,7 @@ import {
   type PlanCompanionAuth,
 } from "@/lib/planCompanionAuth";
 import { createShareToken, getOwnedPlan, readJson } from "@/lib/plans";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -16,7 +17,8 @@ export async function PATCH(request: Request, context: Context) {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { data: authRows, error: authError } = await owned.supabase.rpc(
+  const serviceSupabase = createServiceClient();
+  const { data: authRows, error: authError } = await serviceSupabase.rpc(
     "get_trip_plan_companion_auth",
     { p_share_token: owned.plan.share_token ?? "" },
   );

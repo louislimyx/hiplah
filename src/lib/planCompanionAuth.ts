@@ -6,6 +6,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
+import { createServiceClient, hasServiceRoleConfig } from "@/lib/supabase/service";
 
 export type PlanCompanionAuth = {
   id: string;
@@ -31,6 +32,9 @@ export const COMPANION_COOKIE_OPTIONS = {
   maxAge: 60 * 60 * 24 * 30,
 };
 
+const COMPANION_FAILURE_LIMIT = 8;
+const COMPANION_WINDOW_SECONDS = 15 * 60;
+const MAX_FALLBACK_KEYS = 2000;
 const failureAttempts = new Map<string, number[]>();
 
 export function isValidCompanionPin(pin: unknown): pin is string {
@@ -119,23 +123,63 @@ export function verifyCompanionSession(
 
 export function throttleKey(request: Request, planToken: string) {
   const forwarded = request.headers.get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || "unknown";
-  return `${ip}:${planToken}`;
+  const ip =
+    forwarded?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown";
+  return `companion_pin:${ip}:${planToken}`;
 }
 
-export function isCompanionThrottled(key: string) {
+export async function isCompanionThrottled(key: string) {
+  if (hasServiceRoleConfig()) {
+    try {
+      const service = createServiceClient();
+      const { data, error } = await service.rpc("check_rate_limit_count", {
+        p_bucket: key,
+        p_window_seconds: COMPANION_WINDOW_SECONDS,
+      });
+      if (!error && typeof data === "number") {
+        return data >= COMPANION_FAILURE_LIMIT;
+      }
+    } catch (error) {
+      console.error("Companion throttle check fallback triggered:", error);
+    }
+  }
   cleanupFailures(key);
-  return (failureAttempts.get(key)?.length ?? 0) >= 8;
+  return (failureAttempts.get(key)?.length ?? 0) >= COMPANION_FAILURE_LIMIT;
 }
 
-export function recordCompanionFailure(key: string) {
+export async function recordCompanionFailure(key: string) {
+  if (hasServiceRoleConfig()) {
+    try {
+      const service = createServiceClient();
+      const { error } = await service.rpc("record_rate_limit_event", {
+        p_bucket: key,
+        p_window_seconds: COMPANION_WINDOW_SECONDS,
+      });
+      if (!error) return;
+    } catch (error) {
+      console.error("Companion failure record fallback triggered:", error);
+    }
+  }
   cleanupFailures(key);
+  if (failureAttempts.size >= MAX_FALLBACK_KEYS) {
+    pruneAllFailures();
+  }
   const attempts = failureAttempts.get(key) ?? [];
   attempts.push(Date.now());
   failureAttempts.set(key, attempts);
 }
 
-export function clearCompanionFailures(key: string) {
+export async function clearCompanionFailures(key: string) {
+  if (hasServiceRoleConfig()) {
+    try {
+      const service = createServiceClient();
+      await service.rpc("clear_rate_limit_bucket", { p_bucket: key });
+    } catch (error) {
+      console.error("Companion failure clear fallback triggered:", error);
+    }
+  }
   failureAttempts.delete(key);
 }
 
@@ -154,10 +198,19 @@ function companionSignature(payload: string, plan: PlanCompanionAuth) {
 }
 
 function cleanupFailures(key: string) {
-  const cutoff = Date.now() - 15 * 60 * 1000;
+  const cutoff = Date.now() - COMPANION_WINDOW_SECONDS * 1000;
   const recent = (failureAttempts.get(key) ?? []).filter(
     (attempt) => attempt >= cutoff,
   );
   if (recent.length) failureAttempts.set(key, recent);
   else failureAttempts.delete(key);
+}
+
+function pruneAllFailures() {
+  const cutoff = Date.now() - COMPANION_WINDOW_SECONDS * 1000;
+  for (const [existingKey, attempts] of failureAttempts.entries()) {
+    const recent = attempts.filter((attempt) => attempt >= cutoff);
+    if (recent.length) failureAttempts.set(existingKey, recent);
+    else failureAttempts.delete(existingKey);
+  }
 }

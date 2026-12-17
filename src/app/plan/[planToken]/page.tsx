@@ -1,5 +1,12 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import PlanCompanion from "@/components/PlanCompanion";
+
+export const metadata: Metadata = {
+  title: "Shared Plan",
+  description: "Private companion itinerary on hiplah.",
+  robots: { index: false, follow: false },
+};
 
 export default function PlanCompanionPage({
   params,

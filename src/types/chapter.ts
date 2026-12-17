@@ -2,7 +2,10 @@ export interface ExifData {
   camera: string;
   lens: string;
   aperture: string;
+  shutterSpeed?: string | null;
   iso: number | null;
+  gpsLatitude?: number | null;
+  gpsLongitude?: number | null;
 }
 
 export interface Photo {
