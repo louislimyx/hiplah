@@ -1,0 +1,141 @@
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import ExpenseTrackerWorkspace from "@/components/ExpenseTrackerWorkspace";
+import {
+  loadTrackerDetail,
+  parseFxRatesMap,
+  TRACKER_SELECT,
+} from "@/lib/finance";
+import { isUuid } from "@/lib/plans";
+import { generateMediaUrl } from "@/lib/r2";
+import { createClient } from "@/lib/supabase/server";
+import type {
+  LinkableChapterOption,
+  LinkablePlanOption,
+} from "@/lib/finance-types";
+
+export default function FinanceTrackerPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="route-loading">Opening expense tracker...</main>
+      }
+    >
+      <FinanceTrackerContent params={params} />
+    </Suspense>
+  );
+}
+
+async function FinanceTrackerContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await connection();
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const [
+    { data: trackerRow, error: trackerError },
+    { data: profile, error: profileError },
+    { data: otherTrackers, error: otherTrackersError },
+    { data: allPlans, error: plansError },
+    { data: allChapters, error: chaptersError },
+  ] = await Promise.all([
+    supabase
+      .from("expense_trackers")
+      .select(TRACKER_SELECT)
+      .eq("id", id)
+      .eq("owner_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("display_name, username, avatar_key, quick_converter_currency")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("expense_trackers")
+      .select("id, plan_id, chapter_id")
+      .eq("owner_id", user.id)
+      .neq("id", id),
+    supabase
+      .from("trip_plans")
+      .select("id, title, country, start_date, end_date, chapter_id")
+      .eq("owner_id", user.id)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("chapters")
+      .select("id, title, country, event_date, end_date")
+      .eq("owner_id", user.id)
+      .is("parent_chapter_id", null)
+      .order("event_date", { ascending: false, nullsFirst: false }),
+  ]);
+
+  const loadError =
+    trackerError ??
+    profileError ??
+    otherTrackersError ??
+    plansError ??
+    chaptersError;
+  if (loadError) {
+    throw new Error(`Unable to load expense tracker: ${loadError.message}`);
+  }
+  if (!trackerRow) notFound();
+
+  const detail = await loadTrackerDetail(supabase, user.id, {
+    ...trackerRow,
+    fx_rates: parseFxRatesMap(trackerRow.fx_rates),
+  });
+
+  const usedPlanIds = new Set(
+    (otherTrackers ?? [])
+      .map((t) => t.plan_id)
+      .filter((v): v is string => Boolean(v)),
+  );
+  const usedChapterIds = new Set(
+    (otherTrackers ?? [])
+      .map((t) => t.chapter_id)
+      .filter((v): v is string => Boolean(v)),
+  );
+  const planIdByChapterId = new Map<string, string>();
+  for (const plan of allPlans ?? []) {
+    if (plan.chapter_id) planIdByChapterId.set(plan.chapter_id, plan.id);
+  }
+
+  const availablePlans: LinkablePlanOption[] = (allPlans ?? []).filter(
+    (plan) => !usedPlanIds.has(plan.id),
+  );
+  const availableChapters: LinkableChapterOption[] = (allChapters ?? [])
+    .filter((chapter) => !usedChapterIds.has(chapter.id))
+    .map((chapter) => ({
+      ...chapter,
+      linked_plan_id: planIdByChapterId.get(chapter.id) ?? null,
+    }));
+
+  return (
+    <ExpenseTrackerWorkspace
+      initialDetail={detail}
+      availablePlans={availablePlans}
+      availableChapters={availableChapters}
+      initialQuickConverterCurrency={profile?.quick_converter_currency ?? null}
+      displayName={profile?.display_name?.trim() || null}
+      username={profile?.username ?? null}
+      avatarUrl={
+        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
+      }
+      email={user.email ?? null}
+    />
+  );
+}

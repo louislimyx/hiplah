@@ -11,3 +11,7 @@ export const loadCreatePlanModal = () =>
   import("@/components/CreatePlanModal");
 export const loadCreateChapterModal = () =>
   import("@/components/CreateChapterModal");
+export const loadCreateExpenseTrackerModal = () =>
+  import("@/components/CreateExpenseTrackerModal");
+export const loadExpenseEntryModal = () =>
+  import("@/components/ExpenseEntryModal");

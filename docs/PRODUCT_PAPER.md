@@ -4,7 +4,7 @@
 
 - **Product:** hiplah (`https://www.hiplah.com`)
 - **Contact:** `admin@hiplah.com`
-- **Status:** Live Friends Beta (Chapters Live · Plan Beta · Finance Planned)
+- **Status:** Live Friends Beta (Chapters Live · Plan Beta · Finance Beta)
 - **Jurisdiction:** Republic of Singapore
 - **Document Purpose:** Strategic product blueprint, verified engineering ground truth, unit economics, security audit, and phased roadmap for builders and investors.
 
@@ -75,13 +75,13 @@ This broader positioning solves a critical structural weakness of pure travel ap
 
 ## 3. Product Suite & Feature Architecture
 
-The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan [BETA]`, and `hiplah Finance [SOON]`).
+The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan [BETA]`, and `hiplah Finance [BETA]`).
 
 | Pillar | Status | Primary Routes | Core Purpose |
 | :--- | :--- | :--- | :--- |
 | **hiplah Chapters** | Live (Centerpiece) | `/dashboard`, `/dashboard/chapters/[id]`, `/c/[shareToken]`, `/u/[username]`, `/demo` | Ad-free widescreen photo chapters, subchapters, HD downloads, and zero-login guest interactions. |
 | **hiplah Plan** | Live Beta | `/dashboard/plans`, `/dashboard/plans/[id]`, `/dashboard/plans/[id]/edit`, `/plan/[planToken]` | Mobile-first itinerary builder, Overview + Day Sheet viewer, PIN companion collaboration, BYO AI import, and chapter sync. |
-| **hiplah Finance** | Planned (`SOON`) | Planned `/dashboard/finance` + linked plan/chapter views | Offline-capable group expense splitting and multi-currency FX tracking connected directly to shared moments. |
+| **hiplah Finance** | Live Beta (Pass 1) | `/dashboard/finance`, `/dashboard/finance/[id]` | Multi-currency group expense tracker, cached FX converter, split calculators, minimum-transfer settlements, and 3-way Plan/Chapter linking. |
 
 ---
 
@@ -156,12 +156,13 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 
 ---
 
-### 3.3 hiplah Finance [SOON] (Planned Next Pillar)
+### 3.3 hiplah Finance [BETA] (Pass 1)
 
-Currently surfaced as a disabled `SOON` entry in `WorkspaceMenu` and Pillar 03 on the landing page. Designed to complete the shared-moment lifecycle without turning hiplah into a bloated accounting app:
+Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`, and `/dashboard/finance/[id]`. Built to complete the shared-moment lifecycle without turning hiplah into a bloated accounting app:
 
-- **Core Scope:** Lightweight, offline-capable group expense logging, fair/custom split calculation, multi-currency FX rate lookup and lock-in, and minimal settlement summaries ("who pays whom").
-- **Suite Integration:** Optional 1-to-1 link to a hiplah Plan (reusing trip dates, country/home currency, and companion names) and/or a hiplah Chapter, plus PIN-protected companion entry so friends can log dinner bills or taxis without creating an account.
+- **Finance Hub (`/dashboard/finance`, `FinanceHub.tsx`):** Mirrors `/dashboard` and `/dashboard/plans` header and card geometry, adds a persistent preferred base currency selector (`PATCH /api/finance/preferences`), a collapsible `QuickCurrencyConverter` backed by a 12-hour cached FX endpoint (`GET /api/finance/rates` with `localStorage` offline fallback), and `CreateExpenseTrackerModal` with smart 3-way Plan/Chapter auto-pairing.
+- **Option C Expense Tracker Workspace (`/dashboard/finance/[id]`, `ExpenseTrackerWorkspace.tsx`):** Clean 3-tab layout (`Expenses`, `Balances`, `Settings & Sharing`) with an in-page hero header (`FX` converter shortcut + `+ Add Expense`), optional Plan Day spend switcher, exact integer minor-unit math (`src/lib/financeMath.ts`) across 21 curated currencies, equal/exact/shares/settlement splits (`ExpenseEntryModal.tsx`), greedy minimum-transfer settlement suggestions with 1-tap `Record settlement`, and custom per-tracker FX overrides.
+- **Privacy & Pass 2 Roadmap:** Expense trackers are strictly owner-scoped via RLS and never exposed on public `/c/[shareToken]` chapters. Companion PIN access and offline sync queue are scheduled for Pass 2.
 
 ---
 
@@ -212,10 +213,11 @@ Currently surfaced as a disabled `SOON` entry in `WorkspaceMenu` and Pillar 03 o
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
 | **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`) |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `018`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `019`)
 
 ```
-auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[])
+auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
+             │                           preferred_currency, quick_converter_currency)
              ├── 1:N ── public.chapters (parent_chapter_id self-FK, visibility, allow_downloads, share_token,
              │                           country, region, city, category, event_date, end_date, view_count)
              │               └── 1:N ── public.photos (original_key, display_key, thumb_key, is_cover [unique partial idx],
@@ -224,12 +226,20 @@ auth.users ──┬── 1:1 ── public.profiles (username, display_name, b
              │                                         shutter_speed, iso, gps_latitude, gps_longitude, taken_at)
              │                              ├── 1:N ── public.photo_notes (author_name, body, user_id, guest_token_hash, updated_at)
              │                              └── 1:N ── public.photo_reactions (emoji, visitor_id)
-             └── 1:N ── public.trip_plans (chapter_id [unique partial 1:1 FK], share_token, show_on_chapter,
-                                           companion_enabled, pin_hash, pin_salt, pin_version)
-                             └── 1:N ── public.trip_plan_days (day_number, plan_date, title, summary, night_area,
-                             │                                 stay_name, stay_map_url, transports[], linked_subchapter_id)
-                             └── 1:N ── public.trip_plan_stops (day_id, start_time, title, address, map_url,
-                                                                drive_duration, notes, backup_option, added_by, sort_order)
+             ├── 1:N ── public.trip_plans (chapter_id [unique partial 1:1 FK], share_token, show_on_chapter,
+             │                             companion_enabled, pin_hash, pin_salt, pin_version)
+             │               └── 1:N ── public.trip_plan_days (day_number, plan_date, title, summary, night_area,
+             │               │                                 stay_name, stay_map_url, transports[], linked_subchapter_id)
+             │               └── 1:N ── public.trip_plan_stops (day_id, start_time, title, address, map_url,
+             │                                                  drive_duration, notes, backup_option, added_by, sort_order)
+             └── 1:N ── public.expense_trackers (title, base_currency, fx_rates, chapter_id [unique 1:1 FK],
+                                                 plan_id [unique 1:1 FK], share_token, companion_enabled,
+                                                 pin_hash, pin_salt, pin_version)
+                             ├── 1:N ── public.expense_tracker_members (name, sort_order)
+                             └── 1:N ── public.expense_entries (client_tx_id, entry_type, title, category, amount_minor,
+                                                                currency, fx_rate, base_amount_minor, paid_by_member_id,
+                                                                split_type, plan_day_id, expense_date, notes, added_by)
+                                             └── 1:N ── public.expense_entry_splits (member_id, share_value, amount_minor, base_amount_minor)
 
 public.rate_limit_events (id, bucket, created_at) - service-only durable sliding-window throttling
 ```
@@ -255,7 +265,7 @@ public.rate_limit_events (id, bucket, created_at) - service-only durable sliding
 
 ### 6.4 Authentication, Authorization & Security Boundaries
 - **Creator Auth & Onboarding Gate (`src/proxy.ts`):** Next.js 16 `proxy` refreshes Supabase sessions locally via `getClaims()` on public routes, enforces `getUser()` on `/dashboard/*`, and redirects newly signed-in users without a completed profile (`username` + `display_name`) to `/dashboard/profile?onboarding=1`.
-- **Owner Isolation (RLS):** `chapters`, `photos`, `profiles`, `trip_plans`, `trip_plan_days`, and `trip_plan_stops` all enforce PostgreSQL Row-Level Security. `trip_plans` column-level grants explicitly revoke `SELECT` on `pin_hash` and `pin_salt` from `anon` and `authenticated`.
+- **Owner Isolation (RLS):** `chapters`, `photos`, `profiles`, `trip_plans`, `trip_plan_days`, `trip_plan_stops`, `expense_trackers`, `expense_tracker_members`, `expense_entries`, and `expense_entry_splits` all enforce PostgreSQL Row-Level Security. `trip_plans` and `expense_trackers` column-level grants explicitly revoke `SELECT` on `pin_hash` and `pin_salt` from `anon` and `authenticated`, and Finance tables grant zero `anon` privileges.
 - **Companion PIN Sessions (`src/lib/planCompanionAuth.ts` & `src/lib/supabase/service.ts`):**
   - 4-to-8-digit numeric PINs hashed with `crypto.scryptSync(pin, 16-byte-salt, 64)` and verified with `timingSafeEqual` plus a `350ms` delay on failed checks and durable Postgres IP+token throttling (8 failures per 15 min across all serverless instances).
   - Unlocked session stored in a plan-scoped `HttpOnly`, `SameSite=Lax`, `Secure` (prod) cookie (`30-day` maxAge) signed via HMAC-SHA256 using `${plan.pin_hash}:${plan.pin_salt}` and binding `pinVersion`. Changing the PIN, disabling companion access, or resetting the link bumps `pin_version` in `owner_set_trip_plan_companion`, instantly invalidating all prior cookies with zero extra secrets or session tables.
@@ -386,13 +396,11 @@ All P0, P1, and high-value P2 audit findings identified during codebase verifica
 *Goal: Complete the "Plan -> Spend -> Keep" triangle and increase repeat group engagement.*
 
 - **hiplah Finance MVP:**
-  - Lightweight group expense tracker with multi-currency FX conversion (auto-fetched daily rates + manual override for card/cash exchange rates).
-  - Equal, exact-amount, and share-based splits with minimal-transfer settlement summary ("Alice pays Bob S$42.50").
-  - Offline-first PWA queue (`IndexedDB` / Service Worker sync) so expenses can be logged on flights, ferries, or remote road trips with spotty reception.
-  - Zero-account companion access reusing the same PIN-based collaboration model as hiplah Plan.
+  - **Pass 1 (Shipped in Beta, Migration `019`):** Multi-currency group expense tracker (`/dashboard/finance`, `/dashboard/finance/[id]`), cached FX converter + custom overrides, equal/exact/shares/settlement splits, greedy minimum-transfer settlement summary, and 3-way Plan/Chapter linking.
+  - **Pass 2 (Next):** Offline-first PWA queue (`IndexedDB` / Service Worker sync using `client_tx_id` idempotency) and zero-account companion access reusing the same PIN-based collaboration model as hiplah Plan.
 - **Cross-Pillar Cohesion:**
-  - Unified Moment Linking: link a Plan, a Finance ledger, and a Photo Chapter together as one cohesive occasion.
-  - One-tap "Convert Plan to Finance Ledger" pre-populating trip dates, destination currency, and companion names.
+  - Unified Moment Linking: link a Plan, an Expense Tracker, and a Photo Chapter together as one cohesive occasion (3-way auto-pairing live in Pass 1).
+  - One-tap "Convert Plan to Expense Tracker" pre-populating trip dates, destination currency, and companion names.
   - Cross-pillar navigation inside each view so organizers switch seamlessly between Itinerary, Expenses, and Photos.
 
 ### Horizon 3: Later - Scale, Paid Tiers & Ecosystem

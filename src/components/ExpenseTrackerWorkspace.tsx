@@ -1,0 +1,1331 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import ChapterSelect from "@/components/ChapterSelect";
+import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
+import {
+  deriveCrossRate,
+  EXPENSE_CATEGORIES,
+  formatMinorAmount,
+  SUPPORTED_CURRENCIES,
+} from "@/lib/financeMath";
+import { fetchLiveFxRates } from "@/lib/financeClientRates";
+import { loadExpenseEntryModal } from "@/lib/lazy-modals";
+import type {
+  ExpenseEntry,
+  ExpenseTrackerDetail,
+  LinkableChapterOption,
+  LinkablePlanOption,
+} from "@/lib/finance-types";
+import type { ExpenseEntryPrefill } from "@/components/ExpenseEntryModal";
+import type { PlanChapterSummary } from "@/lib/plan-types";
+
+const ExpenseEntryModal = dynamic(loadExpenseEntryModal, { ssr: false });
+
+type ActiveTab = "expenses" | "balances" | "settings";
+
+export type ExpenseTrackerWorkspaceProps = {
+  initialDetail: ExpenseTrackerDetail;
+  availablePlans: LinkablePlanOption[];
+  availableChapters: LinkableChapterOption[];
+  initialQuickConverterCurrency: string | null;
+  displayName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+  email: string | null;
+};
+
+export default function ExpenseTrackerWorkspace({
+  initialDetail,
+  availablePlans,
+  availableChapters,
+  initialQuickConverterCurrency,
+  displayName,
+  username,
+  avatarUrl,
+  email,
+}: ExpenseTrackerWorkspaceProps) {
+  const router = useRouter();
+  const [detail, setDetail] = useState<ExpenseTrackerDetail>(initialDetail);
+  const [activeTab, setActiveTab] = useState<ActiveTab>("expenses");
+
+  // Filters on Expenses tab
+  const [selectedDayFilter, setSelectedDayFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [memberFilter, setMemberFilter] = useState<string>("all");
+  const [confirmDeleteEntryId, setConfirmDeleteEntryId] = useState<string | null>(
+    null,
+  );
+  const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
+
+  // Modals
+  const [fxModalOpen, setFxModalOpen] = useState(false);
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [entryModalMounted, setEntryModalMounted] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<ExpenseEntry | null>(null);
+  const [entryPrefill, setEntryPrefill] = useState<ExpenseEntryPrefill | null>(
+    null,
+  );
+
+  // Settlement recording
+  const [settlingKey, setSettlingKey] = useState<string | null>(null);
+  const [settlementError, setSettlementError] = useState("");
+
+  // Settings tab state
+  const [settingsTitle, setSettingsTitle] = useState(detail.tracker.title);
+  const [settingsBaseCurrency, setSettingsBaseCurrency] = useState(
+    detail.tracker.base_currency,
+  );
+  const [settingsMembers, setSettingsMembers] = useState<
+    Array<{ id?: string; name: string }>
+  >(() => detail.members.map((m) => ({ id: m.id, name: m.name })));
+  const [newMemberName, setNewMemberName] = useState("");
+  const [settingsFxRates, setSettingsFxRates] = useState<Record<string, string>>(
+    () => {
+      const map: Record<string, string> = {};
+      for (const [code, rate] of Object.entries(detail.tracker.fx_rates)) {
+        map[code] = String(rate);
+      }
+      return map;
+    },
+  );
+  const [addFxCurrency, setAddFxCurrency] = useState("MYR");
+  const [settingsPlanId, setSettingsPlanId] = useState(
+    detail.tracker.plan_id ?? "",
+  );
+  const [settingsChapterId, setSettingsChapterId] = useState(
+    detail.tracker.chapter_id ?? "",
+  );
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [refreshingSettingsRates, setRefreshingSettingsRates] = useState(false);
+  const [settingsMessage, setSettingsMessage] = useState("");
+  const [settingsError, setSettingsError] = useState("");
+
+  // Delete tracker confirmation modal
+  const [deleteTrackerModalOpen, setDeleteTrackerModalOpen] = useState(false);
+  const [deletingTracker, setDeletingTracker] = useState(false);
+  const [deleteTrackerError, setDeleteTrackerError] = useState("");
+
+  const memberNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const member of detail.members) {
+      map.set(member.id, member.name);
+    }
+    return map;
+  }, [detail.members]);
+
+  const daySpendMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let untagged = 0;
+    for (const entry of detail.entries) {
+      if (entry.entry_type !== "expense") continue;
+      if (entry.plan_day_id) {
+        map.set(
+          entry.plan_day_id,
+          (map.get(entry.plan_day_id) ?? 0) + entry.base_amount_minor,
+        );
+      } else {
+        untagged += entry.base_amount_minor;
+      }
+    }
+    return { byDay: map, untagged };
+  }, [detail.entries]);
+
+  const filteredEntries = useMemo(() => {
+    return detail.entries.filter((entry) => {
+      if (selectedDayFilter === "untagged" && entry.plan_day_id !== null) {
+        return false;
+      }
+      if (
+        selectedDayFilter !== "all" &&
+        selectedDayFilter !== "untagged" &&
+        entry.plan_day_id !== selectedDayFilter
+      ) {
+        return false;
+      }
+      if (categoryFilter !== "all" && entry.category !== categoryFilter) {
+        return false;
+      }
+      if (memberFilter !== "all") {
+        const involved =
+          entry.paid_by_member_id === memberFilter ||
+          entry.splits.some((s) => s.member_id === memberFilter);
+        if (!involved) return false;
+      }
+      return true;
+    });
+  }, [categoryFilter, detail.entries, memberFilter, selectedDayFilter]);
+
+  const filteredSpendMinor = useMemo(
+    () =>
+      filteredEntries.reduce(
+        (sum, entry) =>
+          entry.entry_type === "expense" ? sum + entry.base_amount_minor : sum,
+        0,
+      ),
+    [filteredEntries],
+  );
+
+  const chapterSelectOptions: PlanChapterSummary[] = useMemo(() => {
+    const map = new Map<string, PlanChapterSummary>();
+    if (detail.linked_chapter) {
+      map.set(detail.linked_chapter.id, {
+        id: detail.linked_chapter.id,
+        title: detail.linked_chapter.title,
+        share_token: detail.linked_chapter.share_token,
+        country: detail.linked_chapter.country,
+        event_date: detail.linked_chapter.event_date,
+        end_date: detail.linked_chapter.end_date,
+      });
+    }
+    for (const ch of availableChapters) {
+      if (!map.has(ch.id)) {
+        map.set(ch.id, {
+          id: ch.id,
+          title: ch.title,
+          share_token: "",
+          country: ch.country,
+          event_date: ch.event_date,
+          end_date: ch.end_date,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [availableChapters, detail.linked_chapter]);
+
+  const planSelectOptions = useMemo(() => {
+    const map = new Map<string, LinkablePlanOption>();
+    if (detail.linked_plan) {
+      map.set(detail.linked_plan.id, detail.linked_plan);
+    }
+    for (const p of availablePlans) {
+      if (!map.has(p.id)) map.set(p.id, p);
+    }
+    return Array.from(map.values());
+  }, [availablePlans, detail.linked_plan]);
+
+  function openNewExpenseModal(prefillData?: ExpenseEntryPrefill) {
+    setEditingEntry(null);
+    setEntryPrefill({
+      ...prefillData,
+      planDayId:
+        prefillData?.planDayId !== undefined
+          ? prefillData.planDayId
+          : selectedDayFilter !== "all" && selectedDayFilter !== "untagged"
+            ? selectedDayFilter
+            : null,
+    });
+    setEntryModalMounted(true);
+    setEntryModalOpen(true);
+  }
+
+  function openEditExpenseModal(entry: ExpenseEntry) {
+    setEditingEntry(entry);
+    setEntryPrefill(null);
+    setEntryModalMounted(true);
+    setEntryModalOpen(true);
+  }
+
+  async function handleDeleteEntry(entryId: string) {
+    if (deletingEntryId) return;
+    setDeletingEntryId(entryId);
+    try {
+      const response = await fetch(
+        `/api/finance/${detail.tracker.id}/entries/${entryId}`,
+        { method: "DELETE" },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        balances?: ExpenseTrackerDetail["balances"];
+        settlements?: ExpenseTrackerDetail["settlements"];
+        total_spent_minor?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete entry.");
+      }
+      setDetail((current) => ({
+        ...current,
+        entries: current.entries.filter((e) => e.id !== entryId),
+        balances: payload.balances ?? current.balances,
+        settlements: payload.settlements ?? current.settlements,
+        total_spent_minor:
+          payload.total_spent_minor ?? current.total_spent_minor,
+      }));
+      setConfirmDeleteEntryId(null);
+    } catch {
+      // keep row visible if delete failed
+    } finally {
+      setDeletingEntryId(null);
+    }
+  }
+
+  async function handleRecordSettlement(
+    fromMemberId: string,
+    toMemberId: string,
+    amountMinor: number,
+  ) {
+    const key = `${fromMemberId}:${toMemberId}:${amountMinor}`;
+    if (settlingKey) return;
+    setSettlingKey(key);
+    setSettlementError("");
+    const fromName = memberNameById.get(fromMemberId) ?? "Member";
+    const toName = memberNameById.get(toMemberId) ?? "Member";
+
+    try {
+      const response = await fetch(
+        `/api/finance/${detail.tracker.id}/entries`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            entry_type: "settlement",
+            title: `${fromName} settled with ${toName}`,
+            category: "Settlement",
+            amount_minor: amountMinor,
+            currency: detail.tracker.base_currency,
+            fx_rate: 1,
+            paid_by_member_id: fromMemberId,
+            split_type: "settlement",
+            receiver_member_id: toMemberId,
+            expense_date: new Date().toISOString().slice(0, 10),
+          }),
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        entry?: ExpenseEntry | null;
+        balances?: ExpenseTrackerDetail["balances"];
+        settlements?: ExpenseTrackerDetail["settlements"];
+        total_spent_minor?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to record settlement.");
+      }
+      setDetail((current) => ({
+        ...current,
+        entries: payload.entry
+          ? [payload.entry, ...current.entries]
+          : current.entries,
+        balances: payload.balances ?? current.balances,
+        settlements: payload.settlements ?? current.settlements,
+        total_spent_minor:
+          payload.total_spent_minor ?? current.total_spent_minor,
+      }));
+    } catch (err) {
+      setSettlementError(
+        err instanceof Error ? err.message : "Unable to record settlement.",
+      );
+    } finally {
+      setSettlingKey(null);
+    }
+  }
+
+  async function handleRefreshSettingsFxRates() {
+    setRefreshingSettingsRates(true);
+    const { data } = await fetchLiveFxRates(true);
+    if (data?.rates) {
+      setSettingsFxRates((current) => {
+        const next: Record<string, string> = {};
+        for (const code of Object.keys(current)) {
+          const live = deriveCrossRate(data.rates, code, settingsBaseCurrency);
+          next[code] = live !== null ? live.toFixed(6) : current[code];
+        }
+        return next;
+      });
+    }
+    setRefreshingSettingsRates(false);
+  }
+
+  async function handleAddCustomFxCurrency() {
+    if (addFxCurrency === settingsBaseCurrency) return;
+    if (settingsFxRates[addFxCurrency] !== undefined) return;
+    const { data } = await fetchLiveFxRates(false);
+    const live = data?.rates
+      ? deriveCrossRate(data.rates, addFxCurrency, settingsBaseCurrency)
+      : null;
+    setSettingsFxRates((current) => ({
+      ...current,
+      [addFxCurrency]: live !== null ? live.toFixed(6) : "1",
+    }));
+  }
+
+  function handleAddSettingsMember() {
+    const trimmed = newMemberName.trim().slice(0, 50);
+    if (!trimmed) return;
+    const exists = settingsMembers.some(
+      (m) => m.name.toLocaleLowerCase() === trimmed.toLocaleLowerCase(),
+    );
+    if (!exists) {
+      setSettingsMembers((current) => [...current, { name: trimmed }]);
+    }
+    setNewMemberName("");
+  }
+
+  async function handleSaveSettings() {
+    if (savingSettings) return;
+    setSavingSettings(true);
+    setSettingsError("");
+    setSettingsMessage("");
+
+    const fxPayload: Record<string, number> = {};
+    for (const [code, rawVal] of Object.entries(settingsFxRates)) {
+      const num = Number(rawVal);
+      if (Number.isFinite(num) && num > 0) {
+        fxPayload[code] = num;
+      }
+    }
+
+    try {
+      const response = await fetch(`/api/finance/${detail.tracker.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: settingsTitle.trim(),
+          base_currency: settingsBaseCurrency,
+          members: settingsMembers,
+          fx_rates: fxPayload,
+          plan_id: settingsPlanId || null,
+          chapter_id: settingsChapterId || null,
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as
+        | ExpenseTrackerDetail
+        | { error?: string };
+      if (!response.ok || !("tracker" in payload)) {
+        throw new Error(
+          "error" in payload && payload.error
+            ? payload.error
+            : "Unable to save settings.",
+        );
+      }
+      setDetail(payload);
+      setSettingsTitle(payload.tracker.title);
+      setSettingsBaseCurrency(payload.tracker.base_currency);
+      setSettingsMembers(
+        payload.members.map((m) => ({ id: m.id, name: m.name })),
+      );
+      setSettingsPlanId(payload.tracker.plan_id ?? "");
+      setSettingsChapterId(payload.tracker.chapter_id ?? "");
+      setSettingsMessage("Settings saved.");
+      router.refresh();
+    } catch (err) {
+      setSettingsError(
+        err instanceof Error ? err.message : "Unable to save settings.",
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function handleDeleteTracker() {
+    if (deletingTracker) return;
+    setDeletingTracker(true);
+    setDeleteTrackerError("");
+    try {
+      const response = await fetch(`/api/finance/${detail.tracker.id}`, {
+        method: "DELETE",
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete expense tracker.");
+      }
+      router.push("/dashboard/finance");
+      router.refresh();
+    } catch (err) {
+      setDeleteTrackerError(
+        err instanceof Error ? err.message : "Unable to delete expense tracker.",
+      );
+      setDeletingTracker(false);
+    }
+  }
+
+  return (
+    <main className="plan-shell finance-shell">
+      <PlanDashboardHeader
+        displayName={displayName}
+        username={username}
+        avatarUrl={avatarUrl}
+        email={email}
+      />
+
+      <div className="plan-option-c finance-workspace">
+        <section className="plan-option-c-hero finance-hero">
+          <div className="finance-hero-copy">
+            <Link className="finance-back-link" href="/dashboard/finance">
+              ← Finance
+            </Link>
+            <p className="plan-kicker">EXPENSE TRACKER</p>
+            <h1>{detail.tracker.title}</h1>
+            <div className="finance-hero-pills">
+              <span className="finance-meta-pill">
+                Base: {detail.tracker.base_currency}
+              </span>
+              <span className="finance-meta-pill">
+                {detail.members.length}{" "}
+                {detail.members.length === 1 ? "member" : "members"}
+              </span>
+              {detail.linked_plan && (
+                <Link
+                  className="finance-link-pill"
+                  href={`/dashboard/plans/${detail.linked_plan.id}`}
+                >
+                  Plan ↗
+                </Link>
+              )}
+              {detail.linked_chapter && (
+                <Link
+                  className="finance-link-pill"
+                  href={`/dashboard/chapters/${detail.linked_chapter.id}`}
+                >
+                  Chapter ↗
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="finance-hero-actions">
+            <button
+              type="button"
+              className="finance-secondary-btn"
+              onClick={() => setFxModalOpen(true)}
+            >
+              FX
+            </button>
+            <button
+              type="button"
+              className="finance-primary-btn"
+              onMouseEnter={() => void loadExpenseEntryModal()}
+              onFocus={() => void loadExpenseEntryModal()}
+              onClick={() => openNewExpenseModal()}
+            >
+              + Add Expense
+            </button>
+          </div>
+        </section>
+
+        <nav
+          className="finance-tab-bar"
+          role="tablist"
+          aria-label="Expense tracker views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "expenses"}
+            className={activeTab === "expenses" ? "is-active" : ""}
+            onClick={() => setActiveTab("expenses")}
+          >
+            Expenses
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "balances"}
+            className={activeTab === "balances" ? "is-active" : ""}
+            onClick={() => setActiveTab("balances")}
+          >
+            Balances
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "settings"}
+            className={activeTab === "settings" ? "is-active" : ""}
+            onClick={() => setActiveTab("settings")}
+          >
+            Settings &amp; Sharing
+          </button>
+        </nav>
+
+        {activeTab === "expenses" && (
+          <section className="finance-tab-panel" aria-label="Expenses">
+            {detail.plan_days.length > 0 && (
+              <nav
+                className="plan-option-c-switcher finance-day-switcher"
+                aria-label="Filter by plan day"
+              >
+                <button
+                  type="button"
+                  className={selectedDayFilter === "all" ? "is-active" : ""}
+                  onClick={() => setSelectedDayFilter("all")}
+                >
+                  <span>All Days</span>
+                  <small>
+                    {formatMinorAmount(
+                      detail.total_spent_minor,
+                      detail.tracker.base_currency,
+                    )}
+                  </small>
+                </button>
+                {detail.plan_days.map((day) => {
+                  const spent = daySpendMap.byDay.get(day.id) ?? 0;
+                  return (
+                    <button
+                      type="button"
+                      key={day.id}
+                      className={
+                        selectedDayFilter === day.id ? "is-active" : ""
+                      }
+                      onClick={() => setSelectedDayFilter(day.id)}
+                    >
+                      <span>Day {day.day_number}</span>
+                      <small>
+                        {formatMinorAmount(spent, detail.tracker.base_currency)}
+                      </small>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className={
+                    selectedDayFilter === "untagged" ? "is-active" : ""
+                  }
+                  onClick={() => setSelectedDayFilter("untagged")}
+                >
+                  <span>Untagged</span>
+                  <small>
+                    {formatMinorAmount(
+                      daySpendMap.untagged,
+                      detail.tracker.base_currency,
+                    )}
+                  </small>
+                </button>
+              </nav>
+            )}
+
+            <div className="finance-summary-bar">
+              <div className="finance-summary-stat">
+                <strong>
+                  {formatMinorAmount(
+                    filteredSpendMinor,
+                    detail.tracker.base_currency,
+                  )}
+                </strong>
+                <span>
+                  Total spent · {filteredEntries.length}{" "}
+                  {filteredEntries.length === 1 ? "entry" : "entries"}
+                </span>
+              </div>
+
+              <div className="finance-filter-controls">
+                <select
+                  className="finance-select finance-filter-select"
+                  aria-label="Filter by category"
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                >
+                  <option value="all">All categories</option>
+                  {EXPENSE_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  className="finance-select finance-filter-select"
+                  aria-label="Filter by member"
+                  value={memberFilter}
+                  onChange={(event) => setMemberFilter(event.target.value)}
+                >
+                  <option value="all">All members</option>
+                  {detail.members.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {filteredEntries.length > 0 ? (
+              <div className="finance-entry-list">
+                {filteredEntries.map((entry) => {
+                  const payerName =
+                    memberNameById.get(entry.paid_by_member_id) ?? "Member";
+                  const splitSummary = formatSplitSummary(
+                    entry,
+                    memberNameById,
+                  );
+                  const isConfirming = confirmDeleteEntryId === entry.id;
+                  const showForeign =
+                    entry.currency !== detail.tracker.base_currency;
+
+                  return (
+                    <article
+                      key={entry.id}
+                      className={`finance-entry-row ${
+                        entry.entry_type === "settlement" ? "is-settlement" : ""
+                      }`}
+                    >
+                      <div className="finance-entry-main">
+                        <div className="finance-entry-top">
+                          <span className="finance-category-pill">
+                            {entry.category}
+                          </span>
+                          {entry.expense_date && (
+                            <span className="finance-entry-date">
+                              {entry.expense_date}
+                            </span>
+                          )}
+                        </div>
+                        <h3>{entry.title}</h3>
+                        <p className="finance-entry-meta">
+                          Paid by <strong>{payerName}</strong> · {splitSummary}
+                        </p>
+                        {entry.notes && (
+                          <p className="finance-entry-notes">{entry.notes}</p>
+                        )}
+                      </div>
+
+                      <div className="finance-entry-right">
+                        <div className="finance-entry-amounts">
+                          <strong>
+                            {formatMinorAmount(
+                              entry.base_amount_minor,
+                              detail.tracker.base_currency,
+                            )}
+                          </strong>
+                          {showForeign && (
+                            <small>
+                              {formatMinorAmount(
+                                entry.amount_minor,
+                                entry.currency,
+                              )}
+                            </small>
+                          )}
+                        </div>
+
+                        <div className="finance-entry-actions">
+                          {!isConfirming ? (
+                            <>
+                              <button
+                                type="button"
+                                className="finance-text-btn"
+                                onClick={() => openEditExpenseModal(entry)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="finance-text-btn is-danger"
+                                onClick={() =>
+                                  setConfirmDeleteEntryId(entry.id)
+                                }
+                              >
+                                Delete
+                              </button>
+                            </>
+                          ) : (
+                            <div className="finance-inline-confirm">
+                              <button
+                                type="button"
+                                className="finance-danger-btn-sm"
+                                disabled={deletingEntryId === entry.id}
+                                onClick={() => handleDeleteEntry(entry.id)}
+                              >
+                                {deletingEntryId === entry.id
+                                  ? "Deleting..."
+                                  : "Confirm"}
+                              </button>
+                              <button
+                                type="button"
+                                className="finance-text-btn"
+                                disabled={deletingEntryId === entry.id}
+                                onClick={() => setConfirmDeleteEntryId(null)}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="finance-empty-box">
+                <p>No expenses recorded for this view yet.</p>
+                <button
+                  type="button"
+                  className="finance-primary-btn"
+                  onClick={() => openNewExpenseModal()}
+                >
+                  + Add Expense
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === "balances" && (
+          <section className="finance-tab-panel" aria-label="Balances">
+            <div className="finance-balances-grid">
+              <div className="finance-panel-card">
+                <p className="plan-kicker">NET BALANCES</p>
+                <h2>Member Standings</h2>
+                <div className="finance-balance-list">
+                  {detail.balances.map((item) => {
+                    const name = memberNameById.get(item.memberId) ?? "Member";
+                    const statusClass =
+                      item.netMinor > 0
+                        ? "is-owed"
+                        : item.netMinor < 0
+                          ? "is-owes"
+                          : "is-settled";
+                    const statusLabel =
+                      item.netMinor > 0
+                        ? "is owed"
+                        : item.netMinor < 0
+                          ? "owes"
+                          : "settled";
+                    return (
+                      <div key={item.memberId} className="finance-balance-row">
+                        <div>
+                          <strong>{name}</strong>
+                          <small>
+                            Paid{" "}
+                            {formatMinorAmount(
+                              item.paidMinor,
+                              detail.tracker.base_currency,
+                            )}{" "}
+                            · Share{" "}
+                            {formatMinorAmount(
+                              item.owedMinor,
+                              detail.tracker.base_currency,
+                            )}
+                          </small>
+                        </div>
+                        <div className={`finance-balance-net ${statusClass}`}>
+                          <span>{statusLabel}</span>
+                          <strong>
+                            {formatMinorAmount(
+                              Math.abs(item.netMinor),
+                              detail.tracker.base_currency,
+                            )}
+                          </strong>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="finance-panel-card">
+                <p className="plan-kicker">SETTLE UP</p>
+                <h2>Suggested Settlements</h2>
+                {settlementError && (
+                  <p className="finance-form-error" role="alert">
+                    {settlementError}
+                  </p>
+                )}
+                {detail.settlements.length > 0 ? (
+                  <div className="finance-settlement-list">
+                    {detail.settlements.map((s) => {
+                      const fromName =
+                        memberNameById.get(s.fromMemberId) ?? "Member";
+                      const toName =
+                        memberNameById.get(s.toMemberId) ?? "Member";
+                      const key = `${s.fromMemberId}:${s.toMemberId}:${s.amountMinor}`;
+                      return (
+                        <div key={key} className="finance-settlement-row">
+                          <div className="finance-settlement-copy">
+                            <span>
+                              <strong>{fromName}</strong> pays{" "}
+                              <strong>{toName}</strong>
+                            </span>
+                            <strong className="finance-settlement-amount">
+                              {formatMinorAmount(
+                                s.amountMinor,
+                                detail.tracker.base_currency,
+                              )}
+                            </strong>
+                          </div>
+                          <button
+                            type="button"
+                            className="finance-accent-btn-sm"
+                            disabled={settlingKey !== null}
+                            onClick={() =>
+                              handleRecordSettlement(
+                                s.fromMemberId,
+                                s.toMemberId,
+                                s.amountMinor,
+                              )
+                            }
+                          >
+                            {settlingKey === key
+                              ? "Recording..."
+                              : "Record settlement"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="finance-settled-note">
+                    Everyone is settled up. No transfers needed.
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {activeTab === "settings" && (
+          <section
+            className="finance-tab-panel finance-settings-stack"
+            aria-label="Settings and sharing"
+          >
+            <div className="finance-panel-card">
+              <p className="plan-kicker">TRACKER DETAILS</p>
+              <h2>General &amp; Members</h2>
+
+              <div className="finance-form-row-2">
+                <div className="finance-form-field">
+                  <label
+                    className="finance-field-label"
+                    htmlFor="settings-title"
+                  >
+                    Tracker title
+                  </label>
+                  <input
+                    id="settings-title"
+                    className="finance-input"
+                    type="text"
+                    value={settingsTitle}
+                    onChange={(event) => setSettingsTitle(event.target.value)}
+                    maxLength={100}
+                  />
+                </div>
+
+                <div className="finance-form-field">
+                  <label
+                    className="finance-field-label"
+                    htmlFor="settings-base-currency"
+                  >
+                    Base currency
+                  </label>
+                  <select
+                    id="settings-base-currency"
+                    className="finance-select"
+                    value={settingsBaseCurrency}
+                    onChange={(event) =>
+                      setSettingsBaseCurrency(event.target.value)
+                    }
+                  >
+                    {SUPPORTED_CURRENCIES.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.code} - {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="finance-form-field">
+                <span className="finance-field-label">Members</span>
+                <div className="finance-settings-members">
+                  {settingsMembers.map((member, index) => (
+                    <div
+                      key={member.id ?? `new-${index}`}
+                      className="finance-settings-member-row"
+                    >
+                      <input
+                        className="finance-input"
+                        type="text"
+                        aria-label={`Member ${index + 1} name`}
+                        value={member.name}
+                        onChange={(event) => {
+                          const nextVal = event.target.value;
+                          setSettingsMembers((current) =>
+                            current.map((item, idx) =>
+                              idx === index ? { ...item, name: nextVal } : item,
+                            ),
+                          );
+                        }}
+                        maxLength={50}
+                      />
+                      {settingsMembers.length > 1 && (
+                        <button
+                          type="button"
+                          className="finance-text-btn is-danger"
+                          onClick={() =>
+                            setSettingsMembers((current) =>
+                              current.filter((_, idx) => idx !== index),
+                            )
+                          }
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="finance-inline-add">
+                  <input
+                    className="finance-input"
+                    type="text"
+                    value={newMemberName}
+                    onChange={(event) => setNewMemberName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        handleAddSettingsMember();
+                      }
+                    }}
+                    placeholder="Add another member..."
+                    maxLength={50}
+                  />
+                  <button
+                    type="button"
+                    className="finance-secondary-btn"
+                    onClick={handleAddSettingsMember}
+                  >
+                    Add
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="finance-panel-card">
+              <div className="finance-card-heading-row">
+                <div>
+                  <p className="plan-kicker">CUSTOM FX RATES</p>
+                  <h2>Trip Currency Overrides</h2>
+                </div>
+                <button
+                  type="button"
+                  className="finance-secondary-btn"
+                  disabled={refreshingSettingsRates}
+                  onClick={handleRefreshSettingsFxRates}
+                >
+                  {refreshingSettingsRates
+                    ? "Refreshing..."
+                    : "Refresh live rates"}
+                </button>
+              </div>
+              <p className="finance-field-hint">
+                Lock custom exchange rates for this tracker (1 foreign currency
+                in {settingsBaseCurrency}). Expenses without a custom override
+                use live rates.
+              </p>
+
+              <div className="finance-fx-overrides-list">
+                {Object.entries(settingsFxRates).map(([code, val]) => (
+                  <div key={code} className="finance-fx-override-row">
+                    <span>
+                      1 <strong>{code}</strong> =
+                    </span>
+                    <input
+                      className="finance-input"
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`Rate for ${code}`}
+                      value={val}
+                      onChange={(event) =>
+                        setSettingsFxRates((current) => ({
+                          ...current,
+                          [code]: event.target.value,
+                        }))
+                      }
+                    />
+                    <span>{settingsBaseCurrency}</span>
+                    <button
+                      type="button"
+                      className="finance-text-btn is-danger"
+                      onClick={() =>
+                        setSettingsFxRates((current) => {
+                          const next = { ...current };
+                          delete next[code];
+                          return next;
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="finance-inline-add">
+                <select
+                  className="finance-select"
+                  aria-label="Add currency rate override"
+                  value={addFxCurrency}
+                  onChange={(event) => setAddFxCurrency(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.filter(
+                    (c) => c.code !== settingsBaseCurrency,
+                  ).map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code} - {item.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="finance-secondary-btn"
+                  onClick={handleAddCustomFxCurrency}
+                >
+                  Add currency
+                </button>
+              </div>
+            </div>
+
+            <div className="finance-panel-card">
+              <p className="plan-kicker">CONNECTIONS</p>
+              <h2>Link Plan &amp; Chapter</h2>
+              <div className="finance-form-row-2">
+                <div className="finance-form-field">
+                  <label
+                    className="finance-field-label"
+                    htmlFor="settings-plan"
+                  >
+                    Linked Plan
+                  </label>
+                  <select
+                    id="settings-plan"
+                    className="finance-select"
+                    value={settingsPlanId}
+                    onChange={(event) => setSettingsPlanId(event.target.value)}
+                  >
+                    <option value="">None (standalone)</option>
+                    {planSelectOptions.map((plan) => (
+                      <option key={plan.id} value={plan.id}>
+                        {plan.title}
+                        {plan.country ? ` (${plan.country})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="finance-form-field">
+                  <ChapterSelect
+                    value={settingsChapterId}
+                    onChange={setSettingsChapterId}
+                    chapters={chapterSelectOptions}
+                    label="Linked Chapter"
+                    allowNone
+                    noneLabel="None (standalone)"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="finance-panel-card finance-companion-note-card">
+              <p className="plan-kicker">SHARING</p>
+              <h2>Companion PIN Access</h2>
+              <p className="finance-field-hint">
+                PIN-protected companion links so trip members can log and view
+                shared expenses without an account are coming in Pass 2. Your
+                expense tracker stays strictly private to you and is never shown
+                on public Chapters.
+              </p>
+            </div>
+
+            {settingsError && (
+              <p className="finance-form-error" role="alert">
+                {settingsError}
+              </p>
+            )}
+            {settingsMessage && (
+              <p className="finance-form-success" role="status">
+                {settingsMessage}
+              </p>
+            )}
+
+            <div className="finance-settings-footer">
+              <button
+                type="button"
+                className="finance-danger-btn"
+                onClick={() => setDeleteTrackerModalOpen(true)}
+              >
+                Delete Expense Tracker
+              </button>
+              <button
+                type="button"
+                className="finance-primary-btn"
+                disabled={savingSettings}
+                onClick={handleSaveSettings}
+              >
+                {savingSettings ? "Saving..." : "Save Settings"}
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
+
+      {fxModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="tracker-fx-modal-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setFxModalOpen(false);
+          }}
+        >
+          <div className="finance-modal">
+            <div className="finance-modal-header">
+              <div>
+                <p className="plan-kicker">QUICK FX</p>
+                <h2 id="tracker-fx-modal-title">Currency Converter</h2>
+              </div>
+              <button
+                type="button"
+                className="finance-modal-close"
+                aria-label="Close converter"
+                onClick={() => setFxModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="finance-modal-body">
+              <QuickCurrencyConverter
+                baseCurrency={detail.tracker.base_currency}
+                initialForeignCurrency={initialQuickConverterCurrency}
+                customRates={detail.tracker.fx_rates}
+                onUseInExpense={(data) => {
+                  setFxModalOpen(false);
+                  openNewExpenseModal({
+                    amount: data.amount,
+                    currency: data.currency,
+                    fxRate: data.fxRate,
+                  });
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {entryModalMounted && entryModalOpen && (
+        <ExpenseEntryModal
+          key={editingEntry?.id ?? `new-${entryPrefill?.currency ?? "base"}`}
+          open={entryModalOpen}
+          onClose={() => setEntryModalOpen(false)}
+          trackerId={detail.tracker.id}
+          baseCurrency={detail.tracker.base_currency}
+          customRates={detail.tracker.fx_rates}
+          members={detail.members}
+          planDays={detail.plan_days}
+          initialForeignCurrency={initialQuickConverterCurrency}
+          editingEntry={editingEntry}
+          prefill={entryPrefill}
+          onSaved={({ entry, balances, settlements, total_spent_minor, isEdit }) => {
+            setDetail((current) => {
+              let nextEntries = current.entries;
+              if (entry) {
+                nextEntries = isEdit
+                  ? current.entries.map((e) => (e.id === entry.id ? entry : e))
+                  : [entry, ...current.entries];
+              }
+              return {
+                ...current,
+                entries: nextEntries,
+                balances,
+                settlements,
+                total_spent_minor,
+              };
+            });
+          }}
+        />
+      )}
+
+      {deleteTrackerModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-tracker-title"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !deletingTracker) {
+              setDeleteTrackerModalOpen(false);
+            }
+          }}
+        >
+          <div className="finance-modal finance-confirm-modal">
+            <div className="finance-modal-header">
+              <div>
+                <p className="plan-kicker">CONFIRM DELETE</p>
+                <h2 id="delete-tracker-title">Delete Expense Tracker?</h2>
+              </div>
+              <button
+                type="button"
+                className="finance-modal-close"
+                aria-label="Close"
+                disabled={deletingTracker}
+                onClick={() => setDeleteTrackerModalOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="finance-modal-body">
+              <p>
+                This permanently deletes <strong>{detail.tracker.title}</strong>{" "}
+                and all {detail.entries.length} recorded{" "}
+                {detail.entries.length === 1 ? "entry" : "entries"}.
+              </p>
+              <p className="finance-field-hint">
+                Any linked Plan and Chapter will remain completely untouched.
+              </p>
+              {deleteTrackerError && (
+                <p className="finance-form-error" role="alert">
+                  {deleteTrackerError}
+                </p>
+              )}
+            </div>
+            <div className="finance-modal-footer">
+              <button
+                type="button"
+                className="finance-secondary-btn"
+                disabled={deletingTracker}
+                onClick={() => setDeleteTrackerModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="finance-danger-btn"
+                disabled={deletingTracker}
+                onClick={handleDeleteTracker}
+              >
+                {deletingTracker ? "Deleting..." : "Delete Tracker"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function formatSplitSummary(
+  entry: ExpenseEntry,
+  memberNameById: Map<string, string>,
+): string {
+  if (entry.entry_type === "settlement") {
+    const receiverId = entry.splits[0]?.member_id;
+    const receiverName = receiverId
+      ? (memberNameById.get(receiverId) ?? "Member")
+      : "Member";
+    return `Settlement to ${receiverName}`;
+  }
+  if (entry.split_type === "equal") {
+    const count = entry.splits.length;
+    return count === 1
+      ? `For ${memberNameById.get(entry.splits[0].member_id) ?? "1 member"}`
+      : `Split ${count} ways`;
+  }
+  if (entry.split_type === "exact") {
+    return `Exact split (${entry.splits.length})`;
+  }
+  return `Share split (${entry.splits.length})`;
+}
