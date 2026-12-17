@@ -19,7 +19,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ shareToken: string }> },
 ) {
-  const limit = rateLimit("reaction", getClientIp(request));
+  const limit = await rateLimit("reaction", getClientIp(request));
   if (!limit.allowed) {
     return apiError(
       "Too many reactions. Please wait a moment and try again.",

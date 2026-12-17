@@ -100,9 +100,13 @@ export default function AboutPage() {
               <div>
                 <dt>Privacy &amp; EXIF</dt>
                 <dd>
-                  GPS location coordinates are stripped during processing for
-                  privacy. Camera details such as camera, lens, aperture,
-                  shutter, and ISO are preserved for display.
+                  Thumbnails and widescreen display views have embedded file
+                  metadata stripped during WebP processing, while original HD
+                  files kept for download retain their original camera metadata
+                  (except HEIC / HEIF files converted before upload). Camera
+                  details including camera, lens, aperture, shutter speed, ISO,
+                  and GPS coordinates (when present) are preserved for optional
+                  EXIF display in chapters.
                 </dd>
               </div>
               <div>
@@ -110,8 +114,8 @@ export default function AboutPage() {
                 <dd>
                   Up to {MAX_CHAPTERS_PER_USER} top-level chapters,{" "}
                   {MAX_SUBCHAPTERS_PER_CHAPTER} subchapters per chapter,{" "}
-                  {MAX_PHOTOS_PER_CHAPTER} photos per chapter, files up to{" "}
-                  {formatBytes(MAX_FILE_SIZE_BYTES)}, and{" "}
+                  {MAX_PHOTOS_PER_CHAPTER} photos per chapter or subchapter,
+                  files up to {formatBytes(MAX_FILE_SIZE_BYTES)}, and{" "}
                   {formatBytes(MAX_STORAGE_BYTES_PER_USER)} total storage per
                   creator during Friends Beta.
                 </dd>

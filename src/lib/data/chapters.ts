@@ -9,7 +9,7 @@ export const BUILDER_PHOTO_COLUMNS =
   "id, chapter_id, src, display_key, thumb_key, is_cover, file_size_bytes, file_hash, original_filename, alt, aspect_ratio, orientation, caption, taken_at, sort_order, created_at";
 
 export const VIEWER_PHOTO_COLUMNS =
-  "id, chapter_id, src, original_key, display_key, thumb_key, is_cover, alt, aspect_ratio, orientation, caption, camera, lens, aperture, iso, taken_at, sort_order, created_at";
+  "id, chapter_id, src, original_key, display_key, thumb_key, is_cover, alt, aspect_ratio, orientation, caption, camera, lens, aperture, shutter_speed, iso, gps_latitude, gps_longitude, taken_at, sort_order, created_at";
 
 const PAGE_SIZE = 1000;
 

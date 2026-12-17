@@ -10,6 +10,7 @@ import { BUILDER_PHOTO_COLUMNS } from "@/lib/data/chapters";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
   MAX_FILE_SIZE_BYTES,
+  MAX_PHOTOS_PER_CHAPTER,
   MAX_STORAGE_BYTES_PER_USER,
   formatBytes,
 } from "@/lib/quotas";
@@ -59,7 +60,26 @@ export async function POST(request: Request) {
         { status: 413 },
       );
     }
-    const { totalStorageBytes } = await getUserQuotaUsage(supabase);
+    const [{ totalStorageBytes }, { count: photoCount, error: photoCountError }] =
+      await Promise.all([
+        getUserQuotaUsage(supabase),
+        supabase
+          .from("photos")
+          .select("id", { count: "exact", head: true })
+          .eq("chapter_id", chapter.id),
+      ]);
+    if (photoCountError) {
+      throw new Error(`Unable to check photo limit: ${photoCountError.message}`);
+    }
+    if ((photoCount ?? 0) >= MAX_PHOTOS_PER_CHAPTER) {
+      await deleteR2Objects([input.originalKey]);
+      return NextResponse.json(
+        {
+          error: `This chapter has reached its ${MAX_PHOTOS_PER_CHAPTER}-photo limit.`,
+        },
+        { status: 403 },
+      );
+    }
     if (totalStorageBytes + originalSize > MAX_STORAGE_BYTES_PER_USER) {
       await deleteR2Objects([input.originalKey]);
       return NextResponse.json(
@@ -91,6 +111,7 @@ export async function POST(request: Request) {
         pick: [
           "LensModel",
           "FNumber",
+          "ExposureTime",
           "ISO",
           "ISOSpeedRatings",
           "DateTimeOriginal",
@@ -98,7 +119,7 @@ export async function POST(request: Request) {
           "ModifyDate",
         ],
       },
-      gps: false,
+      gps: true,
       makerNote: false,
       userComment: false,
       xmp: false,
@@ -179,7 +200,10 @@ export async function POST(request: Request) {
         camera: safeExif.camera,
         lens: safeExif.lens,
         aperture: safeExif.aperture,
+        shutter_speed: safeExif.shutterSpeed,
         iso: safeExif.iso,
+        gps_latitude: safeExif.gpsLatitude,
+        gps_longitude: safeExif.gpsLongitude,
         taken_at: safeExif.takenAt,
         sort_order: sortOrder,
       })
@@ -254,6 +278,8 @@ function readSafeExif(exif: unknown) {
       : tags.ISO ?? tags.ISOSpeedRatings;
   const isoNumber = Number(isoValue);
   const apertureNumber = Number(tags.FNumber);
+  const shutterSpeed = formatShutterSpeed(tags.ExposureTime);
+  const gps = readSafeGps(tags.latitude, tags.longitude);
   const takenAt = toIsoDate(
     tags.DateTimeOriginal ?? tags.CreateDate ?? tags.ModifyDate,
   );
@@ -264,8 +290,44 @@ function readSafeExif(exif: unknown) {
       .join(" ") || null,
     lens: safeText(tags.LensModel),
     aperture: Number.isFinite(apertureNumber) ? `f/${apertureNumber}` : null,
+    shutterSpeed,
     iso: Number.isSafeInteger(isoNumber) && isoNumber > 0 ? isoNumber : null,
+    gpsLatitude: gps.latitude,
+    gpsLongitude: gps.longitude,
     takenAt,
+  };
+}
+
+function formatShutterSpeed(value: unknown) {
+  const exposure = Number(value);
+  if (!Number.isFinite(exposure) || exposure <= 0 || exposure > 3600) {
+    return null;
+  }
+  if (exposure < 1) {
+    const reciprocal = Math.round(1 / exposure);
+    if (reciprocal >= 2) return `1/${reciprocal}s`;
+    return `${Number(exposure.toFixed(1))}s`;
+  }
+  return `${Number(exposure.toFixed(1))}s`;
+}
+
+function readSafeGps(rawLat: unknown, rawLon: unknown) {
+  const lat = typeof rawLat === "number" ? rawLat : Number(rawLat);
+  const lon = typeof rawLon === "number" ? rawLon : Number(rawLon);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < -90 ||
+    lat > 90 ||
+    lon < -180 ||
+    lon > 180 ||
+    (lat === 0 && lon === 0)
+  ) {
+    return { latitude: null, longitude: null };
+  }
+  return {
+    latitude: Number(lat.toFixed(6)),
+    longitude: Number(lon.toFixed(6)),
   };
 }
 

@@ -1,9 +1,11 @@
+import { fetchRowsInChunks } from "@/lib/data/chapters";
 import {
   getOwnedPlan,
   getPlanContents,
   PLAN_SELECT,
   syncPlanToLinkedChapter,
 } from "@/lib/plans";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -57,6 +59,7 @@ export async function POST(_request: Request, context: Context) {
     const linkedIds = contents.days
       .map((day) => day.linked_subchapter_id)
       .filter((value): value is string => Boolean(value));
+    const serviceSupabase = createServiceClient();
     const [
       { data: subchapters },
       { data: photos },
@@ -71,17 +74,23 @@ export async function POST(_request: Request, context: Context) {
             .eq("owner_id", owned.user.id)
         : Promise.resolve({ data: [] }),
       linkedIds.length
-        ? owned.supabase
-            .from("photos")
-            .select("chapter_id")
-            .in("chapter_id", linkedIds)
-        : Promise.resolve({ data: [] }),
+        ? fetchRowsInChunks<{ chapter_id: string }>(
+            linkedIds,
+            (chunk, from, to) =>
+              owned.supabase
+                .from("photos")
+                .select("chapter_id", { count: "exact" })
+                .in("chapter_id", chunk)
+                .order("id", { ascending: true })
+                .range(from, to),
+          )
+        : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
       owned.supabase
         .from("trip_plans")
         .select("chapter_id")
         .eq("owner_id", owned.user.id)
         .not("chapter_id", "is", null),
-      owned.supabase.rpc("get_trip_plan_companion_auth", {
+      serviceSupabase.rpc("get_trip_plan_companion_auth", {
         p_share_token: plan.share_token,
       }),
     ]);

@@ -348,7 +348,10 @@ export type Database = {
           camera: string | null;
           lens: string | null;
           aperture: string | null;
+          shutter_speed: string | null;
           iso: number | null;
+          gps_latitude: number | null;
+          gps_longitude: number | null;
           taken_at: string | null;
           sort_order: number;
           created_at: string;
@@ -371,7 +374,10 @@ export type Database = {
           camera?: string | null;
           lens?: string | null;
           aperture?: string | null;
+          shutter_speed?: string | null;
           iso?: number | null;
+          gps_latitude?: number | null;
+          gps_longitude?: number | null;
           taken_at?: string | null;
           sort_order?: number;
           created_at?: string;
@@ -393,7 +399,10 @@ export type Database = {
           camera?: string | null;
           lens?: string | null;
           aperture?: string | null;
+          shutter_speed?: string | null;
           iso?: number | null;
+          gps_latitude?: number | null;
+          gps_longitude?: number | null;
           taken_at?: string | null;
           sort_order?: number;
           created_at?: string;
@@ -530,9 +539,56 @@ export type Database = {
           referencedColumns: ["id"];
         }];
       };
+      rate_limit_events: {
+        Row: {
+          id: number;
+          bucket: string;
+          created_at: string;
+        };
+        Insert: {
+          bucket: string;
+          created_at?: string;
+        };
+        Update: {
+          bucket?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
+      consume_rate_limit: {
+        Args: {
+          p_bucket: string;
+          p_limit: number;
+          p_window_seconds: number;
+        };
+        Returns: Array<{
+          allowed: boolean;
+          retry_after_seconds: number;
+        }>;
+      };
+      check_rate_limit_count: {
+        Args: {
+          p_bucket: string;
+          p_window_seconds: number;
+        };
+        Returns: number;
+      };
+      record_rate_limit_event: {
+        Args: {
+          p_bucket: string;
+          p_window_seconds: number;
+        };
+        Returns: number;
+      };
+      clear_rate_limit_bucket: {
+        Args: {
+          p_bucket: string;
+        };
+        Returns: undefined;
+      };
       get_trip_plan_companion_auth: {
         Args: { p_share_token: string };
         Returns: Array<{
@@ -560,7 +616,7 @@ export type Database = {
         }>;
       };
       get_trip_plan_companion_details: {
-        Args: { p_plan_id: string };
+        Args: { p_plan_id: string; p_allow_owner?: boolean };
         Returns: Json;
       };
       companion_add_trip_plan_day: {
@@ -573,6 +629,7 @@ export type Database = {
           p_stay_name?: string | null;
           p_stay_map_url?: string | null;
           p_transports?: string[];
+          p_allow_owner?: boolean;
         };
         Returns: Json;
       };
@@ -587,6 +644,7 @@ export type Database = {
           p_stay_name?: string | null;
           p_stay_map_url?: string | null;
           p_transports?: string[];
+          p_allow_owner?: boolean;
         };
         Returns: Json;
       };
@@ -602,6 +660,7 @@ export type Database = {
           p_notes: string | null;
           p_backup_option: string | null;
           p_added_by: string;
+          p_allow_owner?: boolean;
         };
         Returns: Json;
       };
@@ -616,11 +675,16 @@ export type Database = {
           p_drive_duration: string | null;
           p_notes: string | null;
           p_backup_option: string | null;
+          p_allow_owner?: boolean;
         };
         Returns: Json;
       };
       companion_delete_trip_plan_stop: {
-        Args: { p_plan_id: string; p_stop_id: string };
+        Args: {
+          p_plan_id: string;
+          p_stop_id: string;
+          p_allow_owner?: boolean;
+        };
         Returns: boolean;
       };
       companion_reorder_trip_plan_stops: {
@@ -628,6 +692,7 @@ export type Database = {
           p_plan_id: string;
           p_day_id: string;
           p_ordered_stop_ids: string[];
+          p_allow_owner?: boolean;
         };
         Returns: boolean;
       };

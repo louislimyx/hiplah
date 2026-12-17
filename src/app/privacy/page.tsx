@@ -57,10 +57,15 @@ export default function PrivacyPage() {
             <h2>Photos &amp; EXIF Metadata</h2>
             <p>
               Uploaded photos are processed and stored securely in Cloudflare
-              R2. GPS location coordinates are automatically stripped from
-              photos on upload. Camera EXIF details, including camera model,
-              lens, aperture, shutter speed, and ISO, are retained for optional
-              display in chapters.
+              R2. Thumbnails and widescreen display views have embedded file
+              metadata stripped during WebP processing, while original HD files
+              kept for download retain their original embedded metadata (except
+              HEIC and HEIF files converted in-browser before upload). Camera
+              EXIF details, including camera model, lens, aperture, shutter
+              speed, ISO, and GPS coordinates when present in the photo, are
+              extracted and retained for optional display in chapters. If you
+              prefer not to share location coordinates, remove location data on
+              your device before uploading or disable chapter downloads.
             </p>
           </section>
 

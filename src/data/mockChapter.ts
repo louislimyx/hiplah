@@ -9,6 +9,8 @@ const photo = (
   height: number,
   caption: string,
   iso = 22,
+  shutterSpeed = "1/320s",
+  gps?: { latitude: number; longitude: number },
 ): Photo => ({
   id,
   src: `/sample-photos/${filename}`,
@@ -23,7 +25,10 @@ const photo = (
     camera: "Google Pixel 9 Pro",
     lens: "Pixel 9 Pro back camera 6.9mm f/1.68",
     aperture: "f/1.68",
+    shutterSpeed,
     iso,
+    gpsLatitude: gps?.latitude ?? null,
+    gpsLongitude: gps?.longitude ?? null,
   },
 });
 
@@ -56,6 +61,8 @@ const riverPhoto = photo(
   2268,
   "Across the river, the skyline settled into the evening light.",
   25,
+  "1/160s",
+  { latitude: -37.8206, longitude: 144.9652 },
 );
 const tramPhoto = photo(
   "tram-corridor",
@@ -81,6 +88,8 @@ const stationPhoto = photo(
   2142,
   "The station watched everyone arrive, leave, and arrive again.",
   24,
+  "1/500s",
+  { latitude: -37.8183, longitude: 144.9671 },
 );
 const dayOnePhotos = [riverPhoto, tramPhoto, domePhoto, stationPhoto];
 
@@ -133,6 +142,8 @@ const memorialPhoto = photo(
   2268,
   "At the last stop, the lawn made room for a slower kind of silence.",
   24,
+  "1/640s",
+  { latitude: -37.8305, longitude: 144.9734 },
 );
 const dayTwoPhotos = [
   cathedralPhoto,

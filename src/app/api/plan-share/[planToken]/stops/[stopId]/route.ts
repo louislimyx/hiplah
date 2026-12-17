@@ -25,12 +25,13 @@ export async function PATCH(request: Request, context: Context) {
   if (!input) return Response.json({ error: "Invalid request body." }, { status: 400 });
   const values = parseStopInput(input);
   if ("error" in values) return Response.json({ error: values.error }, { status: 400 });
-  const { data: stop, error } = await accessResult.access.supabase.rpc(
+  const { data: stop, error } = await accessResult.access.serviceSupabase.rpc(
     "companion_update_trip_plan_stop",
     {
       p_plan_id: accessResult.access.plan.id,
       p_stop_id: accessResult.stopId,
       ...values,
+      p_allow_owner: accessResult.access.isOwner,
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });
@@ -40,13 +41,15 @@ export async function PATCH(request: Request, context: Context) {
 export async function DELETE(_request: Request, context: Context) {
   const accessResult = await authorize(context);
   if (accessResult.response) return accessResult.response;
-  const { data: deleted, error } = await accessResult.access.supabase.rpc(
-    "companion_delete_trip_plan_stop",
-    {
-      p_plan_id: accessResult.access.plan.id,
-      p_stop_id: accessResult.stopId,
-    },
-  );
+  const { data: deleted, error } =
+    await accessResult.access.serviceSupabase.rpc(
+      "companion_delete_trip_plan_stop",
+      {
+        p_plan_id: accessResult.access.plan.id,
+        p_stop_id: accessResult.stopId,
+        p_allow_owner: accessResult.access.isOwner,
+      },
+    );
   if (error) return Response.json({ error: error.message }, { status: 400 });
   if (!deleted) return Response.json({ error: "Plan stop not found." }, { status: 404 });
   return Response.json({ deleted: true });

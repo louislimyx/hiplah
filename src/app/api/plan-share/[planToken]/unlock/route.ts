@@ -44,7 +44,7 @@ export async function POST(request: Request, context: Context) {
     );
   }
   const key = throttleKey(request, planToken);
-  if (isCompanionThrottled(key)) {
+  if (await isCompanionThrottled(key)) {
     return Response.json(
       { error: "Too many attempts. Try again in a few minutes." },
       { status: 429 },
@@ -53,14 +53,14 @@ export async function POST(request: Request, context: Context) {
   if (
     !verifyCompanionPin(pin, loaded.plan.pin_hash, loaded.plan.pin_salt)
   ) {
-    recordCompanionFailure(key);
+    await recordCompanionFailure(key);
     await delayFailedPinCheck();
     return Response.json(
       { error: "Incorrect PIN. Please try again." },
       { status: 401 },
     );
   }
-  clearCompanionFailures(key);
+  await clearCompanionFailures(key);
   const session = {
     planId: loaded.plan.id,
     pinVersion: loaded.plan.pin_version,
@@ -72,7 +72,11 @@ export async function POST(request: Request, context: Context) {
     signCompanionSession(session, loaded.plan),
     COMPANION_COOKIE_OPTIONS,
   );
-  const detail = await readCompanionDetail(loaded.supabase, loaded.plan.id);
+  const detail = await readCompanionDetail(
+    loaded.serviceSupabase,
+    loaded.plan.id,
+    false,
+  );
   if (!detail) {
     return Response.json(
       { error: "This plan link is not active." },

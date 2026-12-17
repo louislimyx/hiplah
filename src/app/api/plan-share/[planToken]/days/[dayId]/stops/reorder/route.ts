@@ -18,12 +18,13 @@ export async function PATCH(request: Request, context: Context) {
   ) {
     return Response.json({ error: "Invalid stop order." }, { status: 400 });
   }
-  const { error } = await access.supabase.rpc(
+  const { error } = await access.serviceSupabase.rpc(
     "companion_reorder_trip_plan_stops",
     {
       p_plan_id: access.plan.id,
       p_day_id: dayId,
       p_ordered_stop_ids: input.orderedStopIds,
+      p_allow_owner: access.isOwner,
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });

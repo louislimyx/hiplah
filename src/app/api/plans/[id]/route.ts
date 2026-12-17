@@ -1,3 +1,4 @@
+import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import {
   getOwnedPlan,
@@ -8,6 +9,7 @@ import {
   PLAN_SELECT,
   readJson,
 } from "@/lib/plans";
+import { createServiceClient } from "@/lib/supabase/service";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -56,11 +58,17 @@ export async function GET(_request: Request, context: Context) {
           .eq("owner_id", owned.user.id)
       : Promise.resolve({ data: [], error: null }),
     linkedSubchapterIds.length
-      ? owned.supabase
-          .from("photos")
-          .select("chapter_id")
-          .in("chapter_id", linkedSubchapterIds)
-      : Promise.resolve({ data: [], error: null }),
+      ? fetchRowsInChunks<{ chapter_id: string }>(
+          linkedSubchapterIds,
+          (chunk, from, to) =>
+            owned.supabase
+              .from("photos")
+              .select("chapter_id", { count: "exact" })
+              .in("chapter_id", chunk)
+              .order("id", { ascending: true })
+              .range(from, to),
+        )
+      : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
   ]);
   const loadError =
     chapterError ?? chaptersError ?? subchapterError ?? photoError;
@@ -75,7 +83,8 @@ export async function GET(_request: Request, context: Context) {
   if (linkedPlanError) {
     return Response.json({ error: linkedPlanError.message }, { status: 500 });
   }
-  const { data: companionAuth, error: companionError } = await owned.supabase.rpc(
+  const serviceSupabase = createServiceClient();
+  const { data: companionAuth, error: companionError } = await serviceSupabase.rpc(
     "get_trip_plan_companion_auth",
     { p_share_token: owned.plan.share_token },
   );

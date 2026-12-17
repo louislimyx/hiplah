@@ -3827,15 +3827,51 @@ a:focus-visible,
 }
 
 .photo-exif-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px 8px;
   width: 100%;
+  min-width: 0;
   min-height: 30px;
   box-sizing: border-box;
   padding: 7px 1px 0;
   color: var(--paper-faint);
   font-size: 8px;
+  line-height: 1.5;
   text-align: right;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+.photo-exif-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.photo-exif-gps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--paper-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+.photo-exif-gps-icon {
+  flex: 0 0 auto;
+  transform: translateY(-0.5px);
+}
+
+.photo-exif-gps:hover,
+.photo-exif-gps:focus-visible {
+  color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  outline: none;
 }
 
 .photo-controls {
@@ -4226,6 +4262,7 @@ a:focus-visible,
   }
 
   .photo-exif-details {
+    justify-content: flex-start;
     min-height: 24px;
     padding: 5px 18px 0;
     font-size: 7px;
@@ -7701,6 +7738,11 @@ a:focus-visible,
   }
 
   .portrait-exif {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
     margin-top: 14px;
     color: var(--paper-faint);
     font-size: 8px;

@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { normalizeDateRange } from "@/lib/dates";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
@@ -102,7 +103,7 @@ export async function PATCH(
   }
   if (chapter.parent_chapter_id && visibility === "profile") {
     return Response.json(
-      { error: "Subchapters can only be Private or On Profile." },
+      { error: "Subchapters can only be Private or Link-only." },
       { status: 400 },
     );
   }
@@ -160,10 +161,18 @@ export async function DELETE(
     return Response.json({ error: childError.message }, { status: 500 });
   }
   const chapterIds = [chapter.id, ...(children ?? []).map((item) => item.id)];
-  const { data: photos, error: photoError } = await supabase
-    .from("photos")
-    .select("original_key, display_key, thumb_key")
-    .in("chapter_id", chapterIds);
+  const { data: photos, error: photoError } = await fetchRowsInChunks<{
+    original_key: string | null;
+    display_key: string | null;
+    thumb_key: string | null;
+  }>(chapterIds, (chunk, from, to) =>
+    supabase
+      .from("photos")
+      .select("original_key, display_key, thumb_key", { count: "exact" })
+      .in("chapter_id", chunk)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
   if (photoError) {
     return Response.json({ error: photoError.message }, { status: 500 });
   }

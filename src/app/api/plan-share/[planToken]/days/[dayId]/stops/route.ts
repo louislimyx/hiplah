@@ -30,13 +30,14 @@ export async function POST(request: Request, context: Context) {
   if (!input) return Response.json({ error: "Invalid request body." }, { status: 400 });
   const values = parseStopInput(input);
   if ("error" in values) return Response.json({ error: values.error }, { status: 400 });
-  const { data: stop, error } = await access.supabase.rpc(
+  const { data: stop, error } = await access.serviceSupabase.rpc(
     "companion_add_trip_plan_stop",
     {
       p_plan_id: access.plan.id,
       p_day_id: dayId,
       ...values,
       p_added_by: access.session?.name ?? "Owner",
+      p_allow_owner: access.isOwner,
     },
   );
   if (error) return Response.json({ error: error.message }, { status: 400 });

@@ -37,10 +37,11 @@ export async function POST(request: Request) {
       : normalizePlanImportValue(input.importData);
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   const data = parsed.data;
-  const title =
+  const rawTitle =
     typeof input.titleOverride === "string"
-      ? input.titleOverride.trim().slice(0, MAX_CHAPTER_TITLE_LENGTH)
+      ? input.titleOverride.trim()
       : data.title;
+  const title = rawTitle.slice(0, MAX_CHAPTER_TITLE_LENGTH);
   if (!title) {
     return Response.json({ error: "A plan title is required." }, { status: 400 });
   }

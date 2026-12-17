@@ -27,7 +27,6 @@ interface ChapterViewerProps {
   } | null;
   publicItinerary?: PublicItinerary | null;
   ownerPlanHref?: string;
-  isItineraryPrivate?: boolean;
 }
 
 type LiveReaction = {
@@ -765,7 +764,7 @@ export default function ChapterViewer({
               <span className="portrait-camera">{activePhoto.exif.camera}</span>
               {metadataVisible && (
                 <div className="portrait-exif" id={`${metadataId}-portrait`}>
-                  {formatExifDetails(activePhoto)}
+                  <ExifDetails photo={activePhoto} />
                 </div>
               )}
               <div className="portrait-actions">
@@ -925,7 +924,7 @@ export default function ChapterViewer({
         </div>
         {metadataVisible && (
           <div className="photo-exif-details" id={metadataId}>
-            {formatExifDetails(activePhoto)}
+            <ExifDetails photo={activePhoto} />
           </div>
         )}
 
@@ -1589,13 +1588,75 @@ function isReactionMap(
   return Boolean(reactions) && !Array.isArray(reactions);
 }
 
+function ExifDetails({ photo }: { photo: Photo }) {
+  const details = formatExifDetails(photo);
+  const gps = formatGpsCoordinates(
+    photo.exif.gpsLatitude,
+    photo.exif.gpsLongitude,
+  );
+  return (
+    <>
+      <span className="photo-exif-text">{details}</span>
+      {gps && (
+        <a
+          className="photo-exif-gps"
+          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gps.query)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open photo location ${gps.label} in Google Maps`}
+        >
+          <svg
+            className="photo-exif-gps-icon"
+            viewBox="0 0 16 16"
+            width="10"
+            height="10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M8 14s4.5-3.9 4.5-7.5a4.5 4.5 0 1 0-9 0C3.5 10.1 8 14 8 14Z" />
+            <circle cx="8" cy="6.5" r="1.5" />
+          </svg>
+          <span>{gps.label}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      )}
+    </>
+  );
+}
+
 function formatExifDetails(photo: Photo) {
-  const { lens, aperture, iso } = photo.exif;
+  const { lens, aperture, shutterSpeed, iso } = photo.exif;
   const aperturePart =
     lens.toLowerCase().includes(aperture.toLowerCase()) ? null : aperture;
-  return [lens, aperturePart, `ISO ${iso ?? "unavailable"}`]
+  return [lens, aperturePart, shutterSpeed || null, `ISO ${iso ?? "unavailable"}`]
     .filter(Boolean)
     .join(" · ");
+}
+
+function formatGpsCoordinates(
+  latitude: number | null | undefined,
+  longitude: number | null | undefined,
+) {
+  if (
+    typeof latitude !== "number" ||
+    typeof longitude !== "number" ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude)
+  ) {
+    return null;
+  }
+  const latDir = latitude >= 0 ? "N" : "S";
+  const lonDir = longitude >= 0 ? "E" : "W";
+  const latLabel = `${Math.abs(latitude).toFixed(4)}° ${latDir}`;
+  const lonLabel = `${Math.abs(longitude).toFixed(4)}° ${lonDir}`;
+  return {
+    label: `${latLabel}, ${lonLabel}`,
+    query: `${latitude},${longitude}`,
+  };
 }
 
 function sanitizeFilename(value: string) {
