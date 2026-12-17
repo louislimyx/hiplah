@@ -2,7 +2,7 @@
 
 **Scope:** End-to-end UX and state-flow redesign for **hiplah Plan** and **hiplah Chapters** (creation, editing, linking, syncing, sharing, and mobile `390px` ergonomics) with **zero loss of functionality** and **zero required database migrations**.
 
-**Status:** Approved on `dev` (Finalized Design Decisions Locked; Pass 1 Implementing)
+**Status:** Implemented on `dev` (Passes 1, 2, and 3 complete; Finalized Design Decisions Applied)
 
 ### Approved Design Decisions
 1. **Stay & Transport default state:** Collapsed by default on both mobile (`390px`) and desktop, displaying a crisp 1-line summary (`Area · Hotel / Stay · Transports`) with an `Edit` toggle (auto-expanding when clicking `Edit` or `Copy from Day N-1`).

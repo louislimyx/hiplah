@@ -16,6 +16,7 @@ import ChapterBuilder, {
   type BuilderSubchapter,
 } from "./ChapterBuilder";
 import type { Plan } from "@/lib/plan-types";
+import type { LinkedPlanDaySummary } from "@/lib/planSync";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl" | "displayUrl">;
@@ -155,14 +156,16 @@ async function BuilderContent({
   if (standalonePlanError) {
     throw new Error(`Unable to load standalone trip plans: ${standalonePlanError.message}`);
   }
-  let linkedPlanDayCount = 0;
+  let linkedPlanDays: LinkedPlanDaySummary[] = [];
   if (linkedTripPlan) {
-    const { count, error } = await supabase
+    const { data: dayRows, error } = await supabase
       .from("trip_plan_days")
-      .select("id", { count: "exact", head: true })
-      .eq("plan_id", linkedTripPlan.id);
-    if (error) throw new Error(`Unable to count trip plan days: ${error.message}`);
-    linkedPlanDayCount = count ?? 0;
+      .select("id, day_number, title, plan_date, linked_subchapter_id, sort_order")
+      .eq("plan_id", linkedTripPlan.id)
+      .order("sort_order", { ascending: true })
+      .order("day_number", { ascending: true });
+    if (error) throw new Error(`Unable to load trip plan days: ${error.message}`);
+    linkedPlanDays = dayRows ?? [];
   }
 
   return (
@@ -183,11 +186,12 @@ async function BuilderContent({
         linkedTripPlan
           ? ({
               ...linkedTripPlan,
-              day_count: linkedPlanDayCount,
+              day_count: linkedPlanDays.length,
               linked_chapter: null,
             } satisfies Plan)
           : null
       }
+      initialLinkedPlanDays={linkedPlanDays}
       standaloneTripPlans={(
         standaloneTripPlans ?? []
       ).map((plan) => ({

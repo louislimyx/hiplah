@@ -36,6 +36,7 @@ export default function PlanAiImportModal(props: CreateProps | ExistingProps) {
   const [dates, setDates] = useState("");
   const [group, setGroup] = useState("");
   const [copied, setCopied] = useState(false);
+  const [showFullPrompt, setShowFullPrompt] = useState(false);
   const [rawText, setRawText] = useState("");
   const [parsed, setParsed] = useState<NormalizedPlanImport | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -229,10 +230,26 @@ export default function PlanAiImportModal(props: CreateProps | ExistingProps) {
               </label>
             </div>
           )}
-          <pre className="plan-ai-import-prompt">{prompt}</pre>
+          <pre
+            className={`plan-ai-import-prompt ${
+              showFullPrompt ? "" : "is-collapsed"
+            }`}
+          >
+            {prompt}
+          </pre>
           <div className="plan-ai-import-prompt-actions">
-            <p>Paste this into ChatGPT, Gemini, or Claude, then copy its JSON reply below.</p>
-            <button type="button" onClick={() => void copyPrompt()}>
+            <button
+              type="button"
+              className="plan-prompt-expand-btn"
+              onClick={() => setShowFullPrompt((current) => !current)}
+            >
+              {showFullPrompt ? "Hide full prompt" : "Show full prompt"}
+            </button>
+            <button
+              type="button"
+              className="plan-prompt-copy-btn"
+              onClick={() => void copyPrompt()}
+            >
               {copied ? "Copied" : "Copy Prompt"}
             </button>
           </div>

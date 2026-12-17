@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   formatDateRange,
   getLocalTodayDateString,
@@ -13,21 +13,24 @@ import {
 } from "@/lib/dates";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import { resolveChapterCover } from "@/lib/data/chapters";
-import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
 import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
   MAX_CHAPTER_TITLE_LENGTH,
+  MAX_PHOTOS_PER_CHAPTER,
 } from "@/lib/quotas";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
+import {
+  computeChapterSyncDiff,
+  type LinkedPlanDaySummary,
+} from "@/lib/planSync";
+import { formatVisibilityLabel } from "@/lib/visibility";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
+import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
 import type { Plan } from "@/lib/plan-types";
-import BrandMark from "@/components/BrandMark";
-import WorkspaceMenu from "@/components/WorkspaceMenu";
-import ProfileMenu from "@/components/ProfileMenu";
 import DuplicateUploadModal, {
   type DuplicateUploadCandidate,
 } from "@/components/DuplicateUploadModal";
@@ -115,6 +118,13 @@ type ChapterDetails = {
   category: string;
 };
 
+type ChapterTab = "photos" | "details";
+
+type PendingChapterNav = {
+  label: string;
+  run: () => void;
+};
+
 export default function ChapterBuilder({
   chapter,
   photos,
@@ -128,6 +138,7 @@ export default function ChapterBuilder({
   profileEmail,
   initialFavoriteCountries,
   initialLinkedTripPlan,
+  initialLinkedPlanDays = [],
   standaloneTripPlans,
 }: {
   chapter: ChapterRow;
@@ -142,19 +153,25 @@ export default function ChapterBuilder({
   profileEmail: string | null;
   initialFavoriteCountries: string[];
   initialLinkedTripPlan: Plan | null;
+  initialLinkedPlanDays?: LinkedPlanDaySummary[];
   standaloneTripPlans: Plan[];
 }) {
   const router = useRouter();
   const draftDateDefaultsApplied = useRef(false);
   const subchapterDateDefaultsApplied = useRef(false);
+  const subchapterSyncPendingRef = useRef(false);
   const initialDetails = toChapterDetails(chapter);
   const [details, setDetails] = useState(initialDetails);
   const [savedDetails, setSavedDetails] = useState(initialDetails);
+  const [activeTab, setActiveTab] = useState<ChapterTab>(
+    draft ? "details" : "photos",
+  );
   const [metadataStatus, setMetadataStatus] = useState<
     "idle" | "saving" | "saved"
   >("idle");
   const [detailsError, setDetailsError] = useState("");
   const [draggedPhotoId, setDraggedPhotoId] = useState<string | null>(null);
+  const [subDraggedPhotoId, setSubDraggedPhotoId] = useState<string | null>(null);
   const [orderedPhotos, setOrderedPhotos] = useState(photos);
   const [parentPhotos, setParentPhotos] = useState(photos);
   const [coverPhotoId, setCoverPhotoId] = useState<string | null>(
@@ -183,9 +200,20 @@ export default function ChapterBuilder({
   const [isDraft, setIsDraft] = useState(draft);
   const [subchapters, setSubchapters] = useState(initialSubchapters);
   const subchaptersRef = useRef(subchapters);
-  const [selectedSubchapterId, setSelectedSubchapterId] = useState<string | null>(
-    initialSection ?? initialSubchapters[0]?.id ?? null,
-  );
+  const [selectedSubchapterId, setSelectedSubchapterId] = useState<string | null>(() => {
+    if (
+      initialSection &&
+      initialSubchapters.some((subchapter) => subchapter.id === initialSection)
+    ) {
+      return initialSection;
+    }
+    if (initialSubchapters.length > 0 && photos.length === 0) {
+      return initialSubchapters[0].id;
+    }
+    return null;
+  });
+  const selectedSubchapterIdRef = useRef(selectedSubchapterId);
+  const [subDetailsExpanded, setSubDetailsExpanded] = useState(false);
   const [subchapterPending, setSubchapterPending] = useState(false);
   const [isCreatingSubchapter, setIsCreatingSubchapter] = useState(false);
   const [subchapterError, setSubchapterError] = useState("");
@@ -196,26 +224,80 @@ export default function ChapterBuilder({
     linkCopied: boolean;
   } | null>(null);
   const [linkedTripPlan, setLinkedTripPlan] = useState(initialLinkedTripPlan);
-  const [planActionOpen, setPlanActionOpen] = useState(false);
+  const [linkedPlanDays, setLinkedPlanDays] = useState<LinkedPlanDaySummary[]>(
+    initialLinkedPlanDays,
+  );
   const [planActionPending, setPlanActionPending] = useState(false);
   const [planActionError, setPlanActionError] = useState("");
   const [existingPlanId, setExistingPlanId] = useState("");
   const [syncingFromPlan, setSyncingFromPlan] = useState(false);
   const [syncFromPlanStatus, setSyncFromPlanStatus] = useState("");
-  const detailsDirty = !chapterDetailsEqual(details, savedDetails);
+  const [pendingNav, setPendingNav] = useState<PendingChapterNav | null>(null);
+  const [savingAllDrafts, setSavingAllDrafts] = useState(false);
+  const detailsDirty = !isDraft && !chapterDetailsEqual(details, savedDetails);
   const selectedSubchapter = subchapters.find(
     (subchapter) => subchapter.id === selectedSubchapterId,
   );
-  const [subchapterDetails, setSubchapterDetails] = useState<ChapterDetails | null>(
-    selectedSubchapter ? toChapterDetails(selectedSubchapter) : null,
+  const [subchapterDetails, setSubchapterDetails] = useState<ChapterDetails | null>(() => {
+    const initialSub =
+      (initialSection
+        ? initialSubchapters.find((sub) => sub.id === initialSection)
+        : null) ??
+      (initialSubchapters.length > 0 && photos.length === 0
+        ? initialSubchapters[0]
+        : null);
+    return initialSub ? toChapterDetails(initialSub) : null;
+  });
+  const savedSubchapterDetails = useMemo(
+    () => (selectedSubchapter ? toChapterDetails(selectedSubchapter) : null),
+    [selectedSubchapter],
   );
+  const subchapterDirty = Boolean(
+    selectedSubchapter &&
+      subchapterDetails &&
+      savedSubchapterDetails &&
+      !chapterDetailsEqual(subchapterDetails, savedSubchapterDetails),
+  );
+  const hasUnsavedChanges = detailsDirty || subchapterDirty;
+  const planDayBySubchapterId = useMemo(() => {
+    const map = new Map<string, LinkedPlanDaySummary>();
+    for (const day of linkedPlanDays) {
+      if (day.linked_subchapter_id) {
+        map.set(day.linked_subchapter_id, day);
+      }
+    }
+    return map;
+  }, [linkedPlanDays]);
+  const syncDiff = useMemo(
+    () =>
+      computeChapterSyncDiff(
+        {
+          title: savedDetails.title,
+          country: savedDetails.country || null,
+          event_date: savedDetails.eventDate || null,
+          end_date: savedDetails.endDate || null,
+        },
+        subchapters.map((sub) => ({
+          id: sub.id,
+          title: sub.title,
+          event_date: sub.event_date,
+          sort_order: sub.sort_order,
+        })),
+        linkedTripPlan,
+        linkedPlanDays,
+      ),
+    [linkedPlanDays, linkedTripPlan, savedDetails, subchapters],
+  );
+  const totalPhotoCount =
+    parentPhotos.length +
+    subchapters.reduce((total, sub) => total + sub.photos.length, 0);
   const [newSubchapterDetails, setNewSubchapterDetails] = useState<ChapterDetails>({
     title: "",
     subtitle: "",
     eventDate: "",
     endDate: "",
     endDateCustomized: false,
-    visibility: chapter.visibility,
+    visibility: chapter.visibility === "profile" ? "shareable" : chapter.visibility,
     allowDownloads: chapter.allow_downloads,
     country: chapter.country ?? "",
     city: "",
@@ -229,6 +311,10 @@ export default function ChapterBuilder({
   useEffect(() => {
     subchaptersRef.current = subchapters;
   }, [subchapters]);
+
+  useEffect(() => {
+    selectedSubchapterIdRef.current = selectedSubchapterId;
+  }, [selectedSubchapterId]);
 
   useEffect(() => {
     const previewUrls = failedPreviewUrls.current;
@@ -390,6 +476,16 @@ export default function ChapterBuilder({
           };
         }),
       );
+      if (subchapterSyncPendingRef.current) {
+        subchapterSyncPendingRef.current = false;
+        const activeId = selectedSubchapterIdRef.current;
+        if (activeId) {
+          const refreshed = initialSubchapters.find((sub) => sub.id === activeId);
+          if (refreshed) {
+            setSubchapterDetails(toChapterDetails(refreshed));
+          }
+        }
+      }
     });
     return () => {
       cancelled = true;
@@ -408,17 +504,38 @@ export default function ChapterBuilder({
     };
   }, []);
 
-  async function saveChapterDetails(nextDetails: ChapterDetails = details) {
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!pendingNav) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !savingAllDrafts) setPendingNav(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [pendingNav, savingAllDrafts]);
+
+  async function saveChapterDetails(
+    nextDetails: ChapterDetails = details,
+  ): Promise<boolean> {
     if (
       (!isDraft && chapterDetailsEqual(nextDetails, savedDetails)) ||
       metadataStatus === "saving"
     ) {
-      return;
+      return true;
     }
     if (!nextDetails.title.trim()) {
       setDetailsError("A chapter title is required.");
       setMetadataStatus("idle");
-      return;
+      return false;
     }
     const dateRange = normalizeDateRange(
       nextDetails.eventDate,
@@ -427,7 +544,7 @@ export default function ChapterBuilder({
     if (dateRange.error) {
       setDetailsError(dateRange.error);
       setMetadataStatus("idle");
-      return;
+      return false;
     }
     setMetadataStatus("saving");
     setDetailsError("");
@@ -439,7 +556,8 @@ export default function ChapterBuilder({
       if (isDraft) {
         setSavedDetails(nextDetails);
         setMetadataStatus("saved");
-        return;
+        setActiveTab("photos");
+        return true;
       }
       const response = await fetch(`/api/dashboard/chapters/${targetChapterId}`, {
         method: "PATCH",
@@ -459,12 +577,50 @@ export default function ChapterBuilder({
       setSavedDetails(updated);
       setMetadataStatus("saved");
       router.refresh();
+      return true;
     } catch (error) {
       setMetadataStatus("idle");
       setDetailsError(
         error instanceof Error ? error.message : "Unable to save chapter details.",
       );
+      return false;
     }
+  }
+
+  async function saveAllDirtyDrafts(): Promise<boolean> {
+    if (!hasUnsavedChanges) return true;
+    setSavingAllDrafts(true);
+    try {
+      if (detailsDirty) {
+        const ok = await saveChapterDetails();
+        if (!ok) return false;
+      }
+      if (subchapterDirty) {
+        const ok = await saveSubchapterDetails();
+        if (!ok) return false;
+      }
+      return true;
+    } finally {
+      setSavingAllDrafts(false);
+    }
+  }
+
+  function discardDirtyDrafts() {
+    setDetails(savedDetails);
+    setDetailsError("");
+    setMetadataStatus("idle");
+    if (selectedSubchapter) {
+      setSubchapterDetails(toChapterDetails(selectedSubchapter));
+    }
+    setSubchapterError("");
+  }
+
+  function guardNavigation(label: string, run: () => void) {
+    if (!hasUnsavedChanges) {
+      run();
+      return;
+    }
+    setPendingNav({ label, run });
   }
 
   async function syncFromLinkedPlan() {
@@ -481,13 +637,38 @@ export default function ChapterBuilder({
         error?: string;
         updatedSubchapters?: number;
         createdSubchapters?: number;
+        plan?: Plan;
+        days?: LinkedPlanDaySummary[];
       };
       if (!response.ok) {
         throw new Error(payload.error ?? "Unable to sync from plan.");
       }
+      if (payload.plan) {
+        setLinkedTripPlan(payload.plan);
+        const syncedMeta: ChapterDetails = {
+          ...savedDetails,
+          title: payload.plan.title,
+          country: payload.plan.country ?? "",
+          eventDate: payload.plan.start_date ?? savedDetails.eventDate,
+          endDate:
+            payload.plan.end_date ??
+            payload.plan.start_date ??
+            savedDetails.endDate,
+        };
+        setDetails(syncedMeta);
+        setSavedDetails(syncedMeta);
+      }
+      if (payload.days) {
+        setLinkedPlanDays(payload.days);
+      }
+      const changed =
+        (payload.updatedSubchapters ?? 0) + (payload.createdSubchapters ?? 0);
       setSyncFromPlanStatus(
-        `Synced from plan: ${payload.updatedSubchapters ?? 0} updated, ${payload.createdSubchapters ?? 0} created.`,
+        changed > 0
+          ? `Synced from plan: ${payload.updatedSubchapters ?? 0} updated, ${payload.createdSubchapters ?? 0} created.`
+          : "Chapter is up to date with your plan.",
       );
+      subchapterSyncPendingRef.current = !subchapterDirty;
       router.refresh();
     } catch (syncError) {
       setActionError(
@@ -1456,27 +1637,74 @@ export default function ChapterBuilder({
       }
   }
 
+  function selectMainSection() {
+    if (!selectedSubchapterId && !isCreatingSubchapter) return;
+    guardNavigation("Main Photos", () => {
+      setSelectedSubchapterId(null);
+      setSubchapterDetails(null);
+      setIsCreatingSubchapter(false);
+      setSubDetailsExpanded(false);
+      setConfirmingSubchapterDelete(false);
+      setSubchapterError("");
+    });
+  }
+
   function selectSubchapter(subchapter: BuilderSubchapter) {
-    setSelectedSubchapterId(subchapter.id);
-    setSubchapterDetails(toChapterDetails(subchapter));
-    setIsCreatingSubchapter(false);
-    setConfirmingSubchapterDelete(false);
+    if (selectedSubchapterId === subchapter.id && !isCreatingSubchapter) return;
+    guardNavigation(subchapter.title, () => {
+      setSelectedSubchapterId(subchapter.id);
+      setSubchapterDetails(toChapterDetails(subchapter));
+      setIsCreatingSubchapter(false);
+      setSubDetailsExpanded(false);
+      setConfirmingSubchapterDelete(false);
+      setSubchapterError("");
+    });
+  }
+
+  function startCreatingSubchapter() {
+    if (isCreatingSubchapter) return;
+    guardNavigation("creating a subchapter", () => {
+      setIsCreatingSubchapter(true);
+      setSubDetailsExpanded(false);
+      setConfirmingSubchapterDelete(false);
+      setSubchapterError("");
+    });
+  }
+
+  function selectTab(nextTab: ChapterTab) {
+    if (nextTab === activeTab) return;
+    guardNavigation(
+      nextTab === "details" ? "Details & Sharing" : "Photos",
+      () => {
+        setActiveTab(nextTab);
+      },
+    );
   }
 
   async function deleteSelectedSubchapter() {
-      if (!selectedSubchapter) return;
+    if (!selectedSubchapter) return;
+    setSubchapterError("");
+    try {
       const response = await fetch(
         `/api/dashboard/chapters/${selectedSubchapter.id}`,
         { method: "DELETE" },
       );
       if (!response.ok) throw new Error(await responseError(response));
-      setSubchapters((current) =>
-        current.filter((item) => item.id !== selectedSubchapter.id),
+      const remaining = subchapters.filter(
+        (item) => item.id !== selectedSubchapter.id,
       );
-      const next = subchapters.find((item) => item.id !== selectedSubchapter.id);
+      const next = remaining[0] ?? null;
+      setSubchapters(remaining);
       setSelectedSubchapterId(next?.id ?? null);
       setSubchapterDetails(next ? toChapterDetails(next) : null);
+      setSubDetailsExpanded(false);
       setConfirmingSubchapterDelete(false);
+    } catch (error) {
+      setSubchapterError(
+        error instanceof Error ? error.message : "Unable to delete subchapter.",
+      );
+      setConfirmingSubchapterDelete(false);
+    }
   }
 
   function updateSelectedSubPhotos(
@@ -1496,15 +1724,19 @@ export default function ChapterBuilder({
     );
   }
 
-  async function saveSubchapterDetails() {
-    if (!selectedSubchapter || !subchapterDetails) return;
+  async function saveSubchapterDetails(): Promise<boolean> {
+    if (!selectedSubchapter || !subchapterDetails) return true;
+    if (!subchapterDetails.title.trim()) {
+      setSubchapterError("A subchapter title is required.");
+      return false;
+    }
     const dateRange = normalizeDateRange(
       subchapterDetails.eventDate,
       subchapterDetails.endDate,
     );
     if (dateRange.error) {
       setSubchapterError(dateRange.error);
-      return;
+      return false;
     }
     setSubchapterError("");
     try {
@@ -1534,10 +1766,13 @@ export default function ChapterBuilder({
         ),
       );
       setSubchapterDetails(toChapterDetails(saved));
+      setMetadataStatus("saved");
+      return true;
     } catch (error) {
       setSubchapterError(
         error instanceof Error ? error.message : "Unable to save subchapter.",
       );
+      return false;
     }
   }
 
@@ -1593,487 +1828,883 @@ export default function ChapterBuilder({
     if (!response.ok) updateSelectedSubPhotos(() => previous);
   }
 
+  function dropSubchapterPhoto(targetPhotoId: string) {
+    if (!selectedSubchapter || !subDraggedPhotoId || subDraggedPhotoId === targetPhotoId) {
+      return;
+    }
+    const fromIndex = selectedSubchapter.photos.findIndex(
+      (photo) => photo.id === subDraggedPhotoId,
+    );
+    const toIndex = selectedSubchapter.photos.findIndex(
+      (photo) => photo.id === targetPhotoId,
+    );
+    if (fromIndex < 0 || toIndex < 0) return;
+    const next = [...selectedSubchapter.photos];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    setSubDraggedPhotoId(null);
+    void reorderSubchapterPhotos(next);
+  }
+
+  const activeSubchapterIndex = selectedSubchapter
+    ? subchapters.findIndex((sub) => sub.id === selectedSubchapter.id)
+    : -1;
+  const activeLinkedPlanDay = selectedSubchapter
+    ? planDayBySubchapterId.get(selectedSubchapter.id) ?? null
+    : null;
+  const unsavedLabel =
+    detailsDirty && subchapterDirty
+      ? "Unsaved chapter and subchapter edits"
+      : subchapterDirty && selectedSubchapter
+        ? `Unsaved edits on ${selectedSubchapter.title}`
+        : "Unsaved chapter details";
+
   return (
-    <main className="builder-shell">
-      <header className="builder-header">
-        <Link className="auth-brand" href="/dashboard" aria-label="Back to dashboard">
-          <BrandMark />
-          <span>hiplah</span>
-        </Link>
-        <div className="builder-header-actions">
-          <Link className="builder-back-link" href="/dashboard">← Dashboard</Link>
-          {!isDraft && (
-            <Link className="builder-view-link" href={`/c/${chapterShareToken}`}>
-              View Chapter
-            </Link>
-          )}
-          <ProfileMenu
-            displayName={profileDisplayName}
-            username={profileUsername}
-            avatarUrl={profileAvatarUrl}
-            email={profileEmail}
-          />
-          <WorkspaceMenu />
-        </div>
-      </header>
+    <main className={`builder-shell ${hasUnsavedChanges ? "plan-shell-has-savebar" : ""}`}>
+      <PlanDashboardHeader
+        displayName={profileDisplayName}
+        username={profileUsername}
+        avatarUrl={profileAvatarUrl}
+        email={profileEmail}
+      />
 
-      <section className="builder-title">
-        {parent && (
-          <Link className="builder-parent-link" href={`/dashboard/chapters/${parent.id}`}>
-            ← Back to {parent.title}
-          </Link>
-        )}
-        <p className="chapter-kicker">Chapter builder</p>
-        <input
-          className="instant-title-input main-chapter-title-input"
-          aria-label="Chapter title"
-          value={details.title}
-          maxLength={MAX_CHAPTER_TITLE_LENGTH}
-          onChange={(event) => {
-            setDetails((current) => ({ ...current, title: event.target.value }));
-            setMetadataStatus("idle");
-          }}
-          placeholder="Add a caption..."
-          autoFocus={isDraft}
-        />
-        <ChapterLengthCounter
-          length={details.title.length}
-          max={MAX_CHAPTER_TITLE_LENGTH}
-        />
-        <input
-          className="instant-subtitle-input"
-          aria-label="Chapter subtitle"
-          value={details.subtitle}
-          maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
-          onChange={(event) => {
-            setDetails((current) => ({ ...current, subtitle: event.target.value }));
-            setMetadataStatus("idle");
-          }}
-          placeholder="Set the scene..."
-        />
-        <ChapterLengthCounter
-          length={details.subtitle.length}
-          max={MAX_CHAPTER_SUBTITLE_LENGTH}
-        />
-      </section>
-
-      <div className="builder-detail-actions">
-        {!isDraft && (
-          linkedTripPlan ? (
-            <>
-              <Link
-                className="builder-plan-action"
-                href={`/dashboard/plans/${linkedTripPlan.id}`}
-              >
-                Chapter Plan ({linkedTripPlan.day_count ?? 0} days)
-              </Link>
-              {!chapter.parent_chapter_id && (
-                <button
-                  className="builder-sync-plan-action"
-                  type="button"
-                  disabled={syncingFromPlan}
-                  onClick={() => void syncFromLinkedPlan()}
-                >
-                  {syncingFromPlan ? "Syncing..." : "Sync from Plan"}
-                </button>
-              )}
-            </>
-          ) : (
-            <button
-              className="builder-plan-action"
-              type="button"
-              onClick={() => setPlanActionOpen(true)}
-            >
-              Chapter Plan
-            </button>
-          )
-        )}
-        {!isDraft && (
+      <section className="plan-workspace-bar chapter-workspace-bar" aria-label="Chapter workspace header">
+        <div className="plan-workspace-bar-left">
           <button
             type="button"
-            onMouseEnter={() => void loadShareQrModal()}
-            onFocus={() => void loadShareQrModal()}
+            className="plan-back-button"
             onClick={() =>
-              void copyAndOpenQr(
-                `${window.location.origin}/c/${chapterShareToken}`,
-                details.title.trim() || chapter.title,
+              guardNavigation("Chapters", () =>
+                router.push(parent ? `/dashboard/chapters/${parent.id}` : "/dashboard"),
               )
             }
           >
-            Copy Link
+            {parent ? `← Back to ${parent.title}` : "← Chapters"}
           </button>
-        )}
-      </div>
-      {syncFromPlanStatus && (
-        <p className="builder-plan-sync-status" role="status">
-          {syncFromPlanStatus}
-        </p>
-      )}
-      {planActionOpen && (
-        <section className="builder-plan-popover" aria-label="Link a plan">
-          <div>
-            <p className="chapter-kicker">CHAPTER PLAN</p>
-            <h2>Plan this chapter</h2>
-            <button
-              className="builder-plan-close"
-              type="button"
-              aria-label="Close chapter plan options"
-              onClick={() => setPlanActionOpen(false)}
-            >
-              Close
-            </button>
+          <div className="plan-workspace-identity">
+            <h1>
+              {details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
+            </h1>
+            <p>
+              {[
+                details.country || null,
+                formatDateRange(details.eventDate, details.endDate, "Undated"),
+                formatVisibilityLabel(details.visibility),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
-          <button
-            className="builder-plan-create"
-            type="button"
-            disabled={planActionPending}
-            onClick={() =>
-              void createOrLinkPlan({
-                title: details.title.trim() || chapter.title,
-                country: details.country,
-                start_date: details.eventDate,
-                end_date: details.endDate,
-                chapterId: chapter.id,
-              })
-            }
-          >
-            {planActionPending ? "Working..." : "Create linked plan"}
-          </button>
-          <p>Uses the chapter title, country, and dates.</p>
-          {standaloneTripPlans.length > 0 && (
-            <div className="builder-plan-existing">
-              <label>
-                <span>Link existing plan</span>
-                <select
-                  value={existingPlanId}
-                  onChange={(event) => setExistingPlanId(event.target.value)}
-                >
-                  <option value="">Choose a standalone plan</option>
-                  {standaloneTripPlans.map((plan) => (
-                    <option value={plan.id} key={plan.id}>{plan.title}</option>
-                  ))}
-                </select>
-              </label>
+        </div>
+        <div className="plan-workspace-bar-right">
+          {!isDraft && (
+            <span
+              className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              {savingAllDrafts || metadataStatus === "saving"
+                ? "Saving..."
+                : hasUnsavedChanges
+                  ? "Unsaved"
+                  : "Saved"}
+            </span>
+          )}
+          {!isDraft && linkedTripPlan && !chapter.parent_chapter_id && (
+            syncDiff.needsSync ? (
               <button
                 type="button"
-                disabled={!existingPlanId || planActionPending}
-                onClick={() =>
-                  void createOrLinkPlan({ chapterId: chapter.id }, existingPlanId)
-                }
+                className="plan-sync-pill is-needed"
+                disabled={syncingFromPlan}
+                title={syncDiff.summary}
+                onClick={() => void syncFromLinkedPlan()}
               >
-                Link Plan
+                {syncingFromPlan ? "Syncing..." : "Sync needed"}
               </button>
-            </div>
+            ) : (
+              <span className="plan-sync-pill is-synced" title={syncDiff.summary}>
+                In sync
+              </span>
+            )
           )}
-          {planActionError && <p className="chapter-details-error">{planActionError}</p>}
-        </section>
-      )}
-
-      <section className="draft-metadata-strip" aria-label="Chapter metadata">
-          <CountrySelect
-            value={details.country}
-            initialFavoriteCountries={initialFavoriteCountries}
-            onChange={(country) => {
-              setDetails((current) => ({ ...current, country }));
-              setMetadataStatus("idle");
-            }}
-          />
-          <label>
-            Category
-            <select
-              value={details.category}
-              onChange={(event) =>
-                {
-                  setDetails((current) => ({
-                    ...current,
-                    category: event.target.value,
-                  }));
-                  setMetadataStatus("idle");
-                }
-              }
-            >
-              <option value="">Not set</option>
-              {CHAPTER_CATEGORIES.map((category) => (
-                <option value={category} key={category}>{category}</option>
-              ))}
-            </select>
-          </label>
-          <DateRangeSelect
-            startDate={details.eventDate}
-            endDate={details.endDate}
-            onChange={(eventDate, endDate) => {
-              setDetails((current) => ({
-                ...current,
-                eventDate,
-                endDate,
-                endDateCustomized: endDate !== eventDate,
-              }));
-              setDetailsError("");
-              setMetadataStatus("idle");
-            }}
-          />
-          <label>
-            Visibility
-            <select
-              value={details.visibility}
-              onChange={(event) =>
-                {
-                  setDetails((current) => ({
-                    ...current,
-                    visibility: event.target.value as ChapterDetails["visibility"],
-                  }));
-                  setMetadataStatus("idle");
-                }
-              }
-            >
-              <option value="private">Private</option>
-              <option value="shareable">Link-only</option>
-              <option value="profile">On Profile</option>
-            </select>
-          </label>
-          <label>
-            Downloads
-            <select
-              value={String(details.allowDownloads)}
-              onChange={(event) => {
-                setDetails((current) => ({
-                  ...current,
-                  allowDownloads: event.target.value === "true",
-                }));
-                setMetadataStatus("idle");
-              }}
-            >
-              <option value="true">Everyone</option>
-              <option value="false">Only me</option>
-            </select>
-          </label>
-          <div className="chapter-metadata-actions">
-            <span aria-live="polite">
-              {metadataStatus === "saved" && !detailsDirty ? "Saved" : ""}
-            </span>
+          {!isDraft && linkedTripPlan && (
             <button
               type="button"
-              disabled={
-                metadataStatus === "saving" || (!isDraft && !detailsDirty)
+              className="plan-view-link-button"
+              onClick={() =>
+                guardNavigation("Plan", () =>
+                  router.push(`/dashboard/plans/${linkedTripPlan.id}`),
+                )
               }
-              onClick={() => void saveChapterDetails()}
             >
-              {metadataStatus === "saving"
-                ? "Saving..."
-                : isDraft
-                  ? "Create Chapter"
-                  : "Save Changes"}
+              Plan ↗
             </button>
-          </div>
-        </section>
-        {details.visibility === "profile" && !profileUsername && (
-          <p className="chapter-profile-visibility-note">
-            Set a username in{" "}
-            <Link href="/dashboard/profile">Profile Settings</Link> so this chapter
-            appears on your profile.
-          </p>
-        )}
-        {detailsError && <p className="chapter-details-error" role="alert">{detailsError}</p>}
-
-      <section className="main-chapter-zone" aria-labelledby="main-chapter-photos-title">
-        <h2 className="visually-hidden" id="main-chapter-photos-title">Main chapter photos</h2>
-        <ParentPhotoWorkspace
-          targetChapterId={chapterId}
-          title={details.title}
-          photos={parentPhotos}
-          uploads={parentUploads}
-          failedUploads={failedUploads.filter(
-            (upload) => upload.targetChapterId === chapterId,
           )}
-          compact={subchapters.length > 0}
-          actionError={actionError}
-          coverPhotoId={coverPhotoId}
-          reordering={reordering}
-          sorting={sortingPhotos || parentUploads.length > 0}
-          sortStatus={photoSortStatus}
-          draggedPhotoId={draggedPhotoId}
-          onFiles={addFiles}
-          onDragPhoto={setDraggedPhotoId}
-          onDropPhoto={dropPhoto}
-          onSaveCaption={saveCaption}
-          onMove={movePhoto}
-          onSetCover={setCover}
-          onDelete={removePhoto}
-          onSort={() => void sortPhotosByTakenTime("parent")}
-          onRetryFailed={(upload) => void retryFailedUploads([upload])}
-          onRetryAllFailed={(items) => void retryFailedUploads(items)}
-          onDismissFailed={dismissFailedUpload}
-          onClearFailed={() => clearFailedUploads(chapterId)}
-        />
-      </section>
-
-      <section className="subchapters-zone" aria-labelledby="subchapters-heading-zone">
-        <div className="subchapters-zone-heading">
-          <h2 id="subchapters-heading-zone">
-            Subchapters
-            {subchapters.length === 0 && <InfoTooltip align="left" />}
-          </h2>
-          {subchapters.length === 0 && (
-            <button type="button" onClick={() => setIsCreatingSubchapter(true)}>+ Add subchapter</button>
-          )}
-        </div>
-      <div className={`builder-workspace ${subchapters.length ? "builder-workspace-split" : ""}`}>
-      {!chapter.parent_chapter_id && subchapters.length > 0 && (
-        <aside className="builder-subchapters" aria-labelledby="subchapters-title">
-          <div className="builder-subchapters-heading">
-            <div>
-              <p className="chapter-kicker">Chapter structure</p>
-              <h2 id="subchapters-title">
-                Subchapters <InfoTooltip align="left" />
-              </h2>
-            </div>
-            <span>
-              {subchapters.length}{" "}
-              {subchapters.length === 1 ? "subchapter" : "subchapters"}
-            </span>
-          </div>
-          {subchapterError && <p className="builder-error" role="alert">{subchapterError}</p>}
-          <div className="subchapter-list">
-            {subchapters.map((subchapter, index) => (
-              <article
-                className={`subchapter-card ${selectedSubchapterId === subchapter.id ? "subchapter-card-active" : ""}`}
-                key={subchapter.id}
-                onClick={() => selectSubchapter(subchapter)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    selectSubchapter(subchapter);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-              >
-                <span className="subchapter-copy">
-                  <strong>{subchapter.title}</strong>
-                  {subchapter.city && <small>{subchapter.city}</small>}
-                  <small>{subchapter.photoCount} {subchapter.photoCount === 1 ? "photo" : "photos"}</small>
-                </span>
-                <span className="subchapter-order">
-                  <button
-                    type="button"
-                    disabled={index === 0}
-                    onClick={() => moveSubchapter(subchapter.id, "up")}
-                    aria-label={`Move ${subchapter.title} up`}
-                  >↑</button>
-                  <button
-                    type="button"
-                    disabled={index === subchapters.length - 1}
-                    onClick={() => moveSubchapter(subchapter.id, "down")}
-                    aria-label={`Move ${subchapter.title} down`}
-                  >↓</button>
-                </span>
-              </article>
-            ))}
-          </div>
-          <div className="subchapter-add-control">
+          {!isDraft && (
             <button
               type="button"
-              className="subchapter-add-button"
-              onClick={() => setIsCreatingSubchapter((current) => !current)}
-            >
-              {isCreatingSubchapter ? "Close" : "+ Add subchapter"}
-            </button>
-          </div>
-        </aside>
-      )}
-
-      <div className="builder-canvas">
-      {isCreatingSubchapter && (
-        <EditorialSubchapterForm
-          details={newSubchapterDetails}
-          onChange={setNewSubchapterDetails}
-          pending={subchapterPending}
-          onSubmit={createSubchapter}
-          onCancel={() => setIsCreatingSubchapter(false)}
-        />
-      )}
-      {!isCreatingSubchapter && selectedSubchapter && subchapterDetails && (
-        <div className="active-section-bar">
-          <div>
-            <strong>{selectedSubchapter.title}</strong>
-            <span>{[
-              selectedSubchapter.city,
-              selectedSubchapter.category,
-              formatDateRange(
-                selectedSubchapter.event_date,
-                selectedSubchapter.end_date,
-                "",
-              ),
-            ].filter(Boolean).join(" · ")}</span>
-          </div>
-          <div className="active-section-actions">
-            <button
-              type="button"
+              className="plan-view-link-button"
               onMouseEnter={() => void loadShareQrModal()}
               onFocus={() => void loadShareQrModal()}
               onClick={() =>
                 void copyAndOpenQr(
-                  `${window.location.origin}/c/${selectedSubchapter.share_token}`,
-                  selectedSubchapter.title,
+                  `${window.location.origin}/c/${chapterShareToken}`,
+                  details.title.trim() || chapter.title,
                 )
               }
             >
-              Copy Link
+              Share
             </button>
-            {!confirmingSubchapterDelete ? (
-              <button type="button" onClick={() => setConfirmingSubchapterDelete(true)}>
-                Delete
-              </button>
-            ) : (
-              <>
-                <button type="button" onClick={() => void deleteSelectedSubchapter()}>
-                  Confirm Delete
-                </button>
-                <button type="button" onClick={() => setConfirmingSubchapterDelete(false)}>
-                  Cancel
-                </button>
-              </>
+          )}
+          {!isDraft && (
+            <button
+              type="button"
+              className="plan-view-link-button chapter-view-primary-button"
+              onClick={() =>
+                guardNavigation("View Chapter", () =>
+                  router.push(`/c/${chapterShareToken}`),
+                )
+              }
+            >
+              View Chapter
+            </button>
+          )}
+        </div>
+      </section>
+
+      <nav className="plan-workspace-tabs" aria-label="Chapter editor sections">
+        <div className="plan-workspace-tab-list" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "photos"}
+            className={activeTab === "photos" ? "is-active" : ""}
+            onClick={() => selectTab("photos")}
+          >
+            Photos
+            <small>{totalPhotoCount}</small>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "details"}
+            className={activeTab === "details" ? "is-active" : ""}
+            onClick={() => selectTab("details")}
+          >
+            Details &amp; Sharing
+            {(detailsDirty || syncDiff.needsSync) && (
+              <i className="plan-tab-dot" aria-hidden="true" />
             )}
+          </button>
+        </div>
+      </nav>
+
+      {syncFromPlanStatus && (
+        <p className="plan-sync-status plan-workspace-sync-banner" role="status">
+          {syncFromPlanStatus}
+        </p>
+      )}
+      {detailsError && (
+        <p className="chapter-details-error" role="alert">
+          {detailsError}
+        </p>
+      )}
+      {subchapterError && (
+        <p className="chapter-details-error" role="alert">
+          {subchapterError}
+        </p>
+      )}
+
+      {activeTab === "photos" && (
+        <section className="chapter-photos-tab" aria-label="Chapter photos and subchapters">
+          <nav className="chapter-section-switcher" aria-label="Chapter sections">
+            <button
+              type="button"
+              className={!selectedSubchapterId && !isCreatingSubchapter ? "is-active" : ""}
+              aria-current={!selectedSubchapterId && !isCreatingSubchapter ? "page" : undefined}
+              onClick={selectMainSection}
+            >
+              <strong>Main</strong>
+              <span>{parentPhotos.length}</span>
+            </button>
+            {!chapter.parent_chapter_id &&
+              subchapters.map((subchapter) => {
+                const linkedDay = planDayBySubchapterId.get(subchapter.id);
+                const isActive =
+                  selectedSubchapterId === subchapter.id && !isCreatingSubchapter;
+                return (
+                  <button
+                    type="button"
+                    key={subchapter.id}
+                    className={isActive ? "is-active" : ""}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => selectSubchapter(subchapter)}
+                  >
+                    <strong>
+                      {linkedDay ? `D${linkedDay.day_number} · ` : ""}
+                      {subchapter.title}
+                    </strong>
+                    <span>{subchapter.photoCount}</span>
+                  </button>
+                );
+              })}
+            {!chapter.parent_chapter_id && (
+              <button
+                type="button"
+                className={`chapter-add-section-pill ${isCreatingSubchapter ? "is-active" : ""}`}
+                onClick={startCreatingSubchapter}
+              >
+                + Subchapter
+              </button>
+            )}
+          </nav>
+
+          {isCreatingSubchapter ? (
+            <EditorialSubchapterForm
+              details={newSubchapterDetails}
+              onChange={setNewSubchapterDetails}
+              pending={subchapterPending}
+              onSubmit={createSubchapter}
+              onCancel={() => setIsCreatingSubchapter(false)}
+            />
+          ) : selectedSubchapter && subchapterDetails ? (
+            <div className="chapter-active-section">
+              <div className="chapter-section-bar">
+                <div className="chapter-section-bar-copy">
+                  <p className="chapter-kicker">
+                    {activeLinkedPlanDay
+                      ? `PLAN DAY ${activeLinkedPlanDay.day_number} · SUBCHAPTER`
+                      : "SUBCHAPTER"}
+                  </p>
+                  <h2>{subchapterDetails.title.trim() || selectedSubchapter.title}</h2>
+                  <span>
+                    {[
+                      subchapterDetails.city || null,
+                      subchapterDetails.category || null,
+                      formatDateRange(
+                        subchapterDetails.eventDate,
+                        subchapterDetails.endDate,
+                        "",
+                      ),
+                      `${selectedSubchapter.photos.length} / ${MAX_PHOTOS_PER_CHAPTER} photos`,
+                      formatVisibilityLabel(subchapterDetails.visibility),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </div>
+                <div className="chapter-section-bar-actions">
+                  {linkedTripPlan && activeLinkedPlanDay && (
+                    <button
+                      type="button"
+                      className="plan-linked-pill is-pending"
+                      onClick={() =>
+                        guardNavigation(`Plan Day ${activeLinkedPlanDay.day_number}`, () =>
+                          router.push(
+                            `/dashboard/plans/${linkedTripPlan.id}?day=${activeLinkedPlanDay.id}`,
+                          ),
+                        )
+                      }
+                    >
+                      Plan Day {activeLinkedPlanDay.day_number} ↗
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="plan-stay-toggle-button"
+                    onMouseEnter={() => void loadShareQrModal()}
+                    onFocus={() => void loadShareQrModal()}
+                    onClick={() =>
+                      void copyAndOpenQr(
+                        `${window.location.origin}/c/${selectedSubchapter.share_token}`,
+                        selectedSubchapter.title,
+                      )
+                    }
+                  >
+                    Copy Link
+                  </button>
+                  <button
+                    type="button"
+                    className="plan-stay-toggle-button"
+                    aria-expanded={subDetailsExpanded}
+                    onClick={() => setSubDetailsExpanded((current) => !current)}
+                  >
+                    {subDetailsExpanded ? "Done" : "Edit details"}
+                    <svg
+                      className={subDetailsExpanded ? "is-expanded" : ""}
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                    >
+                      <path d="m4 6 4 4 4-4" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              {subDetailsExpanded && (
+                <section className="chapter-subdetails-panel" aria-label="Subchapter details">
+                  <SubchapterDetailsForm
+                    details={subchapterDetails}
+                    onChange={setSubchapterDetails}
+                  />
+                  <div className="chapter-subdetails-footer">
+                    <div className="chapter-subdetails-reorder">
+                      <button
+                        type="button"
+                        disabled={activeSubchapterIndex <= 0}
+                        onClick={() =>
+                          void moveSubchapter(selectedSubchapter.id, "up")
+                        }
+                      >
+                        ← Move earlier
+                      </button>
+                      <button
+                        type="button"
+                        disabled={
+                          activeSubchapterIndex < 0 ||
+                          activeSubchapterIndex >= subchapters.length - 1
+                        }
+                        onClick={() =>
+                          void moveSubchapter(selectedSubchapter.id, "down")
+                        }
+                      >
+                        Move later →
+                      </button>
+                    </div>
+                    {!confirmingSubchapterDelete ? (
+                      <button
+                        type="button"
+                        className="plan-danger-button"
+                        onClick={() => setConfirmingSubchapterDelete(true)}
+                      >
+                        Delete Subchapter
+                      </button>
+                    ) : (
+                      <div className="plan-inline-confirm plan-inline-confirm-danger">
+                        <span>
+                          Delete {selectedSubchapter.title} and all{" "}
+                          {selectedSubchapter.photos.length}{" "}
+                          {selectedSubchapter.photos.length === 1 ? "photo" : "photos"}?
+                        </span>
+                        <div className="plan-inline-confirm-actions">
+                          <button
+                            type="button"
+                            className="plan-confirm-delete-btn"
+                            onClick={() => void deleteSelectedSubchapter()}
+                          >
+                            Delete Subchapter
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingSubchapterDelete(false)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              <SubchapterPhotoWorkspace
+                targetChapterId={selectedSubchapter.id}
+                title={subchapterDetails.title.trim() || selectedSubchapter.title}
+                photos={selectedSubchapter.photos}
+                uploads={subchapterUploads[selectedSubchapter.id] ?? []}
+                failedUploads={failedUploads.filter(
+                  (upload) => upload.targetChapterId === selectedSubchapter.id,
+                )}
+                sorting={
+                  sortingPhotos ||
+                  (subchapterUploads[selectedSubchapter.id]?.length ?? 0) > 0
+                }
+                sortStatus={photoSortStatus}
+                draggedPhotoId={subDraggedPhotoId}
+                onDragPhoto={setSubDraggedPhotoId}
+                onDropPhoto={dropSubchapterPhoto}
+                onFiles={addFiles}
+                onSaveCaption={(photoId, caption) =>
+                  mutateSubchapterPhoto("caption", photoId, caption)
+                }
+                onSetCover={(photoId) => mutateSubchapterPhoto("cover", photoId)}
+                onDelete={(photoId) => mutateSubchapterPhoto("delete", photoId)}
+                onReorder={reorderSubchapterPhotos}
+                onSort={() => void sortPhotosByTakenTime("subchapter")}
+                onRetryFailed={(upload) => void retryFailedUploads([upload])}
+                onRetryAllFailed={(items) => void retryFailedUploads(items)}
+                onDismissFailed={dismissFailedUpload}
+                onClearFailed={() => clearFailedUploads(selectedSubchapter.id)}
+              />
+            </div>
+          ) : (
+            <div className="chapter-active-section">
+              <div className="chapter-section-bar">
+                <div className="chapter-section-bar-copy">
+                  <p className="chapter-kicker">MAIN CHAPTER</p>
+                  <h2>
+                    Main Photos <InfoTooltip align="left" />
+                  </h2>
+                  <span>
+                    {parentPhotos.length} / {MAX_PHOTOS_PER_CHAPTER} photos
+                  </span>
+                </div>
+              </div>
+              <ParentPhotoWorkspace
+                targetChapterId={chapterId}
+                title={details.title || "your chapter"}
+                photos={parentPhotos}
+                uploads={parentUploads}
+                failedUploads={failedUploads.filter(
+                  (upload) => upload.targetChapterId === chapterId,
+                )}
+                compact={false}
+                actionError={actionError}
+                coverPhotoId={coverPhotoId}
+                reordering={reordering}
+                sorting={sortingPhotos || parentUploads.length > 0}
+                sortStatus={photoSortStatus}
+                draggedPhotoId={draggedPhotoId}
+                onFiles={addFiles}
+                onDragPhoto={setDraggedPhotoId}
+                onDropPhoto={dropPhoto}
+                onSaveCaption={saveCaption}
+                onMove={movePhoto}
+                onSetCover={setCover}
+                onDelete={removePhoto}
+                onSort={() => void sortPhotosByTakenTime("parent")}
+                onRetryFailed={(upload) => void retryFailedUploads([upload])}
+                onRetryAllFailed={(items) => void retryFailedUploads(items)}
+                onDismissFailed={dismissFailedUpload}
+                onClearFailed={() => clearFailedUploads(chapterId)}
+              />
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === "details" && (
+        <div className="plan-settings-stack">
+          <section className="plan-settings-card" aria-labelledby="chapter-details-heading">
+            <div className="plan-settings-card-head">
+              <p className="plan-kicker">CHAPTER DETAILS</p>
+              <h2 id="chapter-details-heading">Title, scene, and dates</h2>
+            </div>
+            <label className="plan-field">
+              <span>Chapter title</span>
+              <input
+                type="text"
+                value={details.title}
+                maxLength={MAX_CHAPTER_TITLE_LENGTH}
+                onChange={(event) => {
+                  setDetails((current) => ({ ...current, title: event.target.value }));
+                  setMetadataStatus("idle");
+                }}
+                placeholder="Name this chapter..."
+                autoFocus={isDraft}
+              />
+              <ChapterLengthCounter
+                length={details.title.length}
+                max={MAX_CHAPTER_TITLE_LENGTH}
+              />
+            </label>
+            <label className="plan-field">
+              <span>Subtitle</span>
+              <input
+                type="text"
+                value={details.subtitle}
+                maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
+                onChange={(event) => {
+                  setDetails((current) => ({ ...current, subtitle: event.target.value }));
+                  setMetadataStatus("idle");
+                }}
+                placeholder="Set the scene..."
+              />
+              <ChapterLengthCounter
+                length={details.subtitle.length}
+                max={MAX_CHAPTER_SUBTITLE_LENGTH}
+              />
+            </label>
+            <div className="chapter-settings-meta-grid">
+              <CountrySelect
+                value={details.country}
+                initialFavoriteCountries={initialFavoriteCountries}
+                onChange={(country) => {
+                  setDetails((current) => ({ ...current, country }));
+                  setMetadataStatus("idle");
+                }}
+              />
+              <label className="plan-field plan-visibility-select">
+                <span>Category</span>
+                <select
+                  value={details.category}
+                  onChange={(event) => {
+                    setDetails((current) => ({
+                      ...current,
+                      category: event.target.value,
+                    }));
+                    setMetadataStatus("idle");
+                  }}
+                >
+                  <option value="">Not set</option>
+                  {CHAPTER_CATEGORIES.map((category) => (
+                    <option value={category} key={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <DateRangeSelect
+                startDate={details.eventDate}
+                endDate={details.endDate}
+                onChange={(eventDate, endDate) => {
+                  setDetails((current) => ({
+                    ...current,
+                    eventDate,
+                    endDate,
+                    endDateCustomized: endDate !== eventDate,
+                  }));
+                  setDetailsError("");
+                  setMetadataStatus("idle");
+                }}
+              />
+            </div>
+            {isDraft && (
+              <div className="chapter-draft-create-row">
+                <button
+                  type="button"
+                  className="plan-primary-button"
+                  disabled={metadataStatus === "saving"}
+                  onClick={() => void saveChapterDetails()}
+                >
+                  {metadataStatus === "saving" ? "Creating..." : "Create Chapter"}
+                </button>
+              </div>
+            )}
+          </section>
+
+          <section className="plan-settings-card" aria-labelledby="chapter-sharing-heading">
+            <div className="plan-settings-card-head">
+              <p className="plan-kicker">SHARING &amp; DOWNLOADS</p>
+              <h2 id="chapter-sharing-heading">Visibility and access</h2>
+            </div>
+            <div className="plan-settings-meta-grid">
+              <label className="plan-field plan-visibility-select">
+                <span>Visibility</span>
+                <select
+                  value={details.visibility}
+                  onChange={(event) => {
+                    setDetails((current) => ({
+                      ...current,
+                      visibility: event.target.value as ChapterDetails["visibility"],
+                    }));
+                    setMetadataStatus("idle");
+                  }}
+                >
+                  <option value="private">Private</option>
+                  <option value="shareable">Link-only</option>
+                  <option value="profile">On Profile</option>
+                </select>
+              </label>
+              <label className="plan-field plan-visibility-select">
+                <span>Downloads</span>
+                <select
+                  value={String(details.allowDownloads)}
+                  onChange={(event) => {
+                    setDetails((current) => ({
+                      ...current,
+                      allowDownloads: event.target.value === "true",
+                    }));
+                    setMetadataStatus("idle");
+                  }}
+                >
+                  <option value="true">Everyone</option>
+                  <option value="false">Only me</option>
+                </select>
+              </label>
+            </div>
+            {details.visibility === "profile" && !profileUsername && (
+              <p className="chapter-profile-visibility-note">
+                Set a username in{" "}
+                <Link href="/dashboard/profile">Profile Settings</Link> so this
+                chapter appears on your profile.
+              </p>
+            )}
+            {!isDraft && (
+              <div className="chapter-share-card-row">
+                <button
+                  type="button"
+                  className="plan-quiet-button"
+                  onMouseEnter={() => void loadShareQrModal()}
+                  onFocus={() => void loadShareQrModal()}
+                  onClick={() =>
+                    void copyAndOpenQr(
+                      `${window.location.origin}/c/${chapterShareToken}`,
+                      details.title.trim() || chapter.title,
+                    )
+                  }
+                >
+                  Copy Link &amp; QR Card
+                </button>
+              </div>
+            )}
+          </section>
+
+          {!isDraft && !chapter.parent_chapter_id && (
+            <section className="plan-settings-card" aria-labelledby="chapter-plan-heading">
+              <div className="plan-settings-card-head">
+                <p className="plan-kicker">HIPLAH PLAN</p>
+                <h2 id="chapter-plan-heading">Connected itinerary</h2>
+              </div>
+              {linkedTripPlan ? (
+                <div className="plan-linked-chapter-panel">
+                  <div className="plan-linked-chapter-row">
+                    <div>
+                      <span className="plan-link-label">Linked Plan</span>
+                      <strong>
+                        {linkedTripPlan.title} ({linkedPlanDays.length}{" "}
+                        {linkedPlanDays.length === 1 ? "day" : "days"})
+                      </strong>
+                      <p className="plan-sync-diff-copy">{syncDiff.summary}</p>
+                    </div>
+                    <div className="plan-link-actions">
+                      <Link href={`/dashboard/plans/${linkedTripPlan.id}`}>
+                        Open Plan
+                      </Link>
+                      <button
+                        type="button"
+                        className="plan-sync-button"
+                        disabled={syncingFromPlan}
+                        onClick={() => void syncFromLinkedPlan()}
+                      >
+                        {syncingFromPlan ? "Syncing..." : "Sync from Plan"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="plan-standalone-chapter-panel">
+                  <p>
+                    No plan linked yet. Create a plan using this chapter&apos;s
+                    title, country, and dates, or connect an existing standalone
+                    plan.
+                  </p>
+                  <div className="plan-link-actions">
+                    <button
+                      type="button"
+                      className="plan-primary-button"
+                      disabled={planActionPending}
+                      onClick={() =>
+                        void createOrLinkPlan({
+                          title: details.title.trim() || chapter.title,
+                          country: details.country,
+                          start_date: details.eventDate,
+                          end_date: details.endDate,
+                          chapterId: chapter.id,
+                        })
+                      }
+                    >
+                      {planActionPending ? "Working..." : "Create Linked Plan"}
+                    </button>
+                  </div>
+                  {standaloneTripPlans.length > 0 && (
+                    <div className="chapter-link-existing-plan">
+                      <label className="plan-field plan-visibility-select">
+                        <span>Or link an existing standalone plan</span>
+                        <select
+                          value={existingPlanId}
+                          onChange={(event) => setExistingPlanId(event.target.value)}
+                        >
+                          <option value="">Choose a standalone plan</option>
+                          {standaloneTripPlans.map((plan) => (
+                            <option value={plan.id} key={plan.id}>
+                              {plan.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        className="plan-quiet-button"
+                        disabled={!existingPlanId || planActionPending}
+                        onClick={() =>
+                          void createOrLinkPlan(
+                            { chapterId: chapter.id },
+                            existingPlanId,
+                          )
+                        }
+                      >
+                        Link Plan
+                      </button>
+                    </div>
+                  )}
+                  {planActionError && (
+                    <p className="chapter-details-error">{planActionError}</p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {!isDraft && (
+            <section
+              className="plan-settings-card plan-settings-tools-card"
+              aria-labelledby="chapter-danger-heading"
+            >
+              <div className="plan-settings-card-head">
+                <p className="plan-kicker">DANGER ZONE</p>
+                <h2 id="chapter-danger-heading">Delete chapter</h2>
+              </div>
+              <p className="plan-sync-diff-copy">
+                Removes this chapter, its subchapters, and all stored photo
+                versions permanently.
+              </p>
+              {!confirmingChapterDelete ? (
+                <div>
+                  <button
+                    type="button"
+                    className="plan-danger-button"
+                    onClick={() => setConfirmingChapterDelete(true)}
+                  >
+                    Delete Chapter
+                  </button>
+                </div>
+              ) : (
+                <div className="plan-inline-confirm plan-inline-confirm-danger">
+                  <span>
+                    Permanently delete {details.title.trim() || chapter.title}{" "}
+                    and all {totalPhotoCount}{" "}
+                    {totalPhotoCount === 1 ? "photo" : "photos"}?
+                  </span>
+                  <div className="plan-inline-confirm-actions">
+                    <button
+                      type="button"
+                      className="plan-confirm-delete-btn"
+                      disabled={deletingChapter}
+                      onClick={deleteChapter}
+                    >
+                      {deletingChapter
+                        ? "Deleting..."
+                        : "Delete chapter & all photos"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingChapter}
+                      onClick={() => setConfirmingChapterDelete(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
+
+      {hasUnsavedChanges && (
+        <div
+          className="plan-sticky-save-bar"
+          role="region"
+          aria-label="Unsaved changes"
+        >
+          <span>{unsavedLabel}</span>
+          <div className="plan-sticky-save-actions">
+            <button
+              type="button"
+              disabled={savingAllDrafts || metadataStatus === "saving"}
+              onClick={discardDirtyDrafts}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="plan-primary-button"
+              disabled={savingAllDrafts || metadataStatus === "saving"}
+              onClick={() => void saveAllDirtyDrafts()}
+            >
+              {savingAllDrafts || metadataStatus === "saving"
+                ? "Saving..."
+                : "Save Changes"}
+            </button>
           </div>
         </div>
       )}
-      {!isCreatingSubchapter && selectedSubchapter && subchapterDetails && (
-        <SubchapterEditor
-          details={subchapterDetails}
-          onChange={setSubchapterDetails}
-          onSave={() => void saveSubchapterDetails()}
-          photos={selectedSubchapter.photos}
-          targetChapterId={selectedSubchapter.id}
-          uploads={subchapterUploads[selectedSubchapter.id] ?? []}
-          failedUploads={failedUploads.filter(
-            (upload) => upload.targetChapterId === selectedSubchapter.id,
-          )}
-          sorting={
-            sortingPhotos ||
-            (subchapterUploads[selectedSubchapter.id]?.length ?? 0) > 0
-          }
-          sortStatus={photoSortStatus}
-          onFiles={addFiles}
-          onSaveCaption={(photoId, caption) => mutateSubchapterPhoto("caption", photoId, caption)}
-          onSetCover={(photoId) => mutateSubchapterPhoto("cover", photoId)}
-          onDelete={(photoId) => mutateSubchapterPhoto("delete", photoId)}
-          onReorder={reorderSubchapterPhotos}
-          onSort={() => void sortPhotosByTakenTime("subchapter")}
-          onRetryFailed={(upload) => void retryFailedUploads([upload])}
-          onRetryAllFailed={(items) => void retryFailedUploads(items)}
-          onDismissFailed={dismissFailedUpload}
-          onClearFailed={() => clearFailedUploads(selectedSubchapter.id)}
-        />
-      )}
-      </div>
-      </div>
-      </section>
 
-      <div className="builder-bottom-actions">
-        {!isDraft && (
-          <Link href={`/c/${chapterShareToken}`}>Done &amp; View Chapter</Link>
-        )}
-      </div>
+      {pendingNav && (
+        <div
+          className="plan-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingAllDrafts) {
+              setPendingNav(null);
+            }
+          }}
+        >
+          <section
+            className="plan-modal plan-unsaved-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chapter-unsaved-title"
+          >
+            <div className="plan-modal-header">
+              <div>
+                <p className="plan-kicker">UNSAVED CHANGES</p>
+                <h2 id="chapter-unsaved-title">Save your changes before leaving?</h2>
+              </div>
+              <button
+                className="plan-icon-button"
+                type="button"
+                aria-label="Stay on current view"
+                disabled={savingAllDrafts}
+                onClick={() => setPendingNav(null)}
+              >
+                Close
+              </button>
+            </div>
+            <p className="plan-unsaved-copy">
+              {unsavedLabel}. Choose whether to save or discard them before
+              moving to {pendingNav.label}.
+            </p>
+            <div className="plan-unsaved-actions">
+              <button
+                type="button"
+                className="plan-primary-button"
+                disabled={savingAllDrafts}
+                onClick={async () => {
+                  const next = pendingNav;
+                  const saved = await saveAllDirtyDrafts();
+                  setPendingNav(null);
+                  if (saved) next.run();
+                }}
+              >
+                {savingAllDrafts ? "Saving..." : "Save & continue"}
+              </button>
+              <button
+                type="button"
+                className="plan-danger-outline-button"
+                disabled={savingAllDrafts}
+                onClick={() => {
+                  const next = pendingNav;
+                  discardDirtyDrafts();
+                  setPendingNav(null);
+                  next.run();
+                }}
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                disabled={savingAllDrafts}
+                onClick={() => setPendingNav(null)}
+              >
+                Stay
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {qrMounted && (
         <ShareQrModal
           isOpen={Boolean(shareQr)}
@@ -2095,41 +2726,6 @@ export default function ChapterBuilder({
           onSkipAll={() => resolveAllDuplicates(false)}
         />
       )}
-
-      {!isDraft && <section className="chapter-danger-zone" aria-label="Chapter danger zone">
-        <div>
-          <h2>Delete chapter</h2>
-          <p>Removes this chapter and all stored photo versions.</p>
-        </div>
-        {!confirmingChapterDelete ? (
-          <button
-            type="button"
-            className="chapter-delete-trigger"
-            onClick={() => setConfirmingChapterDelete(true)}
-          >
-            Delete Chapter
-          </button>
-        ) : (
-          <div className="chapter-delete-confirm">
-            <button
-              type="button"
-              disabled={deletingChapter}
-              onClick={deleteChapter}
-            >
-              {deletingChapter
-                ? "Deleting..."
-                : "Delete chapter & all photos"}
-            </button>
-            <button
-              type="button"
-              disabled={deletingChapter}
-              onClick={() => setConfirmingChapterDelete(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-      </section>}
     </main>
   );
 }
@@ -2511,6 +3107,7 @@ function EditorialSubchapterForm({
 }) {
   return (
     <div className="editorial-subchapter-card">
+      <p className="chapter-kicker">NEW SUBCHAPTER</p>
       <input
         className="instant-title-input subchapter-title-input"
         value={details.title}
@@ -2535,8 +3132,26 @@ function EditorialSubchapterForm({
         max={MAX_CHAPTER_SUBTITLE_LENGTH}
       />
       <div className="subchapter-metadata-grid">
-        <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} placeholder="Add a city..." /></label>
-        <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+        <label>
+          City
+          <input
+            value={details.city}
+            onChange={(event) => onChange({ ...details, city: event.target.value })}
+            placeholder="Add a city..."
+          />
+        </label>
+        <label>
+          Category
+          <select
+            value={details.category}
+            onChange={(event) => onChange({ ...details, category: event.target.value })}
+          >
+            <option value="">Not set</option>
+            {CHAPTER_CATEGORIES.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
+          </select>
+        </label>
         <DateRangeSelect
           startDate={details.eventDate}
           endDate={details.endDate}
@@ -2549,26 +3164,129 @@ function EditorialSubchapterForm({
             })
           }
         />
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })}><option value="private">Private</option><option value="shareable">On Profile</option></select></label>
       </div>
+      <p className="chapter-subdetails-hint">
+        Visibility starts with your chapter&apos;s setting and can be changed anytime.
+      </p>
       <div className="subchapter-form-actions">
-        <button type="button" disabled={pending || !details.title.trim()} onClick={() => void onSubmit()}>{pending ? "Creating..." : "Create Subchapter"}</button>
-        <button type="button" onClick={onCancel}>Cancel</button>
+        <button
+          type="button"
+          className="plan-primary-button"
+          disabled={pending || !details.title.trim()}
+          onClick={() => void onSubmit()}
+        >
+          {pending ? "Creating..." : "Create Subchapter"}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
       </div>
     </div>
   );
 }
 
-function SubchapterEditor({
-  targetChapterId,
+function SubchapterDetailsForm({
   details,
   onChange,
-  onSave,
+}: {
+  details: ChapterDetails;
+  onChange: (details: ChapterDetails) => void;
+}) {
+  return (
+    <div className="chapter-subdetails-form">
+      <label className="plan-field">
+        <span>Subchapter title</span>
+        <input
+          type="text"
+          value={details.title}
+          maxLength={MAX_CHAPTER_TITLE_LENGTH}
+          onChange={(event) => onChange({ ...details, title: event.target.value })}
+          placeholder="Name this subchapter..."
+        />
+        <ChapterLengthCounter
+          length={details.title.length}
+          max={MAX_CHAPTER_TITLE_LENGTH}
+        />
+      </label>
+      <label className="plan-field">
+        <span>Subtitle</span>
+        <input
+          type="text"
+          value={details.subtitle}
+          maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
+          onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
+          placeholder="Set the scene..."
+        />
+        <ChapterLengthCounter
+          length={details.subtitle.length}
+          max={MAX_CHAPTER_SUBTITLE_LENGTH}
+        />
+      </label>
+      <div className="subchapter-metadata-grid">
+        <label className="plan-field">
+          <span>City</span>
+          <input
+            type="text"
+            value={details.city}
+            onChange={(event) => onChange({ ...details, city: event.target.value })}
+            placeholder="Add a city..."
+          />
+        </label>
+        <label className="plan-field plan-visibility-select">
+          <span>Category</span>
+          <select
+            value={details.category}
+            onChange={(event) => onChange({ ...details, category: event.target.value })}
+          >
+            <option value="">Not set</option>
+            {CHAPTER_CATEGORIES.map((category) => (
+              <option key={category}>{category}</option>
+            ))}
+          </select>
+        </label>
+        <DateRangeSelect
+          startDate={details.eventDate}
+          endDate={details.endDate}
+          onChange={(eventDate, endDate) =>
+            onChange({
+              ...details,
+              eventDate,
+              endDate,
+              endDateCustomized: endDate !== eventDate,
+            })
+          }
+        />
+        <label className="plan-field plan-visibility-select">
+          <span>Visibility</span>
+          <select
+            value={details.visibility === "private" ? "private" : "shareable"}
+            onChange={(event) =>
+              onChange({
+                ...details,
+                visibility: event.target.value as ChapterDetails["visibility"],
+              })
+            }
+          >
+            <option value="private">Private</option>
+            <option value="shareable">Link-only</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function SubchapterPhotoWorkspace({
+  targetChapterId,
+  title,
   photos,
   uploads,
   failedUploads,
   sorting,
   sortStatus,
+  draggedPhotoId,
+  onDragPhoto,
+  onDropPhoto,
   onFiles,
   onSaveCaption,
   onSetCover,
@@ -2581,14 +3299,15 @@ function SubchapterEditor({
   onClearFailed,
 }: {
   targetChapterId: string;
-  details: ChapterDetails;
-  onChange: (details: ChapterDetails) => void;
-  onSave: () => void;
+  title: string;
   photos: BuilderPhoto[];
   uploads: UploadStatus[];
   failedUploads: FailedUpload[];
   sorting: boolean;
   sortStatus: string;
+  draggedPhotoId: string | null;
+  onDragPhoto: (photoId: string | null) => void;
+  onDropPhoto: (photoId: string) => void;
   onFiles: (files: File[], targetChapterId: string) => void;
   onSaveCaption: (photoId: string, caption: string) => Promise<void>;
   onSetCover: (photoId: string) => Promise<void>;
@@ -2602,51 +3321,9 @@ function SubchapterEditor({
 }) {
   return (
     <div className="active-subchapter-editor">
-      <input
-        className="instant-title-input subchapter-title-input"
-        value={details.title}
-        maxLength={MAX_CHAPTER_TITLE_LENGTH}
-        onChange={(event) => onChange({ ...details, title: event.target.value })}
-        onBlur={onSave}
-        placeholder="Name this subchapter..."
-      />
-      <ChapterLengthCounter
-        length={details.title.length}
-        max={MAX_CHAPTER_TITLE_LENGTH}
-      />
-      <input
-        className="instant-subtitle-input"
-        value={details.subtitle}
-        maxLength={MAX_CHAPTER_SUBTITLE_LENGTH}
-        onChange={(event) => onChange({ ...details, subtitle: event.target.value })}
-        onBlur={onSave}
-        placeholder="Set the scene..."
-      />
-      <ChapterLengthCounter
-        length={details.subtitle.length}
-        max={MAX_CHAPTER_SUBTITLE_LENGTH}
-      />
-      <div className="subchapter-metadata-grid">
-        <label>City<input value={details.city} onChange={(event) => onChange({ ...details, city: event.target.value })} onBlur={onSave} placeholder="Add a city..." /></label>
-        <label>Category<select value={details.category} onChange={(event) => onChange({ ...details, category: event.target.value })} onBlur={onSave}><option value="">Not set</option>{CHAPTER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <DateRangeSelect
-          startDate={details.eventDate}
-          endDate={details.endDate}
-          onChange={(eventDate, endDate) =>
-            onChange({
-              ...details,
-              eventDate,
-              endDate,
-              endDateCustomized: endDate !== eventDate,
-            })
-          }
-          onComplete={onSave}
-        />
-        <label>Visibility<select value={details.visibility} onChange={(event) => onChange({ ...details, visibility: event.target.value as ChapterDetails["visibility"] })} onBlur={onSave}><option value="private">Private</option><option value="shareable">On Profile</option></select></label>
-      </div>
       <PhotoDropzone
         targetChapterId={targetChapterId}
-        targetTitle={details.title}
+        targetTitle={title}
         photoCount={photos.length}
         uploads={uploads}
         onFiles={onFiles}
@@ -2666,31 +3343,36 @@ function SubchapterEditor({
       />
       <section className="builder-photo-grid" aria-label="Subchapter photos">
         {photos.length === 0 ? (
-          <div className="builder-empty"><p>No photos in this subchapter yet.</p><span>Add a few photographs to begin arranging this subchapter.</span></div>
-        ) : photos.map((photo, index) => (
-          <PhotoManagerCard
-            key={photo.id}
-            photo={photo}
-            index={index}
-            total={photos.length}
-            cover={photo.is_cover}
-            reordering={false}
-            dragging={false}
-            onDragStart={() => {}}
-            onDragEnd={() => {}}
-            onDrop={() => {}}
-            onSaveCaption={(caption) => onSaveCaption(photo.id, caption)}
-            onMove={(direction) => {
-              const target = index + (direction === "up" ? -1 : 1);
-              if (target < 0 || target >= photos.length) return;
-              const next = [...photos];
-              [next[index], next[target]] = [next[target], next[index]];
-              void onReorder(next);
-            }}
-            onSetCover={() => onSetCover(photo.id)}
-            onDelete={() => onDelete(photo.id)}
-          />
-        ))}
+          <div className="builder-empty">
+            <p>No photos in this subchapter yet.</p>
+            <span>Add a few photographs to begin arranging this subchapter.</span>
+          </div>
+        ) : (
+          photos.map((photo, index) => (
+            <PhotoManagerCard
+              key={photo.id}
+              photo={photo}
+              index={index}
+              total={photos.length}
+              cover={photo.is_cover}
+              reordering={false}
+              dragging={draggedPhotoId === photo.id}
+              onDragStart={() => onDragPhoto(photo.id)}
+              onDragEnd={() => onDragPhoto(null)}
+              onDrop={() => onDropPhoto(photo.id)}
+              onSaveCaption={(caption) => onSaveCaption(photo.id, caption)}
+              onMove={(direction) => {
+                const target = index + (direction === "up" ? -1 : 1);
+                if (target < 0 || target >= photos.length) return;
+                const next = [...photos];
+                [next[index], next[target]] = [next[target], next[index]];
+                void onReorder(next);
+              }}
+              onSetCover={() => onSetCover(photo.id)}
+              onDelete={() => onDelete(photo.id)}
+            />
+          ))
+        )}
       </section>
     </div>
   );

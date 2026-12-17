@@ -15,11 +15,22 @@ export default async function NewChapterPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("username, display_name, avatar_key, favorite_countries")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile }, { data: standaloneTripPlans }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("username, display_name, avatar_key, favorite_countries")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("trip_plans")
+      .select(
+        "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at",
+      )
+      .eq("owner_id", user.id)
+      .is("chapter_id", null)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false }),
+  ]);
 
   const quota = await getUserQuotaUsage(supabase);
   if (quota.topLevelChapterCount >= MAX_CHAPTERS_PER_USER) {
@@ -71,7 +82,11 @@ export default async function NewChapterPage() {
       profileEmail={user.email ?? null}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
       initialLinkedTripPlan={null}
-      standaloneTripPlans={[]}
+      initialLinkedPlanDays={[]}
+      standaloneTripPlans={(standaloneTripPlans ?? []).map((plan) => ({
+        ...plan,
+        linked_chapter: null,
+      }))}
       draft
     />
   );
