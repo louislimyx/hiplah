@@ -14,12 +14,15 @@ import WorkspaceMenu from "@/components/WorkspaceMenu";
 import {
   loadChaptersCalendarModal,
   loadChaptersMapModal,
+  loadCreateChapterModal,
   loadShareQrModal,
 } from "@/lib/lazy-modals";
+import type { StandalonePlanOption } from "@/components/CreateChapterModal";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, { ssr: false });
 const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
+const CreateChapterModal = dynamic(loadCreateChapterModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
@@ -36,6 +39,8 @@ export default function DashboardClient({
   username,
   avatarUrl,
   email,
+  favoriteCountries = [],
+  standalonePlans = [],
 }: {
   chapters: DashboardChapter[];
   usageLabel: string;
@@ -43,6 +48,8 @@ export default function DashboardClient({
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  favoriteCountries?: string[];
+  standalonePlans?: StandalonePlanOption[];
 }) {
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [shareQr, setShareQr] = useState<{
@@ -50,6 +57,8 @@ export default function DashboardClient({
     url: string;
     linkCopied: boolean;
   } | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createMounted, setCreateMounted] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -233,10 +242,19 @@ export default function DashboardClient({
           {chapters.length >= MAX_CHAPTERS_PER_USER ? (
             <span className="new-chapter-limit">Chapter limit reached</span>
           ) : (
-            <Link className="new-chapter-toggle" href="/dashboard/chapters/new">
+            <button
+              className="new-chapter-toggle"
+              type="button"
+              onMouseEnter={() => void loadCreateChapterModal()}
+              onFocus={() => void loadCreateChapterModal()}
+              onClick={() => {
+                setCreateMounted(true);
+                setCreateOpen(true);
+              }}
+            >
               <span aria-hidden="true">+</span>
               New Chapter
-            </Link>
+            </button>
           )}
         </div>
       </div>
@@ -307,6 +325,20 @@ export default function DashboardClient({
             <div className="empty-card">
               <p>{chapters.length === 0 ? "No chapters yet." : "No chapters match these filters."}</p>
               <span>{chapters.length === 0 ? "Create the first one to begin your visual diary." : "Clear a filter to see more chapters."}</span>
+              {chapters.length === 0 && (
+                <button
+                  className="plan-primary-button dashboard-empty-create"
+                  type="button"
+                  onMouseEnter={() => void loadCreateChapterModal()}
+                  onFocus={() => void loadCreateChapterModal()}
+                  onClick={() => {
+                    setCreateMounted(true);
+                    setCreateOpen(true);
+                  }}
+                >
+                  Create your first chapter
+                </button>
+              )}
             </div>
           ) : (
             filteredChapters.map((chapter) => (
@@ -398,6 +430,14 @@ export default function DashboardClient({
           isOpen={mapOpen}
           onClose={() => setMapOpen(false)}
           chapters={mapChapters}
+        />
+      )}
+      {createMounted && createOpen && (
+        <CreateChapterModal
+          onClose={() => setCreateOpen(false)}
+          username={username}
+          favoriteCountries={favoriteCountries}
+          standalonePlans={standalonePlans}
         />
       )}
     </main>

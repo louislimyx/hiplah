@@ -24,6 +24,7 @@ export type TripPlanOptionCViewProps = {
   backLink?: { href: string; label: string };
   heroActions?: React.ReactNode;
   defaultOverviewCollapsed?: boolean;
+  initialDayId?: string;
 };
 
 export default function TripPlanOptionCView({
@@ -37,8 +38,14 @@ export default function TripPlanOptionCView({
   backLink,
   heroActions,
   defaultOverviewCollapsed = false,
+  initialDayId,
 }: TripPlanOptionCViewProps) {
-  const [activeDayId, setActiveDayId] = useState(days[0]?.id ?? "");
+  const [activeDayId, setActiveDayId] = useState(() => {
+    if (initialDayId && days.some((day) => day.id === initialDayId)) {
+      return initialDayId;
+    }
+    return days[0]?.id ?? "";
+  });
   const [isOverviewCollapsed, setIsOverviewCollapsed] = useState(
     defaultOverviewCollapsed,
   );

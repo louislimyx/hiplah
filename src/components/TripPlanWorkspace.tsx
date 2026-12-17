@@ -3,12 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type FormEvent,
-  type RefObject,
 } from "react";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
@@ -16,6 +15,8 @@ import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
+import { computePlanSyncDiff } from "@/lib/planSync";
+import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import type {
   Plan,
   PlanDay,
@@ -33,6 +34,30 @@ type StopDraft = {
   backup_option: string;
 };
 
+type PlanMetaDraft = {
+  title: string;
+  country: string;
+  start_date: string;
+  end_date: string;
+};
+
+type DayDraft = {
+  title: string;
+  plan_date: string;
+  summary: string;
+  night_area: string;
+  stay_name: string;
+  stay_map_url: string;
+  transports: string[];
+};
+
+type WorkspaceTab = "itinerary" | "settings";
+
+type PendingNavigation = {
+  label: string;
+  run: () => void;
+};
+
 const emptyStop: StopDraft = {
   start_time: "",
   title: "",
@@ -43,9 +68,21 @@ const emptyStop: StopDraft = {
   backup_option: "",
 };
 
+const TRANSPORT_SUGGESTIONS = [
+  "Flight",
+  "Car Rental",
+  "Train",
+  "Bus",
+  "Ferry",
+  "Taxi / Grab",
+  "Walk",
+] as const;
+
 export default function TripPlanWorkspace({
   planId,
   initialDetail,
+  initialDayId,
+  initialTab = "itinerary",
   displayName,
   username,
   avatarUrl,
@@ -61,6 +98,8 @@ export default function TripPlanWorkspace({
 }: {
   planId: string;
   initialDetail?: PlanDetail;
+  initialDayId?: string;
+  initialTab?: WorkspaceTab;
   displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
@@ -77,42 +116,116 @@ export default function TripPlanWorkspace({
   const router = useRouter();
   const baseApi = apiBase ?? `/api/plans/${planId}`;
   const [detail, setDetail] = useState<PlanDetail | null>(initialDetail ?? null);
-  const [activeDayId, setActiveDayId] = useState(initialDetail?.days[0]?.id ?? "");
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    companionMode ? "itinerary" : initialTab,
+  );
+  const [activeDayId, setActiveDayId] = useState(() => {
+    if (
+      initialDayId &&
+      initialDetail?.days.some((day) => day.id === initialDayId)
+    ) {
+      return initialDayId;
+    }
+    return initialDetail?.days[0]?.id ?? "";
+  });
   const [loading, setLoading] = useState(!initialDetail);
   const [working, setWorking] = useState(false);
+  const [savingDrafts, setSavingDrafts] = useState(false);
   const [error, setError] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
   const [stopEditor, setStopEditor] = useState<{ stop: PlanStop | null } | null>(null);
   const [stopDraft, setStopDraft] = useState<StopDraft>(emptyStop);
   const [unlinkConfirm, setUnlinkConfirm] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteDayConfirm, setDeleteDayConfirm] = useState(false);
   const [linkChapterId, setLinkChapterId] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const [syncStatus, setSyncStatus] = useState("");
   const [syncing, setSyncing] = useState(false);
-  const saveMetadataBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
-  const saveActiveDayBeforeSyncRef = useRef<() => Promise<void>>(async () => {});
-  const activeDay = detail?.days.find((day) => day.id === activeDayId) ?? detail?.days[0];
+  const [stayExpanded, setStayExpanded] = useState(false);
+  const [transportInput, setTransportInput] = useState("");
+  const [pendingNav, setPendingNav] = useState<PendingNavigation | null>(null);
 
-  async function reload() {
-    const response = await fetch(baseApi);
-    const payload = (await response.json()) as PlanDetail & { error?: string };
-    if (!response.ok || !payload.plan) {
-      throw new Error(payload.error ?? "Unable to load this plan.");
-    }
-    setDetail(payload);
-    setActiveDayId((current) =>
-      payload.days.some((day) => day.id === current)
-        ? current
-        : payload.days[0]?.id ?? "",
+  const [metaDraft, setMetaDraft] = useState<PlanMetaDraft>(() =>
+    initialDetail ? planToMetaDraft(initialDetail.plan) : emptyMetaDraft(),
+  );
+  const [dayDraft, setDayDraft] = useState<DayDraft>(() => {
+    const first =
+      (initialDayId
+        ? initialDetail?.days.find((day) => day.id === initialDayId)
+        : null) ?? initialDetail?.days[0];
+    return first ? dayToDraft(first) : emptyDayDraft();
+  });
+
+  const activeDay = useMemo(
+    () =>
+      detail?.days.find((day) => day.id === activeDayId) ??
+      detail?.days[0] ??
+      null,
+    [activeDayId, detail],
+  );
+
+  const previousDay = useMemo(() => {
+    if (!detail || !activeDay) return null;
+    return (
+      detail.days.find((day) => day.day_number === activeDay.day_number - 1) ??
+      null
     );
-  }
+  }, [activeDay, detail]);
+
+  const metaDirty = useMemo(() => {
+    if (!detail || readOnly || companionMode) return false;
+    return !metaDraftsEqual(metaDraft, planToMetaDraft(detail.plan));
+  }, [companionMode, detail, metaDraft, readOnly]);
+
+  const dayDirty = useMemo(() => {
+    if (!activeDay || readOnly) return false;
+    return !dayDraftsEqual(dayDraft, dayToDraft(activeDay));
+  }, [activeDay, dayDraft, readOnly]);
+
+  const hasUnsavedChanges = metaDirty || dayDirty;
+
+  const syncDiff = useMemo(() => {
+    if (!detail) return null;
+    return computePlanSyncDiff(detail.plan, detail.days);
+  }, [detail]);
+
+  const applyLoadedDetail = useCallback(
+    (payload: PlanDetail, preferredDayId?: string) => {
+      setDetail(payload);
+      setMetaDraft(planToMetaDraft(payload.plan));
+      setActiveDayId((current) => {
+        const candidate = preferredDayId ?? current;
+        const resolved =
+          payload.days.find((day) => day.id === candidate) ??
+          payload.days[0] ??
+          null;
+        setDayDraft(resolved ? dayToDraft(resolved) : emptyDayDraft());
+        return resolved?.id ?? "";
+      });
+    },
+    [],
+  );
+
+  const reload = useCallback(
+    async (preferredDayId?: string) => {
+      const response = await fetch(baseApi);
+      const payload = (await response.json()) as PlanDetail & { error?: string };
+      if (!response.ok || !payload.plan) {
+        throw new Error(payload.error ?? "Unable to load this plan.");
+      }
+      applyLoadedDetail(payload, preferredDayId);
+      return payload;
+    },
+    [applyLoadedDetail, baseApi],
+  );
 
   useEffect(() => {
     if (initialDetail) return;
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
-      void reload()
+      void reload(initialDayId)
         .catch((loadError) => {
           if (active) {
             setError(
@@ -127,9 +240,26 @@ export default function TripPlanWorkspace({
     return () => {
       active = false;
     };
-    // The endpoint is fixed by planId for this workspace instance.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialDetail, planId]);
+  }, [initialDayId, initialDetail, reload]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!pendingNav) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPendingNav(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [pendingNav]);
 
   async function action<T>(
     url: string,
@@ -141,7 +271,10 @@ export default function TripPlanWorkspace({
     try {
       const response = await fetch(url, {
         method,
-        headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+        headers:
+          body === undefined
+            ? undefined
+            : { "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const payload = (await response.json()) as T & { error?: string };
@@ -154,80 +287,155 @@ export default function TripPlanWorkspace({
     }
   }
 
-  async function savePlan(nextPlan: Partial<Plan>) {
+  async function saveDirtyDrafts(): Promise<boolean> {
+    if (!detail) return true;
+    if (!metaDirty && !dayDirty) return true;
+    setSavingDrafts(true);
+    setError("");
+    setSaveNotice("");
     try {
-      await action(baseApi, "PATCH", nextPlan);
-      await reload();
+      if (metaDirty) {
+        if (!metaDraft.title.trim()) {
+          throw new Error("A plan title is required.");
+        }
+        await action(baseApi, "PATCH", {
+          title: metaDraft.title.trim(),
+          country: metaDraft.country || null,
+          start_date: metaDraft.start_date || null,
+          end_date: metaDraft.end_date || null,
+        });
+      }
+      if (dayDirty && activeDay) {
+        if (!dayDraft.title.trim()) {
+          throw new Error("A day title is required.");
+        }
+        await action(`${baseApi}/days/${activeDay.id}`, "PATCH", {
+          title: dayDraft.title.trim(),
+          plan_date: dayDraft.plan_date || null,
+          summary: dayDraft.summary.trim() || null,
+          night_area: dayDraft.night_area.trim() || null,
+          stay_name: dayDraft.stay_name.trim() || null,
+          stay_map_url: dayDraft.stay_map_url.trim() || null,
+          transports: dayDraft.transports,
+        });
+      }
+      await reload(activeDay?.id);
+      setSaveNotice("Changes saved.");
+      window.setTimeout(() => setSaveNotice(""), 2400);
+      return true;
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Unable to save plan.");
+      setError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Unable to save changes.",
+      );
+      return false;
+    } finally {
+      setSavingDrafts(false);
     }
   }
 
-  async function changeLink(body: { chapterId?: string | null; createChapter?: boolean }) {
+  function discardDirtyDrafts() {
+    if (!detail) return;
+    setMetaDraft(planToMetaDraft(detail.plan));
+    setDayDraft(activeDay ? dayToDraft(activeDay) : emptyDayDraft());
+    setTransportInput("");
+    setError("");
+  }
+
+  function guardNavigation(label: string, run: () => void) {
+    if (!hasUnsavedChanges) {
+      run();
+      return;
+    }
+    setPendingNav({ label, run });
+  }
+
+  function selectDay(day: PlanDay) {
+    if (day.id === activeDay?.id) return;
+    guardNavigation(`Day ${day.day_number}`, () => {
+      setActiveDayId(day.id);
+      setDayDraft(dayToDraft(day));
+      setStayExpanded(false);
+      setDeleteDayConfirm(false);
+      setTransportInput("");
+      setError("");
+    });
+  }
+
+  function selectTab(nextTab: WorkspaceTab) {
+    if (nextTab === activeTab) return;
+    guardNavigation(
+      nextTab === "settings" ? "Settings & Sharing" : "Itinerary",
+      () => {
+        setActiveTab(nextTab);
+        setError("");
+      },
+    );
+  }
+
+  async function savePlanSetting(patch: Partial<Plan>) {
+    try {
+      await action(baseApi, "PATCH", patch);
+      await reload(activeDay?.id);
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Unable to save plan.",
+      );
+    }
+  }
+
+  async function changeLink(body: {
+    chapterId?: string | null;
+    createChapter?: boolean;
+  }) {
     try {
       await action(`/api/plans/${planId}/link`, "PATCH", body);
       setUnlinkConfirm(false);
-      await reload();
+      setLinkChapterId("");
+      setSyncStatus("");
+      await reload(activeDay?.id);
     } catch (linkError) {
-      setError(linkError instanceof Error ? linkError.message : "Unable to change link.");
-    }
-  }
-
-  async function saveDay(
-    dayId: string,
-    patch: Pick<
-      PlanDay,
-      | "title"
-      | "plan_date"
-      | "summary"
-      | "night_area"
-      | "stay_name"
-      | "stay_map_url"
-      | "transports"
-    >,
-  ) {
-    try {
-      await action(`${baseApi}/days/${dayId}`, "PATCH", patch);
-      await reload();
-    } catch (dayError) {
-      setError(dayError instanceof Error ? dayError.message : "Unable to save day.");
+      setError(
+        linkError instanceof Error
+          ? linkError.message
+          : "Unable to change link.",
+      );
     }
   }
 
   async function addDay() {
-    try {
-      const payload = await action<{ day: PlanDay }>(
-        `${baseApi}/days`,
-        "POST",
-        {},
-      );
-      await reload();
-      setActiveDayId(payload.day.id);
-    } catch (dayError) {
-      setError(dayError instanceof Error ? dayError.message : "Unable to add day.");
-    }
+    const executeAdd = async () => {
+      try {
+        const payload = await action<{ day: PlanDay }>(
+          `${baseApi}/days`,
+          "POST",
+          {},
+        );
+        await reload(payload.day.id);
+        setStayExpanded(false);
+        setDeleteDayConfirm(false);
+        setTransportInput("");
+      } catch (dayError) {
+        setError(
+          dayError instanceof Error ? dayError.message : "Unable to add day.",
+        );
+      }
+    };
+    guardNavigation("adding a new day", () => {
+      void executeAdd();
+    });
   }
 
   async function deleteDay(dayId: string) {
     try {
       await action(`/api/plans/${planId}/days/${dayId}`, "DELETE");
+      setDeleteDayConfirm(false);
+      setStayExpanded(false);
       await reload();
     } catch (dayError) {
-      setError(dayError instanceof Error ? dayError.message : "Unable to delete day.");
-    }
-  }
-
-  async function generateSubchapters(dayId?: string) {
-    try {
-      await action(`/api/plans/${planId}/subchapters`, "POST", {
-        ...(dayId ? { dayId } : { generateAll: true }),
-      });
-      await reload();
-    } catch (subchapterError) {
       setError(
-        subchapterError instanceof Error
-          ? subchapterError.message
-          : "Unable to create subchapters.",
+        dayError instanceof Error ? dayError.message : "Unable to delete day.",
       );
     }
   }
@@ -238,29 +446,30 @@ export default function TripPlanWorkspace({
     setError("");
     setSyncStatus("");
     try {
-      await saveMetadataBeforeSyncRef.current();
-      await saveActiveDayBeforeSyncRef.current();
+      if (hasUnsavedChanges) {
+        const saved = await saveDirtyDrafts();
+        if (!saved) return;
+      }
       const response = await fetch(`/api/plans/${planId}/sync-chapter`, {
         method: "POST",
       });
-      const payload = (await response.json()) as {
+      const payload = (await response.json()) as PlanDetail & {
         error?: string;
         updatedSubchapters?: number;
         createdSubchapters?: number;
         skippedAtCap?: number;
       };
-      if (!response.ok) {
+      if (!response.ok || !payload.plan) {
         throw new Error(payload.error ?? "Unable to sync with chapter.");
       }
+      applyLoadedDetail(payload, activeDay?.id);
       const changed =
-        (payload.updatedSubchapters ?? 0) +
-        (payload.createdSubchapters ?? 0);
+        (payload.updatedSubchapters ?? 0) + (payload.createdSubchapters ?? 0);
       setSyncStatus(
         changed > 0
-          ? `Synced with chapter: ${payload.updatedSubchapters ?? 0} subchapters updated, ${payload.createdSubchapters ?? 0} created.${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`
+          ? `Synced with chapter: ${payload.updatedSubchapters ?? 0} updated, ${payload.createdSubchapters ?? 0} created.${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`
           : `Synced with chapter (all days up to date).${payload.skippedAtCap ? ` ${payload.skippedAtCap} skipped at the chapter limit.` : ""}`,
       );
-      await reload();
     } catch (syncError) {
       setError(
         syncError instanceof Error
@@ -280,7 +489,11 @@ export default function TripPlanWorkspace({
     }
     try {
       if (stopEditor?.stop) {
-        await action(`${baseApi}/stops/${stopEditor.stop.id}`, "PATCH", stopDraft);
+        await action(
+          `${baseApi}/stops/${stopEditor.stop.id}`,
+          "PATCH",
+          stopDraft,
+        );
       } else {
         await action(
           `${baseApi}/days/${activeDay.id}/stops`,
@@ -290,9 +503,11 @@ export default function TripPlanWorkspace({
       }
       setStopEditor(null);
       setStopDraft(emptyStop);
-      await reload();
+      await reload(activeDay.id);
     } catch (stopError) {
-      setError(stopError instanceof Error ? stopError.message : "Unable to save stop.");
+      setError(
+        stopError instanceof Error ? stopError.message : "Unable to save stop.",
+      );
     }
   }
 
@@ -312,10 +527,41 @@ export default function TripPlanWorkspace({
         "PATCH",
         { orderedStopIds: reordered.map((item) => item.id) },
       );
-      await reload();
+      await reload(activeDay?.id);
     } catch (stopError) {
-      setError(stopError instanceof Error ? stopError.message : "Unable to move stop.");
+      setError(
+        stopError instanceof Error ? stopError.message : "Unable to move stop.",
+      );
     }
+  }
+
+  function addTransport(value: string) {
+    const next = value.trim();
+    if (
+      !next ||
+      dayDraft.transports.some(
+        (item) => item.toLocaleLowerCase() === next.toLocaleLowerCase(),
+      ) ||
+      dayDraft.transports.length >= 10
+    ) {
+      return;
+    }
+    setDayDraft((current) => ({
+      ...current,
+      transports: [...current.transports, next],
+    }));
+    setTransportInput("");
+  }
+
+  function copyStayFromPreviousDay() {
+    if (!previousDay) return;
+    setDayDraft((current) => ({
+      ...current,
+      night_area: previousDay.night_area ?? "",
+      stay_name: previousDay.stay_name ?? "",
+      stay_map_url: previousDay.stay_map_url ?? "",
+    }));
+    setStayExpanded(true);
   }
 
   if (loading || !detail) {
@@ -338,10 +584,25 @@ export default function TripPlanWorkspace({
   }
 
   const { plan } = detail;
-  const activeStops = detail.stops.filter((stop) => stop.day_id === activeDay?.id);
+  const activeStops = detail.stops.filter(
+    (stop) => stop.day_id === activeDay?.id,
+  );
+  const staySummaryText = [
+    dayDraft.night_area.trim(),
+    dayDraft.stay_name.trim(),
+    dayDraft.transports.join(", "),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const unsavedLabel =
+    metaDirty && dayDirty
+      ? "Unsaved plan and day edits"
+      : dayDirty && activeDay
+        ? `Unsaved edits on Day ${activeDay.day_number}`
+        : "Unsaved plan details";
 
   return (
-    <main className="plan-shell">
+    <main className={`plan-shell ${hasUnsavedChanges ? "plan-shell-has-savebar" : ""}`}>
       {!companionMode ? (
         <PlanDashboardHeader
           displayName={displayName}
@@ -355,37 +616,146 @@ export default function TripPlanWorkspace({
           <div>
             <strong>{plan.title}</strong>
             <span>
-              {[plan.country, formatDateRange(plan.start_date, plan.end_date, "Dates not set")]
+              {[
+                plan.country,
+                formatDateRange(plan.start_date, plan.end_date, "Dates not set"),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
           </div>
           <div className="plan-companion-identity">
             <span>Editing as {companionName || "Guest"}</span>
-            <button type="button" onClick={onLock}>Lock</button>
+            <button
+              type="button"
+              onClick={() =>
+                guardNavigation("locking the plan", () => onLock?.())
+              }
+            >
+              Lock
+            </button>
           </div>
         </header>
       )}
 
       {!companionMode && (
-        <div className="plan-workspace-topline">
-          <Link href="/dashboard/plans">← Plans</Link>
-          {!builder && <span>{readOnly ? "Shared itinerary" : "Plan workspace"}</span>}
-        </div>
+        <section className="plan-workspace-bar" aria-label="Plan workspace header">
+          <div className="plan-workspace-bar-left">
+            <button
+              type="button"
+              className="plan-back-button"
+              onClick={() =>
+                guardNavigation("Plans", () => router.push("/dashboard/plans"))
+              }
+            >
+              ← Plans
+            </button>
+            <div className="plan-workspace-identity">
+              <h1>{metaDraft.title.trim() || plan.title}</h1>
+              <p>
+                {[
+                  metaDraft.country || null,
+                  formatDateRange(
+                    metaDraft.start_date || null,
+                    metaDraft.end_date || null,
+                    "Dates not set",
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+          </div>
+          <div className="plan-workspace-bar-right">
+            <span
+              className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              {savingDrafts
+                ? "Saving..."
+                : hasUnsavedChanges
+                  ? "Unsaved"
+                  : saveNotice || "Saved"}
+            </span>
+            {syncDiff?.isLinked && (
+              syncDiff.needsSync ? (
+                <button
+                  type="button"
+                  className="plan-sync-pill is-needed"
+                  disabled={working || syncing || savingDrafts}
+                  onClick={() => void syncWithChapter()}
+                  title={syncDiff.summary}
+                >
+                  {syncing ? "Syncing..." : "Sync needed"}
+                </button>
+              ) : (
+                <span className="plan-sync-pill is-synced" title={syncDiff.summary}>
+                  In sync
+                </span>
+              )
+            )}
+            {builder && (
+              <button
+                type="button"
+                className="plan-view-link-button"
+                onClick={() =>
+                  guardNavigation("View Plan", () =>
+                    router.push(
+                      activeDay
+                        ? `/dashboard/plans/${planId}?day=${activeDay.id}`
+                        : `/dashboard/plans/${planId}`,
+                    ),
+                  )
+                }
+              >
+                View Plan
+              </button>
+            )}
+          </div>
+        </section>
       )}
 
       {!readOnly && !companionMode && (
-        <PlanMetaEditor
-          plan={plan}
-          favoriteCountries={favoriteCountries}
-          disabled={working || syncing}
-          onSave={savePlan}
-          builder={builder}
-          planId={planId}
-          onImport={() => setImportOpen(true)}
-          saveBeforeSyncRef={saveMetadataBeforeSyncRef}
-        />
+        <nav className="plan-workspace-tabs" aria-label="Plan editor sections">
+          <div className="plan-workspace-tab-list" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "itinerary"}
+              className={activeTab === "itinerary" ? "is-active" : ""}
+              onClick={() => selectTab("itinerary")}
+            >
+              Itinerary
+              <small>{detail.days.length}</small>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "settings"}
+              className={activeTab === "settings" ? "is-active" : ""}
+              onClick={() => selectTab("settings")}
+            >
+              Settings &amp; Sharing
+              {(metaDirty || syncDiff?.needsSync) && (
+                <i className="plan-tab-dot" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {builder && activeTab === "itinerary" && (
+            <button
+              type="button"
+              className="plan-tab-ai-button"
+              onClick={() =>
+                guardNavigation("Import from AI", () => setImportOpen(true))
+              }
+            >
+              Import from AI
+            </button>
+          )}
+        </nav>
       )}
+
       {(readOnly || companionMode) && (
         <section className="plan-readonly-title">
           <p className="plan-kicker">{plan.country || "Plan itinerary"}</p>
@@ -395,7 +765,9 @@ export default function TripPlanWorkspace({
             <button
               className="plan-companion-edit-toggle"
               type="button"
-              onClick={onFinishEditing}
+              onClick={() =>
+                guardNavigation("viewing the plan", () => onFinishEditing())
+              }
             >
               Done Editing
             </button>
@@ -403,196 +775,692 @@ export default function TripPlanWorkspace({
         </section>
       )}
 
-      {!companionMode && <section className={`plan-link-bar ${plan.linked_chapter ? "is-linked" : ""}`}>
-        {plan.linked_chapter ? (
-          <>
-            <div>
-              <span className="plan-link-label">Linked Photo Chapter</span>
-              <strong>{plan.linked_chapter.title}</strong>
-            </div>
-            <div className="plan-link-actions">
-              <Link href={`/dashboard/chapters/${plan.linked_chapter.id}`}>Open Chapter</Link>
+      {syncStatus && (
+        <p className="plan-sync-status plan-workspace-sync-banner" role="status">
+          {syncStatus}
+        </p>
+      )}
+
+      {error && (
+        <p className="plan-error plan-workspace-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      {(activeTab === "itinerary" || companionMode || readOnly) && (
+        <>
+          <TripDaySwitcher
+            days={detail.days}
+            activeDayId={activeDay?.id ?? ""}
+            onSelect={selectDay}
+            onAdd={readOnly ? undefined : () => void addDay()}
+          />
+
+          {activeDay ? (
+            <>
+              <section className="plan-active-day">
+                <div className="plan-active-day-heading">
+                  <div className="plan-day-title-block">
+                    <p className="plan-kicker">DAY {activeDay.day_number}</p>
+                    {readOnly ? (
+                      <h2>{activeDay.title || `Day ${activeDay.day_number}`}</h2>
+                    ) : (
+                      <input
+                        type="text"
+                        aria-label={`Day ${activeDay.day_number} title`}
+                        maxLength={MAX_CHAPTER_TITLE_LENGTH}
+                        value={dayDraft.title}
+                        onChange={(event) =>
+                          setDayDraft((current) => ({
+                            ...current,
+                            title: event.target.value,
+                          }))
+                        }
+                        placeholder={`Day ${activeDay.day_number}`}
+                      />
+                    )}
+                  </div>
+                  {!readOnly && (
+                    <div className="plan-day-header-controls">
+                      <label className="plan-day-date">
+                        <span>Date</span>
+                        <input
+                          type="date"
+                          value={dayDraft.plan_date}
+                          onChange={(event) =>
+                            setDayDraft((current) => ({
+                              ...current,
+                              plan_date: event.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                {!readOnly ? (
+                  <label className="plan-field plan-day-summary-field">
+                    <span>Short summary</span>
+                    <textarea
+                      rows={2}
+                      value={dayDraft.summary}
+                      onChange={(event) =>
+                        setDayDraft((current) => ({
+                          ...current,
+                          summary: event.target.value,
+                        }))
+                      }
+                      placeholder="A slow morning, then the coast."
+                    />
+                  </label>
+                ) : (
+                  activeDay.summary && (
+                    <p className="plan-day-summary">{activeDay.summary}</p>
+                  )
+                )}
+
+                {!readOnly && (
+                  <section
+                    className={`plan-stay-accordion ${stayExpanded ? "is-expanded" : ""}`}
+                    aria-label="Stay and transport"
+                  >
+                    <div className="plan-stay-accordion-bar">
+                      <button
+                        type="button"
+                        className="plan-stay-accordion-summary"
+                        aria-expanded={stayExpanded}
+                        onClick={() => setStayExpanded((current) => !current)}
+                      >
+                        <span className="plan-kicker">STAY &amp; TRANSPORT</span>
+                        <span className="plan-stay-summary-line">
+                          {staySummaryText || "No stay or transport added yet"}
+                        </span>
+                      </button>
+                      <div className="plan-stay-accordion-actions">
+                        {previousDay &&
+                          (previousDay.night_area || previousDay.stay_name) && (
+                            <button
+                              type="button"
+                              className="plan-stay-copy-button"
+                              onClick={copyStayFromPreviousDay}
+                            >
+                              Copy from Day {previousDay.day_number}
+                            </button>
+                          )}
+                        <button
+                          type="button"
+                          className="plan-stay-toggle-button"
+                          aria-expanded={stayExpanded}
+                          onClick={() => setStayExpanded((current) => !current)}
+                        >
+                          {stayExpanded ? "Done" : "Edit"}
+                          <svg
+                            className={stayExpanded ? "is-expanded" : ""}
+                            viewBox="0 0 16 16"
+                            aria-hidden="true"
+                          >
+                            <path d="m4 6 4 4 4-4" />
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+
+                    {stayExpanded && (
+                      <div className="plan-stay-accordion-body">
+                        <div className="plan-night-fields">
+                          <label className="plan-field">
+                            <span>Area for the night</span>
+                            <input
+                              value={dayDraft.night_area}
+                              onChange={(event) =>
+                                setDayDraft((current) => ({
+                                  ...current,
+                                  night_area: event.target.value,
+                                }))
+                              }
+                              placeholder="e.g. Shinjuku or Apollo Bay"
+                            />
+                          </label>
+                          <label className="plan-field">
+                            <span>Hotel / Stay</span>
+                            <input
+                              value={dayDraft.stay_name}
+                              onChange={(event) =>
+                                setDayDraft((current) => ({
+                                  ...current,
+                                  stay_name: event.target.value,
+                                }))
+                              }
+                              placeholder="e.g. Park Hyatt or Coastal Airbnb"
+                            />
+                          </label>
+                          <label className="plan-field">
+                            <span>Stay map link</span>
+                            <input
+                              type="url"
+                              value={dayDraft.stay_map_url}
+                              onChange={(event) =>
+                                setDayDraft((current) => ({
+                                  ...current,
+                                  stay_map_url: event.target.value,
+                                }))
+                              }
+                              placeholder="https://..."
+                            />
+                          </label>
+                        </div>
+                        <div className="plan-transport-builder">
+                          <span className="plan-transport-label">Transport</span>
+                          {dayDraft.transports.length > 0 && (
+                            <div className="plan-transport-pills">
+                              {dayDraft.transports.map((transport) => (
+                                <span key={transport}>
+                                  {transport}
+                                  <button
+                                    type="button"
+                                    aria-label={`Remove ${transport}`}
+                                    onClick={() =>
+                                      setDayDraft((current) => ({
+                                        ...current,
+                                        transports: current.transports.filter(
+                                          (item) => item !== transport,
+                                        ),
+                                      }))
+                                    }
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          <div className="plan-transport-add">
+                            <input
+                              value={transportInput}
+                              maxLength={80}
+                              onChange={(event) =>
+                                setTransportInput(event.target.value)
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  addTransport(transportInput);
+                                }
+                              }}
+                              placeholder="SQ215 or Avis 8-seater"
+                            />
+                            <button
+                              type="button"
+                              disabled={
+                                !transportInput.trim() ||
+                                dayDraft.transports.length >= 10
+                              }
+                              onClick={() => addTransport(transportInput)}
+                            >
+                              Add
+                            </button>
+                          </div>
+                          <div className="plan-transport-suggestions">
+                            {TRANSPORT_SUGGESTIONS.map((transport) => (
+                              <button
+                                type="button"
+                                key={transport}
+                                disabled={
+                                  dayDraft.transports.length >= 10 ||
+                                  dayDraft.transports.some(
+                                    (item) =>
+                                      item.toLocaleLowerCase() ===
+                                      transport.toLocaleLowerCase(),
+                                  )
+                                }
+                                onClick={() => addTransport(transport)}
+                              >
+                                {transport}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {!companionMode && (plan.linked_chapter || !readOnly) && (
+                  <div className="plan-day-footer-bar">
+                    <div className="plan-day-footer-link">
+                      {plan.linked_chapter && (
+                        activeDay.linked_subchapter ? (
+                          <Link
+                            className="plan-linked-pill"
+                            href={`/dashboard/chapters/${plan.linked_chapter.id}?section=${activeDay.linked_subchapter.id}`}
+                          >
+                            {activeDay.linked_subchapter.photo_count > 0
+                              ? `Day ${activeDay.day_number} Photos (${activeDay.linked_subchapter.photo_count}) ↗`
+                              : "Open Subchapter ↗"}
+                          </Link>
+                        ) : !readOnly ? (
+                          <button
+                            type="button"
+                            className="plan-linked-pill is-pending"
+                            disabled={working || syncing}
+                            onClick={() => void syncWithChapter()}
+                          >
+                            {syncing ? "Syncing..." : "Sync subchapter"}
+                          </button>
+                        ) : null
+                      )}
+                    </div>
+                    {!readOnly && (
+                      !deleteDayConfirm ? (
+                        <button
+                          className="plan-delete-day"
+                          type="button"
+                          onClick={() => setDeleteDayConfirm(true)}
+                        >
+                          Delete Day {activeDay.day_number}
+                        </button>
+                      ) : (
+                        <div className="plan-inline-confirm plan-inline-confirm-danger">
+                          <span>
+                            Delete Day {activeDay.day_number} and{" "}
+                            {activeStops.length === 1
+                              ? "its 1 stop"
+                              : `its ${activeStops.length} stops`}
+                            ? Linked photo subchapters stay untouched.
+                          </span>
+                          <div className="plan-inline-confirm-actions">
+                            <button
+                              type="button"
+                              className="plan-confirm-delete-btn"
+                              disabled={working}
+                              onClick={() => void deleteDay(activeDay.id)}
+                            >
+                              Delete Day {activeDay.day_number}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteDayConfirm(false)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <TripStopTimeline
+                stops={activeStops}
+                readOnly={readOnly}
+                onMove={(stop, direction) => void moveStop(stop, direction)}
+                onEdit={(stop) => {
+                  setStopDraft(stopToDraft(stop));
+                  setStopEditor({ stop });
+                }}
+                onDelete={async (stop) => {
+                  try {
+                    await action(`${baseApi}/stops/${stop.id}`, "DELETE");
+                    await reload(activeDay.id);
+                  } catch (stopError) {
+                    setError(
+                      stopError instanceof Error
+                        ? stopError.message
+                        : "Unable to delete stop.",
+                    );
+                  }
+                }}
+                onAdd={() => {
+                  setStopDraft(emptyStop);
+                  setStopEditor({ stop: null });
+                }}
+              />
+            </>
+          ) : (
+            <section className="plan-empty-state compact">
+              <h2>Add your first day.</h2>
               {!readOnly && (
                 <button
+                  className="plan-primary-button"
                   type="button"
-                  disabled={working || syncing}
-                  className="plan-sync-button"
-                  onClick={() => void syncWithChapter()}
+                  onClick={() => void addDay()}
                 >
-                  {syncing ? "Syncing..." : "Sync with Chapter"}
+                  + Day
                 </button>
               )}
-              {!readOnly && !unlinkConfirm && (
-                <button type="button" onClick={() => setUnlinkConfirm(true)}>Unlink</button>
-              )}
-            </div>
-            {syncStatus && (
-              <p className="plan-sync-status" role="status">{syncStatus}</p>
-            )}
-            {unlinkConfirm && (
-              <div className="plan-inline-confirm">
-                <span>Keep the chapter and remove only this link?</span>
-                <button
-                  type="button"
-                  onClick={() => void changeLink({ chapterId: null })}
-                >
-                  Unlink
-                </button>
-                <button type="button" onClick={() => setUnlinkConfirm(false)}>Cancel</button>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div>
-              <span className="plan-link-label">Standalone plan</span>
-              <strong>Link a Photo Chapter when you are ready.</strong>
-            </div>
-            {!readOnly && (
-              <div className="plan-link-actions">
-                <button
-                  type="button"
-                  disabled={working}
-                  onClick={() => void changeLink({ createChapter: true })}
-                >
-                  Create &amp; Link Chapter
-                </button>
-                <ChapterSelect
-                  value={linkChapterId}
-                  onChange={(chapterId) => {
-                    setLinkChapterId(chapterId);
-                    if (chapterId) {
-                      void changeLink({ chapterId });
-                    }
-                  }}
-                  chapters={detail.unlinkedChapters}
-                  label="Link existing chapter"
-                  placeholder="Choose a chapter"
-                />
-              </div>
-            )}
-          </>
-        )}
-      </section>}
-
-      <TripDaySwitcher
-        days={detail.days}
-        activeDayId={activeDay?.id ?? ""}
-        onSelect={setActiveDayId}
-        onAdd={readOnly ? undefined : () => void addDay()}
-      />
-
-      {activeDay ? (
-        <>
-          <ActiveDayEditor
-            key={activeDay.id}
-            day={activeDay}
-            previousDay={
-              detail.days.find(
-                (day) => day.day_number === activeDay.day_number - 1,
-              ) ?? null
-            }
-            plan={plan}
-            readOnly={readOnly}
-            onSave={(patch) => void saveDay(activeDay.id, patch)}
-            onDelete={() => void deleteDay(activeDay.id)}
-            onCreateSubchapter={() => void generateSubchapters(activeDay.id)}
-            working={working}
-            canDeleteDay={!companionMode}
-            showOwnerActions={!companionMode}
-            saveBeforeSyncRef={saveActiveDayBeforeSyncRef}
-          />
-          <TripStopTimeline
-            stops={activeStops}
-            readOnly={readOnly}
-            onMove={(stop, direction) => void moveStop(stop, direction)}
-            onEdit={(stop) => {
-              setStopDraft(stopToDraft(stop));
-              setStopEditor({ stop });
-            }}
-            onDelete={async (stop) => {
-              try {
-                await action(`${baseApi}/stops/${stop.id}`, "DELETE");
-                await reload();
-              } catch (stopError) {
-                setError(
-                  stopError instanceof Error ? stopError.message : "Unable to delete stop.",
-                );
-              }
-            }}
-            onAdd={() => {
-              setStopDraft(emptyStop);
-              setStopEditor({ stop: null });
-            }}
-          />
+            </section>
+          )}
         </>
-      ) : (
-        <section className="plan-empty-state compact">
-          <h2>Add your first day.</h2>
-          {!readOnly && <button className="plan-primary-button" onClick={() => void addDay()}>+ Day</button>}
-        </section>
       )}
 
-      {!readOnly && !companionMode && (
-        <section className="plan-settings">
-          <div>
-            <p className="plan-kicker">PLAN SETTINGS</p>
-            <h2>Visibility and cleanup</h2>
-          </div>
-          <CompanionAccessCard plan={plan} onSaved={reload} disabled={working} />
-          <label className="plan-field">
-            <span>Itinerary on chapter</span>
-            <select
-              value={plan.show_on_chapter ? "show" : "private"}
-              disabled={!plan.linked_chapter || working}
-              onChange={(event) =>
-                void savePlan({ show_on_chapter: event.target.value === "show" })
-              }
-            >
-              <option value="private">Private</option>
-              <option value="show">Show on chapter</option>
-            </select>
-            {!plan.linked_chapter && (
-              <small>Link a photo chapter before showing this itinerary there.</small>
-            )}
-            {plan.linked_chapter && (
-              <small>
-                Private hides the itinerary from visitors. You can still view and
-                open your plan from the chapter.
-              </small>
-            )}
-          </label>
-          <div className="plan-delete-zone">
-            {!deleteConfirm ? (
-              <button type="button" onClick={() => setDeleteConfirm(true)}>Delete Plan</button>
+      {!readOnly && !companionMode && activeTab === "settings" && (
+        <div className="plan-settings-stack">
+          <section className="plan-settings-card" aria-labelledby="plan-details-heading">
+            <div className="plan-settings-card-head">
+              <p className="plan-kicker">PLAN DETAILS</p>
+              <h2 id="plan-details-heading">Title, country, and dates</h2>
+            </div>
+            <label className="plan-field">
+              <span>Plan title</span>
+              <input
+                type="text"
+                maxLength={MAX_CHAPTER_TITLE_LENGTH}
+                value={metaDraft.title}
+                onChange={(event) =>
+                  setMetaDraft((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))
+                }
+                placeholder="Plan title..."
+              />
+            </label>
+            <div className="plan-settings-meta-grid">
+              <CountrySelect
+                value={metaDraft.country}
+                onChange={(country) =>
+                  setMetaDraft((current) => ({ ...current, country }))
+                }
+                initialFavoriteCountries={favoriteCountries}
+              />
+              <DateRangeSelect
+                startDate={metaDraft.start_date}
+                endDate={metaDraft.end_date}
+                onChange={(start_date, end_date) =>
+                  setMetaDraft((current) => ({
+                    ...current,
+                    start_date,
+                    end_date,
+                  }))
+                }
+              />
+            </div>
+          </section>
+
+          <section className="plan-settings-card" aria-labelledby="plan-chapter-heading">
+            <div className="plan-settings-card-head">
+              <p className="plan-kicker">PHOTO CHAPTER &amp; SYNC</p>
+              <h2 id="plan-chapter-heading">Connect to hiplah Chapters</h2>
+            </div>
+
+            {plan.linked_chapter ? (
+              <div className="plan-linked-chapter-panel">
+                <div className="plan-linked-chapter-row">
+                  <div>
+                    <span className="plan-link-label">Linked Chapter</span>
+                    <strong>{plan.linked_chapter.title}</strong>
+                    {syncDiff && (
+                      <p className="plan-sync-diff-copy">{syncDiff.summary}</p>
+                    )}
+                  </div>
+                  <div className="plan-link-actions">
+                    <Link href={`/dashboard/chapters/${plan.linked_chapter.id}`}>
+                      Open Chapter
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={working || syncing}
+                      className="plan-sync-button"
+                      onClick={() => void syncWithChapter()}
+                    >
+                      {syncing ? "Syncing..." : "Sync with Chapter"}
+                    </button>
+                    {!unlinkConfirm && (
+                      <button
+                        type="button"
+                        onClick={() => setUnlinkConfirm(true)}
+                      >
+                        Unlink
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {unlinkConfirm && (
+                  <div className="plan-inline-confirm">
+                    <span>Keep the chapter and remove only this link?</span>
+                    <button
+                      type="button"
+                      onClick={() => void changeLink({ chapterId: null })}
+                    >
+                      Unlink
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUnlinkConfirm(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
             ) : (
-              <div className="plan-inline-confirm">
-                <span>The linked Photo Chapter and its subchapters will stay untouched.</span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      await action(`/api/plans/${planId}`, "DELETE");
-                      router.push("/dashboard/plans");
-                    } catch (deleteError) {
-                      setError(
-                        deleteError instanceof Error
-                          ? deleteError.message
-                          : "Unable to delete plan.",
-                      );
-                    }
-                  }}
-                >
-                  Delete plan
-                </button>
-                <button type="button" onClick={() => setDeleteConfirm(false)}>Cancel</button>
+              <div className="plan-standalone-chapter-panel">
+                <p>
+                  Standalone plan. Link a photo chapter anytime to organize
+                  photos by day under one link.
+                </p>
+                <div className="plan-link-actions">
+                  <button
+                    type="button"
+                    className="plan-primary-button"
+                    disabled={working}
+                    onClick={() => void changeLink({ createChapter: true })}
+                  >
+                    Create &amp; Link Chapter
+                  </button>
+                  <ChapterSelect
+                    value={linkChapterId}
+                    onChange={(chapterId) => {
+                      setLinkChapterId(chapterId);
+                      if (chapterId) {
+                        void changeLink({ chapterId });
+                      }
+                    }}
+                    chapters={detail.unlinkedChapters}
+                    label="Or link an existing chapter"
+                    placeholder="Choose a chapter"
+                  />
+                </div>
               </div>
             )}
-          </div>
-        </section>
+
+            <label className="plan-field plan-visibility-select">
+              <span>Itinerary on chapter</span>
+              <select
+                value={plan.show_on_chapter ? "show" : "private"}
+                disabled={!plan.linked_chapter || working}
+                onChange={(event) =>
+                  void savePlanSetting({
+                    show_on_chapter: event.target.value === "show",
+                  })
+                }
+              >
+                <option value="private">Private</option>
+                <option value="show">Show on chapter</option>
+              </select>
+              <small>
+                {plan.linked_chapter
+                  ? "Private hides the itinerary from chapter visitors. You can still open your plan from the chapter."
+                  : "Link a photo chapter first to show this itinerary there."}
+              </small>
+            </label>
+          </section>
+
+          <section className="plan-settings-card" aria-labelledby="plan-companion-heading">
+            <CompanionAccessCard
+              plan={plan}
+              onSaved={() => reload(activeDay?.id).then(() => undefined)}
+              disabled={working}
+            />
+          </section>
+
+          <section className="plan-settings-card plan-settings-tools-card" aria-labelledby="plan-tools-heading">
+            <div className="plan-settings-card-head">
+              <p className="plan-kicker">TOOLS &amp; CLEANUP</p>
+              <h2 id="plan-tools-heading">Import or remove this plan</h2>
+            </div>
+            <div className="plan-settings-tools-row">
+              {builder && (
+                <button
+                  type="button"
+                  className="plan-quiet-button"
+                  onClick={() =>
+                    guardNavigation("Import from AI", () => setImportOpen(true))
+                  }
+                >
+                  Import / Replace Days from AI
+                </button>
+              )}
+              {!deleteConfirm ? (
+                <button
+                  type="button"
+                  className="plan-danger-button"
+                  onClick={() => setDeleteConfirm(true)}
+                >
+                  Delete Plan
+                </button>
+              ) : (
+                <div className="plan-inline-confirm plan-inline-confirm-danger">
+                  <span>
+                    The linked Photo Chapter and its subchapters will stay
+                    untouched.
+                  </span>
+                  <div className="plan-inline-confirm-actions">
+                    <button
+                      type="button"
+                      className="plan-confirm-delete-btn"
+                      disabled={working}
+                      onClick={async () => {
+                        try {
+                          await action(`/api/plans/${planId}`, "DELETE");
+                          router.push("/dashboard/plans");
+                        } catch (deleteError) {
+                          setError(
+                            deleteError instanceof Error
+                              ? deleteError.message
+                              : "Unable to delete plan.",
+                          );
+                        }
+                      }}
+                    >
+                      Confirm Delete Plan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirm(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
       )}
 
-      {error && <p className="plan-error plan-workspace-error" role="alert">{error}</p>}
+      {hasUnsavedChanges && !readOnly && (
+        <div
+          className="plan-sticky-save-bar"
+          role="region"
+          aria-label="Unsaved changes"
+        >
+          <span>{unsavedLabel}</span>
+          <div className="plan-sticky-save-actions">
+            <button
+              type="button"
+              disabled={savingDrafts || working}
+              onClick={discardDirtyDrafts}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="plan-primary-button"
+              disabled={savingDrafts || working}
+              onClick={() => void saveDirtyDrafts()}
+            >
+              {savingDrafts ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {pendingNav && (
+        <div
+          className="plan-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingDrafts) {
+              setPendingNav(null);
+            }
+          }}
+        >
+          <section
+            className="plan-modal plan-unsaved-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="plan-unsaved-title"
+          >
+            <div className="plan-modal-header">
+              <div>
+                <p className="plan-kicker">UNSAVED CHANGES</p>
+                <h2 id="plan-unsaved-title">Save your changes before leaving?</h2>
+              </div>
+              <button
+                className="plan-icon-button"
+                type="button"
+                aria-label="Stay on current view"
+                disabled={savingDrafts}
+                onClick={() => setPendingNav(null)}
+              >
+                Close
+              </button>
+            </div>
+            <p className="plan-unsaved-copy">
+              {unsavedLabel}. Choose whether to save or discard them before
+              moving to {pendingNav.label}.
+            </p>
+            <div className="plan-unsaved-actions">
+              <button
+                type="button"
+                className="plan-primary-button"
+                disabled={savingDrafts}
+                onClick={async () => {
+                  const next = pendingNav;
+                  const saved = await saveDirtyDrafts();
+                  setPendingNav(null);
+                  if (saved) next.run();
+                }}
+              >
+                {savingDrafts ? "Saving..." : "Save & continue"}
+              </button>
+              <button
+                type="button"
+                className="plan-danger-outline-button"
+                disabled={savingDrafts}
+                onClick={() => {
+                  const next = pendingNav;
+                  discardDirtyDrafts();
+                  setPendingNav(null);
+                  next.run();
+                }}
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                disabled={savingDrafts}
+                onClick={() => setPendingNav(null)}
+              >
+                Stay
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {stopEditor && !readOnly && (
         <div className="plan-modal-backdrop" role="presentation">
@@ -603,7 +1471,9 @@ export default function TripPlanWorkspace({
           >
             <div className="plan-modal-header">
               <div>
-                <p className="plan-kicker">{activeDay ? `DAY ${activeDay.day_number}` : "STOP"}</p>
+                <p className="plan-kicker">
+                  {activeDay ? `DAY ${activeDay.day_number}` : "STOP"}
+                </p>
                 <h2>{stopEditor.stop ? "Edit stop" : "Add a stop"}</h2>
               </div>
               <button
@@ -622,7 +1492,10 @@ export default function TripPlanWorkspace({
                   type="time"
                   value={stopDraft.start_time}
                   onChange={(event) =>
-                    setStopDraft((draft) => ({ ...draft, start_time: event.target.value }))
+                    setStopDraft((draft) => ({
+                      ...draft,
+                      start_time: event.target.value,
+                    }))
                   }
                 />
               </label>
@@ -632,7 +1505,10 @@ export default function TripPlanWorkspace({
                   required
                   value={stopDraft.title}
                   onChange={(event) =>
-                    setStopDraft((draft) => ({ ...draft, title: event.target.value }))
+                    setStopDraft((draft) => ({
+                      ...draft,
+                      title: event.target.value,
+                    }))
                   }
                   autoFocus
                 />
@@ -655,7 +1531,10 @@ export default function TripPlanWorkspace({
                 <input
                   value={stopDraft.address}
                   onChange={(event) =>
-                    setStopDraft((draft) => ({ ...draft, address: event.target.value }))
+                    setStopDraft((draft) => ({
+                      ...draft,
+                      address: event.target.value,
+                    }))
                   }
                 />
               </label>
@@ -665,7 +1544,10 @@ export default function TripPlanWorkspace({
                   type="url"
                   value={stopDraft.map_url}
                   onChange={(event) =>
-                    setStopDraft((draft) => ({ ...draft, map_url: event.target.value }))
+                    setStopDraft((draft) => ({
+                      ...draft,
+                      map_url: event.target.value,
+                    }))
                   }
                   placeholder="https://"
                 />
@@ -675,7 +1557,10 @@ export default function TripPlanWorkspace({
                 <textarea
                   value={stopDraft.notes}
                   onChange={(event) =>
-                    setStopDraft((draft) => ({ ...draft, notes: event.target.value }))
+                    setStopDraft((draft) => ({
+                      ...draft,
+                      notes: event.target.value,
+                    }))
                   }
                 />
               </label>
@@ -693,14 +1578,21 @@ export default function TripPlanWorkspace({
               </label>
             </div>
             <div className="plan-modal-actions">
-              <button type="button" onClick={() => setStopEditor(null)}>Cancel</button>
-              <button className="plan-primary-button" disabled={working} type="submit">
+              <button type="button" onClick={() => setStopEditor(null)}>
+                Cancel
+              </button>
+              <button
+                className="plan-primary-button"
+                disabled={working}
+                type="submit"
+              >
                 {working ? "Saving..." : "Save Stop"}
               </button>
             </div>
           </form>
         </div>
       )}
+
       {importOpen && detail && builder && (
         <PlanAiImportModal
           mode="existing"
@@ -712,113 +1604,13 @@ export default function TripPlanWorkspace({
             detail.days.filter((day) => day.linked_subchapter_id).length
           }
           onImported={(nextDetail) => {
-            setDetail(nextDetail);
-            setActiveDayId(nextDetail.days[0]?.id ?? "");
+            applyLoadedDetail(nextDetail, nextDetail.days[0]?.id);
+            setStayExpanded(false);
+            setActiveTab("itinerary");
           }}
         />
       )}
     </main>
-  );
-}
-
-function PlanMetaEditor({
-  plan,
-  favoriteCountries,
-  disabled,
-  onSave,
-  builder,
-  planId,
-  onImport,
-  saveBeforeSyncRef,
-}: {
-  plan: Plan;
-  favoriteCountries: string[];
-  disabled: boolean;
-  onSave: (plan: Partial<Plan>) => Promise<void>;
-  builder: boolean;
-  planId: string;
-  onImport: () => void;
-  saveBeforeSyncRef: RefObject<() => Promise<void>>;
-}) {
-  const [title, setTitle] = useState(plan.title);
-  const [country, setCountry] = useState(plan.country ?? "");
-  const [startDate, setStartDate] = useState(plan.start_date ?? "");
-  const [endDate, setEndDate] = useState(plan.end_date ?? "");
-  const dirty =
-    title !== plan.title ||
-    country !== (plan.country ?? "") ||
-    startDate !== (plan.start_date ?? "") ||
-    endDate !== (plan.end_date ?? "");
-  useEffect(() => {
-    saveBeforeSyncRef.current = async () => {
-      if (!dirty || !title.trim()) return;
-      await onSave({
-        title: title.trim(),
-        country: country || null,
-        start_date: startDate || null,
-        end_date: endDate || null,
-      });
-    };
-  }, [
-    country,
-    dirty,
-    endDate,
-    onSave,
-    saveBeforeSyncRef,
-    startDate,
-    title,
-  ]);
-  return (
-    <section className="plan-meta-editor">
-      <div className="plan-meta-heading-row">
-        <p className="plan-kicker">HIPLAH PLAN</p>
-        {builder && (
-          <div className="plan-builder-page-actions">
-            <button type="button" onClick={onImport}>Import from AI</button>
-            <Link href={`/dashboard/plans/${planId}`}>View Plan</Link>
-          </div>
-        )}
-      </div>
-      <label className="sr-only" htmlFor="plan-title-input">Plan title</label>
-      <input
-        id="plan-title-input"
-        type="text"
-        className="plan-title-input"
-        value={title}
-        placeholder="Plan title..."
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      <div className="plan-meta-fields">
-        <CountrySelect
-          value={country}
-          onChange={setCountry}
-          initialFavoriteCountries={favoriteCountries}
-        />
-        <DateRangeSelect
-          startDate={startDate}
-          endDate={endDate}
-          onChange={(start, end) => {
-            setStartDate(start);
-            setEndDate(end);
-          }}
-        />
-        <button
-          className="plan-primary-button"
-          type="button"
-          disabled={disabled || !dirty || !title.trim()}
-          onClick={() =>
-            onSave({
-              title: title.trim(),
-              country: country || null,
-              start_date: startDate || null,
-              end_date: endDate || null,
-            })
-          }
-        >
-          Save
-        </button>
-      </div>
-    </section>
   );
 }
 
@@ -830,7 +1622,7 @@ export function TripDaySwitcher({
 }: {
   days: PlanDay[];
   activeDayId: string;
-  onSelect: (dayId: string) => void;
+  onSelect: (day: PlanDay) => void;
   onAdd?: () => void;
 }) {
   return (
@@ -840,303 +1632,19 @@ export function TripDaySwitcher({
           className={day.id === activeDayId ? "is-active" : ""}
           type="button"
           key={day.id}
-          onClick={() => onSelect(day.id)}
+          onClick={() => onSelect(day)}
           aria-current={day.id === activeDayId ? "step" : undefined}
         >
           <strong>Day {day.day_number}</strong>
           <span>{formatShortDate(day.plan_date)}</span>
         </button>
       ))}
-      {onAdd && <button className="plan-add-day" type="button" onClick={onAdd}>+ Day</button>}
+      {onAdd && (
+        <button className="plan-add-day" type="button" onClick={onAdd}>
+          + Day
+        </button>
+      )}
     </nav>
-  );
-}
-
-function ActiveDayEditor({
-  day,
-  previousDay,
-  plan,
-  readOnly,
-  working,
-  onSave,
-  onDelete,
-  onCreateSubchapter,
-  canDeleteDay = true,
-  showOwnerActions = true,
-  saveBeforeSyncRef,
-}: {
-  day: PlanDay;
-  previousDay: PlanDay | null;
-  plan: Plan;
-  readOnly: boolean;
-  working: boolean;
-  onSave: (
-    patch: Pick<
-      PlanDay,
-      | "title"
-      | "plan_date"
-      | "summary"
-      | "night_area"
-      | "stay_name"
-      | "stay_map_url"
-      | "transports"
-    >,
-  ) => void;
-  onDelete: () => void;
-  onCreateSubchapter: () => void;
-  canDeleteDay?: boolean;
-  showOwnerActions?: boolean;
-  saveBeforeSyncRef?: RefObject<() => Promise<void>>;
-}) {
-  const [title, setTitle] = useState(day.title);
-  const [summary, setSummary] = useState(day.summary ?? "");
-  const [planDate, setPlanDate] = useState(day.plan_date ?? "");
-  const [nightArea, setNightArea] = useState(day.night_area ?? "");
-  const [stayName, setStayName] = useState(day.stay_name ?? "");
-  const [stayMapUrl, setStayMapUrl] = useState(day.stay_map_url ?? "");
-  const [transports, setTransports] = useState(day.transports ?? []);
-  const [transportInput, setTransportInput] = useState("");
-  const dirty =
-    title !== day.title ||
-    summary !== (day.summary ?? "") ||
-    planDate !== (day.plan_date ?? "") ||
-    nightArea !== (day.night_area ?? "") ||
-    stayName !== (day.stay_name ?? "") ||
-    stayMapUrl !== (day.stay_map_url ?? "") ||
-    transports.join("\n") !== (day.transports ?? []).join("\n");
-  useEffect(() => {
-    if (!saveBeforeSyncRef) return;
-    saveBeforeSyncRef.current = async () => {
-      if (!dirty || !title.trim()) return;
-      await onSave({
-        title,
-        plan_date: planDate || null,
-        summary,
-        night_area: nightArea || null,
-        stay_name: stayName || null,
-        stay_map_url: stayMapUrl || null,
-        transports,
-      });
-    };
-  }, [
-    dirty,
-    nightArea,
-    onSave,
-    planDate,
-    saveBeforeSyncRef,
-    stayMapUrl,
-    stayName,
-    summary,
-    title,
-    transports,
-  ]);
-
-  function addTransport(value: string) {
-    const next = value.trim();
-    if (
-      !next ||
-      transports.some((item) => item.toLocaleLowerCase() === next.toLocaleLowerCase()) ||
-      transports.length >= 10
-    ) {
-      return;
-    }
-    setTransports((current) => [...current, next]);
-    setTransportInput("");
-  }
-  return (
-    <section className="plan-active-day">
-      <div className="plan-active-day-heading">
-        <div className="plan-day-title-block">
-          <p className="plan-kicker">DAY {day.day_number}</p>
-          {readOnly ? (
-            <h2>{day.title || `Day ${day.day_number}`}</h2>
-          ) : (
-            <input
-              type="text"
-              aria-label={`Day ${day.day_number} title`}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={`Day ${day.day_number}`}
-            />
-          )}
-        </div>
-        {!readOnly && (
-          <div className="plan-day-header-controls">
-            <label className="plan-day-date">
-              <span>Date</span>
-              <input
-                type="date"
-                value={planDate}
-                onChange={(event) => setPlanDate(event.target.value)}
-              />
-            </label>
-            <button
-              className="plan-quiet-button"
-              type="button"
-              disabled={working || !dirty}
-              onClick={() =>
-                onSave({
-                  title,
-                  plan_date: planDate || null,
-                  summary,
-                  night_area: nightArea || null,
-                  stay_name: stayName || null,
-                  stay_map_url: stayMapUrl || null,
-                  transports,
-                })
-              }
-            >
-              Save day
-            </button>
-          </div>
-        )}
-      </div>
-      {!readOnly ? (
-        <label className="plan-field plan-day-summary-field">
-          <span>Short summary</span>
-          <textarea
-            rows={2}
-            value={summary}
-            onChange={(event) => setSummary(event.target.value)}
-            placeholder="A slow morning, then the coast."
-          />
-        </label>
-      ) : (
-        day.summary && <p className="plan-day-summary">{day.summary}</p>
-      )}
-      {!readOnly && (
-        <section className="plan-night-transport" aria-label="Night and transport">
-          <div className="plan-night-transport-heading">
-            <div>
-              <p className="plan-kicker">NIGHT &amp; TRANSPORT</p>
-              <span>Keep the practical details close to the day.</span>
-            </div>
-            {previousDay && (previousDay.night_area || previousDay.stay_name) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNightArea(previousDay.night_area ?? "");
-                  setStayName(previousDay.stay_name ?? "");
-                  setStayMapUrl(previousDay.stay_map_url ?? "");
-                }}
-              >
-                Copy from Day {previousDay.day_number}
-              </button>
-            )}
-          </div>
-          <div className="plan-night-fields">
-            <label className="plan-field">
-              <span>Area for the night</span>
-              <input
-                value={nightArea}
-                onChange={(event) => setNightArea(event.target.value)}
-                placeholder="e.g. Shinjuku or Apollo Bay"
-              />
-            </label>
-            <label className="plan-field">
-              <span>Hotel / Stay</span>
-              <input
-                value={stayName}
-                onChange={(event) => setStayName(event.target.value)}
-                placeholder="e.g. Park Hyatt or Coastal Airbnb"
-              />
-            </label>
-            <label className="plan-field">
-              <span>Stay map link</span>
-              <input
-                type="url"
-                value={stayMapUrl}
-                onChange={(event) => setStayMapUrl(event.target.value)}
-                placeholder="https://..."
-              />
-            </label>
-          </div>
-          <div className="plan-transport-builder">
-            <span className="plan-transport-label">Transport</span>
-            <div className="plan-transport-pills">
-              {transports.map((transport) => (
-                <span key={transport}>
-                  {transport}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${transport}`}
-                    onClick={() =>
-                      setTransports((current) =>
-                        current.filter((item) => item !== transport),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-            <div className="plan-transport-add">
-              <input
-                value={transportInput}
-                maxLength={80}
-                onChange={(event) => setTransportInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addTransport(transportInput);
-                  }
-                }}
-                placeholder="SQ215 or Avis 8-seater"
-              />
-              <button
-                type="button"
-                disabled={!transportInput.trim() || transports.length >= 10}
-                onClick={() => addTransport(transportInput)}
-              >
-                Add
-              </button>
-            </div>
-            <div className="plan-transport-suggestions">
-              {["Flight", "Car Rental", "Train", "Bus", "Ferry", "Taxi / Grab", "Walk"].map(
-                (transport) => (
-                  <button
-                    type="button"
-                    key={transport}
-                    disabled={
-                      transports.length >= 10 ||
-                      transports.some(
-                        (item) =>
-                          item.toLocaleLowerCase() === transport.toLocaleLowerCase(),
-                      )
-                    }
-                    onClick={() => addTransport(transport)}
-                  >
-                    {transport}
-                  </button>
-                ),
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-      {showOwnerActions && <div className="plan-subchapter-action">
-        {day.linked_subchapter ? (
-          <Link
-            className="plan-linked-pill"
-            href={`/dashboard/chapters/${day.linked_subchapter.id}`}
-          >
-            Subchapter linked: {day.linked_subchapter.title}
-          </Link>
-        ) : plan.linked_chapter && !readOnly ? (
-          <button type="button" disabled={working} onClick={onCreateSubchapter}>
-            Create Subchapter
-          </button>
-        ) : (
-          <span>Link a chapter to generate subchapters.</span>
-        )}
-        {!readOnly && canDeleteDay && (
-          <button className="plan-delete-day" type="button" onClick={onDelete}>
-            Delete day
-          </button>
-        )}
-      </div>}
-    </section>
   );
 }
 
@@ -1155,6 +1663,7 @@ export function TripStopTimeline({
   onDelete: (stop: PlanStop) => void;
   onAdd: () => void;
 }) {
+  const [confirmingStopId, setConfirmingStopId] = useState<string | null>(null);
   const orderedStops = useMemo(
     () => [...stops].sort((left, right) => left.sort_order - right.sort_order),
     [stops],
@@ -1167,7 +1676,11 @@ export function TripStopTimeline({
           <h2>Stops for the day</h2>
         </div>
         {!readOnly && (
-          <button className="plan-primary-button" type="button" onClick={onAdd}>
+          <button
+            className="plan-primary-button"
+            type="button"
+            onClick={onAdd}
+          >
             + Add Stop
           </button>
         )}
@@ -1194,7 +1707,7 @@ export function TripStopTimeline({
                         `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stop.address)}`
                       }
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                     >
                       Maps
                     </a>
@@ -1226,8 +1739,37 @@ export function TripStopTimeline({
                   >
                     ↓
                   </button>
-                  <button type="button" onClick={() => onEdit(stop)}>Edit</button>
-                  <button type="button" onClick={() => onDelete(stop)}>Delete</button>
+                  <button type="button" onClick={() => onEdit(stop)}>
+                    Edit
+                  </button>
+                  {confirmingStopId === stop.id ? (
+                    <>
+                      <button
+                        type="button"
+                        className="plan-stop-confirm-delete"
+                        onClick={() => {
+                          setConfirmingStopId(null);
+                          onDelete(stop);
+                        }}
+                      >
+                        Delete Stop
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingStopId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="plan-stop-delete-button"
+                      onClick={() => setConfirmingStopId(stop.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               )}
             </li>
@@ -1236,32 +1778,19 @@ export function TripStopTimeline({
       ) : (
         <div className="plan-timeline-empty">
           <p>No stops yet. Leave room for the day, or add the first place.</p>
-          {!readOnly && <button className="plan-quiet-button" onClick={onAdd}>Add stop</button>}
+          {!readOnly && (
+            <button
+              className="plan-quiet-button"
+              type="button"
+              onClick={onAdd}
+            >
+              Add stop
+            </button>
+          )}
         </div>
       )}
     </section>
   );
-}
-
-function stopToDraft(stop: PlanStop): StopDraft {
-  return {
-    start_time: stop.start_time ?? "",
-    title: stop.title,
-    drive_duration: stop.drive_duration ?? "",
-    address: stop.address ?? "",
-    map_url: stop.map_url ?? "",
-    notes: stop.notes ?? "",
-    backup_option: stop.backup_option ?? "",
-  };
-}
-
-function formatShortDate(value: string | null) {
-  if (!value) return "No date";
-  return new Intl.DateTimeFormat("en", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${value}T00:00:00Z`));
 }
 
 function CompanionAccessCard({
@@ -1273,15 +1802,18 @@ function CompanionAccessCard({
   onSaved: () => Promise<void>;
   disabled: boolean;
 }) {
-  const [enabled, setEnabled] = useState(plan.companion_enabled);
-  const [hasPin, setHasPin] = useState(Boolean(plan.has_pin));
+  const enabled = plan.companion_enabled;
+  const hasPin = Boolean(plan.has_pin);
   const [pin, setPin] = useState("");
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [resetConfirm, setResetConfirm] = useState(false);
 
-  async function update(body: Record<string, unknown>) {
+  async function update(
+    body: Record<string, unknown>,
+    successMessage: string,
+  ) {
     setWorking(true);
     setError("");
     setMessage("");
@@ -1297,12 +1829,12 @@ function CompanionAccessCard({
         has_pin?: boolean;
         share_token?: string;
       };
-      if (!response.ok) throw new Error(payload.error ?? "Unable to save companion access.");
-      setEnabled(Boolean(payload.companion_enabled));
-      setHasPin(Boolean(payload.has_pin));
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to save companion access.");
+      }
       setPin("");
       setResetConfirm(false);
-      setMessage("Companion access saved.");
+      setMessage(successMessage);
       await onSaved();
     } catch (updateError) {
       setError(
@@ -1329,78 +1861,249 @@ function CompanionAccessCard({
 
   return (
     <div className="plan-companion-card">
-      <div>
-        <p className="plan-kicker">COMPANION ACCESS</p>
-        <h3>Plan together</h3>
-      </div>
-      <label className="plan-field">
-        <span>Access</span>
-        <select
-          value={enabled ? "enabled" : "disabled"}
-          disabled={disabled || working}
-          onChange={(event) => {
-            const nextEnabled = event.target.value === "enabled";
-            if (nextEnabled && !hasPin) {
-              setError("Set a PIN before enabling companion access.");
-              return;
-            }
-            void update({ enabled: nextEnabled });
-          }}
+      <div className="plan-companion-head">
+        <div>
+          <p className="plan-kicker">COMPANION ACCESS</p>
+          <h2 id="plan-companion-heading">Plan together without accounts</h2>
+        </div>
+        <span
+          className={`plan-companion-status-badge ${enabled ? "is-active" : ""}`}
         >
-          <option value="disabled">Disabled</option>
-          <option value="enabled">Enabled with PIN</option>
-        </select>
-      </label>
-      <div className="plan-companion-pin-row">
-        <label className="plan-field">
-          <span>Plan PIN</span>
-          <input
-            type="password"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            minLength={4}
-            maxLength={8}
-            value={pin}
-            onChange={(event) => setPin(event.target.value.replace(/\D/g, "").slice(0, 8))}
-            placeholder="4 to 8 digits"
-            autoComplete="new-password"
-          />
-        </label>
-        <button
-          className="plan-primary-button"
-          type="button"
-          disabled={disabled || working || pin.length < 4}
-          onClick={() => void update({ enabled, pin })}
-        >
-          {hasPin ? "Update PIN" : "Set PIN"}
-        </button>
+          {enabled ? "Active" : "Off"}
+        </span>
       </div>
-      {enabled && plan.share_token && (
-        <div className="plan-companion-link-row">
-          <code>/plan/{plan.share_token}</code>
-          <button type="button" onClick={() => void copyLink()}>Copy Companion Link</button>
+
+      <p>
+        Friends with this private link and PIN can view the itinerary and add or
+        edit stops without creating a hiplah account.
+      </p>
+
+      {!enabled ? (
+        <div className="plan-companion-setup">
+          {hasPin && (
+            <div className="plan-companion-quick-enable">
+              <button
+                type="button"
+                className="plan-primary-button"
+                disabled={disabled || working}
+                onClick={() =>
+                  void update({ enabled: true }, "Companion access enabled.")
+                }
+              >
+                {working ? "Enabling..." : "Enable with Saved PIN"}
+              </button>
+              <span>Or enter a new PIN below to enable immediately.</span>
+            </div>
+          )}
+          <div className="plan-companion-pin-row">
+            <label className="plan-field">
+              <span>{hasPin ? "New PIN (optional)" : "Choose a Plan PIN"}</span>
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                minLength={4}
+                maxLength={8}
+                value={pin}
+                onChange={(event) =>
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                }
+                placeholder="4 to 8 digits"
+                autoComplete="new-password"
+              />
+            </label>
+            <button
+              className="plan-primary-button"
+              type="button"
+              disabled={disabled || working || pin.length < 4}
+              onClick={() =>
+                void update(
+                  { enabled: true, pin },
+                  "Companion access enabled with PIN.",
+                )
+              }
+            >
+              {working ? "Saving..." : "Enable with PIN"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="plan-companion-active-controls">
+          {plan.share_token && (
+            <div className="plan-companion-link-row">
+              <code>/plan/{plan.share_token}</code>
+              <button type="button" onClick={() => void copyLink()}>
+                Copy Companion Link
+              </button>
+            </div>
+          )}
+          <div className="plan-companion-pin-row">
+            <label className="plan-field">
+              <span>Change Plan PIN</span>
+              <input
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                minLength={4}
+                maxLength={8}
+                value={pin}
+                onChange={(event) =>
+                  setPin(event.target.value.replace(/\D/g, "").slice(0, 8))
+                }
+                placeholder="Enter 4 to 8 digits"
+                autoComplete="new-password"
+              />
+            </label>
+            <button
+              className="plan-quiet-button"
+              type="button"
+              disabled={disabled || working || pin.length < 4}
+              onClick={() =>
+                void update(
+                  { enabled: true, pin },
+                  "PIN updated. Previous sessions were signed out.",
+                )
+              }
+            >
+              Update PIN
+            </button>
+          </div>
+          <div className="plan-companion-footer-actions">
+            {!resetConfirm ? (
+              <button
+                className="plan-text-button"
+                type="button"
+                disabled={disabled || working}
+                onClick={() => setResetConfirm(true)}
+              >
+                Reset Link
+              </button>
+            ) : (
+              <div className="plan-inline-confirm">
+                <span>The old companion link will stop working.</span>
+                <button
+                  type="button"
+                  disabled={disabled || working}
+                  onClick={() =>
+                    void update(
+                      { enabled: true, regenerateToken: true },
+                      "Companion link reset.",
+                    )
+                  }
+                >
+                  Reset
+                </button>
+                <button type="button" onClick={() => setResetConfirm(false)}>
+                  Cancel
+                </button>
+              </div>
+            )}
+            <button
+              className="plan-text-button"
+              type="button"
+              disabled={disabled || working}
+              onClick={() =>
+                void update(
+                  { enabled: false },
+                  "Companion access disabled.",
+                )
+              }
+            >
+              Disable Access
+            </button>
+          </div>
         </div>
       )}
-      <p>Friends with this link and PIN can view the itinerary and add or edit stops without an account.</p>
-      {enabled && (
-        !resetConfirm ? (
-          <button
-            className="plan-text-button"
-            type="button"
-            onClick={() => setResetConfirm(true)}
-          >
-            Reset Link
-          </button>
-        ) : (
-          <div className="plan-inline-confirm">
-            <span>The old companion link will stop working.</span>
-            <button type="button" onClick={() => void update({ enabled, regenerateToken: true })}>Reset</button>
-            <button type="button" onClick={() => setResetConfirm(false)}>Cancel</button>
-          </div>
-        )
+
+      {message && (
+        <p className="plan-inline-success" role="status">
+          {message}
+        </p>
       )}
-      {message && <p className="plan-inline-success" role="status">{message}</p>}
-      {error && <p className="plan-error" role="alert">{error}</p>}
+      {error && (
+        <p className="plan-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
+}
+
+function emptyMetaDraft(): PlanMetaDraft {
+  return { title: "", country: "", start_date: "", end_date: "" };
+}
+
+function planToMetaDraft(plan: Plan): PlanMetaDraft {
+  return {
+    title: plan.title,
+    country: plan.country ?? "",
+    start_date: plan.start_date ?? "",
+    end_date: plan.end_date ?? "",
+  };
+}
+
+function metaDraftsEqual(left: PlanMetaDraft, right: PlanMetaDraft) {
+  return (
+    left.title === right.title &&
+    left.country === right.country &&
+    left.start_date === right.start_date &&
+    left.end_date === right.end_date
+  );
+}
+
+function emptyDayDraft(): DayDraft {
+  return {
+    title: "",
+    plan_date: "",
+    summary: "",
+    night_area: "",
+    stay_name: "",
+    stay_map_url: "",
+    transports: [],
+  };
+}
+
+function dayToDraft(day: PlanDay): DayDraft {
+  return {
+    title: day.title,
+    plan_date: day.plan_date ?? "",
+    summary: day.summary ?? "",
+    night_area: day.night_area ?? "",
+    stay_name: day.stay_name ?? "",
+    stay_map_url: day.stay_map_url ?? "",
+    transports: [...(day.transports ?? [])],
+  };
+}
+
+function dayDraftsEqual(left: DayDraft, right: DayDraft) {
+  return (
+    left.title === right.title &&
+    left.plan_date === right.plan_date &&
+    left.summary === right.summary &&
+    left.night_area === right.night_area &&
+    left.stay_name === right.stay_name &&
+    left.stay_map_url === right.stay_map_url &&
+    left.transports.join("\n") === right.transports.join("\n")
+  );
+}
+
+function stopToDraft(stop: PlanStop): StopDraft {
+  return {
+    start_time: stop.start_time ?? "",
+    title: stop.title,
+    drive_duration: stop.drive_duration ?? "",
+    address: stop.address ?? "",
+    map_url: stop.map_url ?? "",
+    notes: stop.notes ?? "",
+    backup_option: stop.backup_option ?? "",
+  };
+}
+
+function formatShortDate(value: string | null) {
+  if (!value) return "No date";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
 }

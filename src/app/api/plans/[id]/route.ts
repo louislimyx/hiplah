@@ -28,6 +28,7 @@ export async function GET(_request: Request, context: Context) {
     .filter((value): value is string => Boolean(value));
   const [
     { data: linkedChapter, error: chapterError },
+    { count: linkedSubchapterCount, error: subchapterCountError },
     { data: chapters, error: chaptersError },
     { data: linkedSubchapters, error: subchapterError },
     { data: photos, error: photoError },
@@ -42,6 +43,13 @@ export async function GET(_request: Request, context: Context) {
           .eq("owner_id", owned.user.id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    linkedChapterId
+      ? owned.supabase
+          .from("chapters")
+          .select("id", { count: "exact", head: true })
+          .eq("parent_chapter_id", linkedChapterId)
+          .eq("owner_id", owned.user.id)
+      : Promise.resolve({ count: 0, error: null }),
     owned.supabase
       .from("chapters")
       .select(
@@ -53,7 +61,7 @@ export async function GET(_request: Request, context: Context) {
     linkedSubchapterIds.length
       ? owned.supabase
           .from("chapters")
-          .select("id, title")
+          .select("id, title, event_date, sort_order")
           .in("id", linkedSubchapterIds)
           .eq("owner_id", owned.user.id)
       : Promise.resolve({ data: [], error: null }),
@@ -71,7 +79,11 @@ export async function GET(_request: Request, context: Context) {
       : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
   ]);
   const loadError =
-    chapterError ?? chaptersError ?? subchapterError ?? photoError;
+    chapterError ??
+    subchapterCountError ??
+    chaptersError ??
+    subchapterError ??
+    photoError;
   if (loadError) {
     return Response.json({ error: loadError.message }, { status: 500 });
   }
@@ -102,24 +114,35 @@ export async function GET(_request: Request, context: Context) {
       has_pin: Boolean(
         companionAuth?.[0]?.pin_hash && companionAuth?.[0]?.pin_salt,
       ),
-      linked_chapter: linkedChapter,
-    },
-    days: contents.days.map((day) => ({
-      ...day,
-      linked_subchapter: day.linked_subchapter_id
+      linked_chapter: linkedChapter
         ? {
-            id: day.linked_subchapter_id,
-            title:
-              linkedSubchapters?.find(
-                (chapter) => chapter.id === day.linked_subchapter_id,
-              )?.title ?? "Subchapter",
-            photo_count:
-              photos?.filter(
-                (photo) => photo.chapter_id === day.linked_subchapter_id,
-              ).length ?? 0,
+            ...linkedChapter,
+            subchapter_count: linkedSubchapterCount ?? 0,
           }
         : null,
-    })),
+    },
+    days: contents.days.map((day) => {
+      const linkedSub = day.linked_subchapter_id
+        ? linkedSubchapters?.find(
+            (chapter) => chapter.id === day.linked_subchapter_id,
+          )
+        : null;
+      return {
+        ...day,
+        linked_subchapter: day.linked_subchapter_id
+          ? {
+              id: day.linked_subchapter_id,
+              title: linkedSub?.title ?? "Subchapter",
+              event_date: linkedSub?.event_date ?? null,
+              sort_order: linkedSub?.sort_order ?? undefined,
+              photo_count:
+                photos?.filter(
+                  (photo) => photo.chapter_id === day.linked_subchapter_id,
+                ).length ?? 0,
+            }
+          : null,
+      };
+    }),
     stops: contents.stops,
     unlinkedChapters: (chapters ?? []).filter(
       (chapter) => !unavailableIds.has(chapter.id),

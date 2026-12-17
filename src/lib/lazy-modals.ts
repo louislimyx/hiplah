@@ -7,3 +7,7 @@ export const loadChaptersMapModal = () =>
   import("@/components/ChaptersMapModal");
 export const loadChapterItineraryModal = () =>
   import("@/components/ChapterItineraryModal");
+export const loadCreatePlanModal = () =>
+  import("@/components/CreatePlanModal");
+export const loadCreateChapterModal = () =>
+  import("@/components/CreateChapterModal");

@@ -73,6 +73,7 @@ export default function DateRangeSelect({
   }, [month, year]);
 
   useEffect(() => {
+    if (!open) return;
     function closeOutside(event: PointerEvent) {
       if (
         rootRef.current &&
@@ -97,7 +98,7 @@ export default function DateRangeSelect({
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onComplete]);
+  }, [onComplete, open]);
 
   function openCalendar() {
     const selected = parseDate(startDate);

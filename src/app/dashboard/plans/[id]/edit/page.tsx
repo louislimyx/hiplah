@@ -7,19 +7,27 @@ import { createClient } from "@/lib/supabase/server";
 
 export default function PlanEditPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ day?: string; tab?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="route-loading">Opening plan builder...</main>}>
-      <PlanEditContent params={params} />
+      <PlanEditContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function PlanEditContent({ params }: { params: Promise<{ id: string }> }) {
+async function PlanEditContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ day?: string; tab?: string }>;
+}) {
   await connection();
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const {
     data: { user },
@@ -36,6 +44,8 @@ async function PlanEditContent({ params }: { params: Promise<{ id: string }> }) 
   return (
     <TripPlanWorkspace
       planId={id}
+      initialDayId={query.day}
+      initialTab={query.tab === "settings" ? "settings" : "itinerary"}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
       avatarUrl={

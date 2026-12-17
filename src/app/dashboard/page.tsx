@@ -37,24 +37,37 @@ async function DashboardContent() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: chapters, error }, { data: profile, error: profileError }] =
-    await Promise.all([
-      supabase
-        .from("chapters")
-        .select(CHAPTER_COLUMNS)
-        .eq("owner_id", user.id)
-        .is("parent_chapter_id", null)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("profiles")
-        .select("display_name, username, avatar_key")
-        .eq("id", user.id)
-        .maybeSingle(),
-    ]);
+  const [
+    { data: chapters, error },
+    { data: profile, error: profileError },
+    { data: standalonePlans, error: plansError },
+  ] = await Promise.all([
+    supabase
+      .from("chapters")
+      .select(CHAPTER_COLUMNS)
+      .eq("owner_id", user.id)
+      .is("parent_chapter_id", null)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("profiles")
+      .select("display_name, username, avatar_key, favorite_countries")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("trip_plans")
+      .select("id, title, country, start_date, end_date")
+      .eq("owner_id", user.id)
+      .is("chapter_id", null)
+      .order("start_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false }),
+  ]);
 
   if (error) throw new Error(`Unable to load chapters: ${error.message}`);
   if (profileError) {
     throw new Error(`Unable to load profile: ${profileError.message}`);
+  }
+  if (plansError) {
+    throw new Error(`Unable to load standalone plans: ${plansError.message}`);
   }
 
   const quotaUsage = await getUserQuotaUsage(supabase);
@@ -76,6 +89,8 @@ async function DashboardContent() {
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
+      favoriteCountries={profile?.favorite_countries ?? []}
+      standalonePlans={standalonePlans ?? []}
     />
   );
 }
