@@ -62,6 +62,7 @@ export async function POST(_request: Request, context: Context) {
     const serviceSupabase = createServiceClient();
     const [
       { data: subchapters },
+      { count: linkedSubchapterCount },
       { data: photos },
       { data: linkedPlans },
       { data: companionAuth },
@@ -69,10 +70,17 @@ export async function POST(_request: Request, context: Context) {
       linkedIds.length
         ? owned.supabase
             .from("chapters")
-            .select("id, title")
+            .select("id, title, event_date, sort_order")
             .in("id", linkedIds)
             .eq("owner_id", owned.user.id)
         : Promise.resolve({ data: [] }),
+      owned.plan.chapter_id
+        ? owned.supabase
+            .from("chapters")
+            .select("id", { count: "exact", head: true })
+            .eq("parent_chapter_id", owned.plan.chapter_id)
+            .eq("owner_id", owned.user.id)
+        : Promise.resolve({ count: 0 }),
       linkedIds.length
         ? fetchRowsInChunks<{ chapter_id: string }>(
             linkedIds,
@@ -106,24 +114,35 @@ export async function POST(_request: Request, context: Context) {
         has_pin: Boolean(
           companionAuth?.[0]?.pin_hash && companionAuth?.[0]?.pin_salt,
         ),
-        linked_chapter: linkedChapter,
-      },
-      days: contents.days.map((day) => ({
-        ...day,
-        linked_subchapter: day.linked_subchapter_id
+        linked_chapter: linkedChapter
           ? {
-              id: day.linked_subchapter_id,
-              title:
-                subchapters?.find(
-                  (subchapter) => subchapter.id === day.linked_subchapter_id,
-                )?.title ?? "Subchapter",
-              photo_count:
-                photos?.filter(
-                  (photo) => photo.chapter_id === day.linked_subchapter_id,
-                ).length ?? 0,
+              ...linkedChapter,
+              subchapter_count: linkedSubchapterCount ?? 0,
             }
           : null,
-      })),
+      },
+      days: contents.days.map((day) => {
+        const linkedSub = day.linked_subchapter_id
+          ? subchapters?.find(
+              (subchapter) => subchapter.id === day.linked_subchapter_id,
+            )
+          : null;
+        return {
+          ...day,
+          linked_subchapter: day.linked_subchapter_id
+            ? {
+                id: day.linked_subchapter_id,
+                title: linkedSub?.title ?? "Subchapter",
+                event_date: linkedSub?.event_date ?? null,
+                sort_order: linkedSub?.sort_order ?? undefined,
+                photo_count:
+                  photos?.filter(
+                    (photo) => photo.chapter_id === day.linked_subchapter_id,
+                  ).length ?? 0,
+              }
+            : null,
+        };
+      }),
       stops: contents.stops,
       unlinkedChapters: (unlinkedChapters ?? []).filter(
         (chapter) => !unavailableIds.has(chapter.id),

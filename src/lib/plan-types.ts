@@ -6,6 +6,7 @@ export type PlanChapterSummary = {
   category?: string | null;
   event_date?: string | null;
   end_date?: string | null;
+  subchapter_count?: number;
 };
 
 export type Plan = {
@@ -47,6 +48,8 @@ export type PlanDay = {
     id: string;
     title: string;
     photo_count: number;
+    event_date?: string | null;
+    sort_order?: number;
   } | null;
 };
 

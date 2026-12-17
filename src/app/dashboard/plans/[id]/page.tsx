@@ -7,19 +7,27 @@ import PlanViewClient from "./PlanViewClient";
 
 export default function PlanPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ day?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="route-loading">Opening plan...</main>}>
-      <PlanContent params={params} />
+      <PlanContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function PlanContent({ params }: { params: Promise<{ id: string }> }) {
+async function PlanContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ day?: string }>;
+}) {
   await connection();
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const {
     data: { user },
@@ -36,6 +44,7 @@ async function PlanContent({ params }: { params: Promise<{ id: string }> }) {
   return (
     <PlanViewClient
       planId={id}
+      initialDayId={query.day}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
       avatarUrl={

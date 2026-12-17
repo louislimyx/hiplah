@@ -1,19 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
+import { computePlanSyncDiff } from "@/lib/planSync";
 import type { PlanDetail } from "@/lib/plan-types";
 
 export default function PlanViewClient({
   planId,
+  initialDayId,
   displayName,
   username,
   avatarUrl,
   email,
 }: {
   planId: string;
+  initialDayId?: string;
   displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
@@ -45,6 +48,11 @@ export default function PlanViewClient({
       active = false;
     };
   }, [planId]);
+
+  const syncDiff = useMemo(
+    () => (detail ? computePlanSyncDiff(detail.plan, detail.days) : null),
+    [detail],
+  );
 
   async function syncWithChapter() {
     if (syncing || !detail?.plan.chapter_id) return;
@@ -94,32 +102,45 @@ export default function PlanViewClient({
       />
       {detail ? (
         <>
+          {syncDiff?.needsSync && (
+            <div className="plan-view-sync-banner" role="status">
+              <span>{syncDiff.summary}</span>
+              <button
+                type="button"
+                disabled={syncing}
+                onClick={() => void syncWithChapter()}
+              >
+                {syncing ? "Syncing..." : "Sync with Chapter"}
+              </button>
+            </div>
+          )}
+          {syncStatus && (
+            <p className="plan-view-sync-status" role="status">
+              {syncStatus}
+            </p>
+          )}
+          {error && (
+            <p className="plan-error" role="alert">
+              {error}
+            </p>
+          )}
           <TripPlanOptionCView
             plan={detail.plan}
             days={detail.days}
             stops={detail.stops}
-            editHref={`/dashboard/plans/${planId}/edit`}
+            initialDayId={initialDayId}
+            editHref={
+              initialDayId
+                ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
+                : `/dashboard/plans/${planId}/edit`
+            }
             chapterHref={
               detail.plan.linked_chapter
                 ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
                 : undefined
             }
             backLink={{ href: "/dashboard/plans", label: "← Plans" }}
-            heroActions={
-              detail.plan.chapter_id ? (
-                <button
-                  type="button"
-                  disabled={syncing}
-                  onClick={() => void syncWithChapter()}
-                >
-                  {syncing ? "Syncing..." : "Sync with Chapter"}
-                </button>
-              ) : null
-            }
           />
-          {syncStatus && (
-            <p className="plan-view-sync-status" role="status">{syncStatus}</p>
-          )}
         </>
       ) : (
         <section className="plan-loading-state">

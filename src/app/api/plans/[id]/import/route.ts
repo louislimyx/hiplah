@@ -203,6 +203,7 @@ async function loadOwnedDetail(
     .filter((value): value is string => Boolean(value));
   const [
     { data: linkedChapter },
+    { count: linkedSubchapterCount },
     { data: linkedSubchapters },
     { data: photos },
     { data: chapters },
@@ -215,10 +216,17 @@ async function loadOwnedDetail(
           .eq("owner_id", ownerId)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    plan.chapter_id
+      ? supabase
+          .from("chapters")
+          .select("id", { count: "exact", head: true })
+          .eq("parent_chapter_id", plan.chapter_id)
+          .eq("owner_id", ownerId)
+      : Promise.resolve({ count: 0 }),
     linkedSubchapterIds.length
       ? supabase
           .from("chapters")
-          .select("id, title")
+          .select("id, title, event_date, sort_order")
           .in("id", linkedSubchapterIds)
           .eq("owner_id", ownerId)
       : Promise.resolve({ data: [] }),
@@ -261,24 +269,35 @@ async function loadOwnedDetail(
       has_pin: Boolean(
         companionAuth?.[0]?.pin_hash && companionAuth?.[0]?.pin_salt,
       ),
-      linked_chapter: linkedChapter,
-    },
-    days: contents.days.map((day) => ({
-      ...day,
-      linked_subchapter: day.linked_subchapter_id
+      linked_chapter: linkedChapter
         ? {
-            id: day.linked_subchapter_id,
-            title:
-              linkedSubchapters?.find(
-                (chapter) => chapter.id === day.linked_subchapter_id,
-              )?.title ?? "Subchapter",
-            photo_count:
-              photos?.filter(
-                (photo) => photo.chapter_id === day.linked_subchapter_id,
-              ).length ?? 0,
+            ...linkedChapter,
+            subchapter_count: linkedSubchapterCount ?? 0,
           }
         : null,
-    })),
+    },
+    days: contents.days.map((day) => {
+      const linkedSub = day.linked_subchapter_id
+        ? linkedSubchapters?.find(
+            (chapter) => chapter.id === day.linked_subchapter_id,
+          )
+        : null;
+      return {
+        ...day,
+        linked_subchapter: day.linked_subchapter_id
+          ? {
+              id: day.linked_subchapter_id,
+              title: linkedSub?.title ?? "Subchapter",
+              event_date: linkedSub?.event_date ?? null,
+              sort_order: linkedSub?.sort_order ?? undefined,
+              photo_count:
+                photos?.filter(
+                  (photo) => photo.chapter_id === day.linked_subchapter_id,
+                ).length ?? 0,
+            }
+          : null,
+      };
+    }),
     stops: contents.stops,
     unlinkedChapters: (chapters ?? []).filter(
       (chapter) => !unavailableIds.has(chapter.id),
