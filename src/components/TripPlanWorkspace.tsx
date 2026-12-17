@@ -820,29 +820,8 @@ export default function TripPlanWorkspace({
                       />
                     )}
                   </div>
-                  <div className="plan-day-header-controls">
-                    {!companionMode && plan.linked_chapter && (
-                      activeDay.linked_subchapter ? (
-                        <Link
-                          className="plan-linked-pill"
-                          href={`/dashboard/chapters/${plan.linked_chapter.id}?section=${activeDay.linked_subchapter.id}`}
-                        >
-                          {activeDay.linked_subchapter.photo_count > 0
-                            ? `Day ${activeDay.day_number} Photos (${activeDay.linked_subchapter.photo_count}) ↗`
-                            : `Open Subchapter ↗`}
-                        </Link>
-                      ) : !readOnly ? (
-                        <button
-                          type="button"
-                          className="plan-linked-pill is-pending"
-                          disabled={working || syncing}
-                          onClick={() => void syncWithChapter()}
-                        >
-                          {syncing ? "Syncing..." : "Sync subchapter"}
-                        </button>
-                      ) : null
-                    )}
-                    {!readOnly && (
+                  {!readOnly && (
+                    <div className="plan-day-header-controls">
                       <label className="plan-day-date">
                         <span>Date</span>
                         <input
@@ -856,8 +835,8 @@ export default function TripPlanWorkspace({
                           }
                         />
                       </label>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
 
                 {!readOnly ? (
@@ -1047,39 +1026,67 @@ export default function TripPlanWorkspace({
                   </section>
                 )}
 
-                {!readOnly && !companionMode && (
+                {!companionMode && (plan.linked_chapter || !readOnly) && (
                   <div className="plan-day-footer-bar">
-                    {!deleteDayConfirm ? (
-                      <button
-                        className="plan-delete-day"
-                        type="button"
-                        onClick={() => setDeleteDayConfirm(true)}
-                      >
-                        Delete Day {activeDay.day_number}
-                      </button>
-                    ) : (
-                      <div className="plan-inline-confirm">
-                        <span>
-                          Delete Day {activeDay.day_number} and{" "}
-                          {activeStops.length === 1
-                            ? "its 1 stop"
-                            : `its ${activeStops.length} stops`}
-                          ? Linked photo subchapters stay untouched.
-                        </span>
+                    <div className="plan-day-footer-link">
+                      {plan.linked_chapter && (
+                        activeDay.linked_subchapter ? (
+                          <Link
+                            className="plan-linked-pill"
+                            href={`/dashboard/chapters/${plan.linked_chapter.id}?section=${activeDay.linked_subchapter.id}`}
+                          >
+                            {activeDay.linked_subchapter.photo_count > 0
+                              ? `Day ${activeDay.day_number} Photos (${activeDay.linked_subchapter.photo_count}) ↗`
+                              : "Open Subchapter ↗"}
+                          </Link>
+                        ) : !readOnly ? (
+                          <button
+                            type="button"
+                            className="plan-linked-pill is-pending"
+                            disabled={working || syncing}
+                            onClick={() => void syncWithChapter()}
+                          >
+                            {syncing ? "Syncing..." : "Sync subchapter"}
+                          </button>
+                        ) : null
+                      )}
+                    </div>
+                    {!readOnly && (
+                      !deleteDayConfirm ? (
                         <button
+                          className="plan-delete-day"
                           type="button"
-                          disabled={working}
-                          onClick={() => void deleteDay(activeDay.id)}
+                          onClick={() => setDeleteDayConfirm(true)}
                         >
-                          Delete day
+                          Delete Day {activeDay.day_number}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteDayConfirm(false)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
+                      ) : (
+                        <div className="plan-inline-confirm plan-inline-confirm-danger">
+                          <span>
+                            Delete Day {activeDay.day_number} and{" "}
+                            {activeStops.length === 1
+                              ? "its 1 stop"
+                              : `its ${activeStops.length} stops`}
+                            ? Linked photo subchapters stay untouched.
+                          </span>
+                          <div className="plan-inline-confirm-actions">
+                            <button
+                              type="button"
+                              className="plan-confirm-delete-btn"
+                              disabled={working}
+                              onClick={() => void deleteDay(activeDay.id)}
+                            >
+                              Delete Day {activeDay.day_number}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteDayConfirm(false)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )
                     )}
                   </div>
                 )}
@@ -1315,35 +1322,38 @@ export default function TripPlanWorkspace({
                   Delete Plan
                 </button>
               ) : (
-                <div className="plan-inline-confirm">
+                <div className="plan-inline-confirm plan-inline-confirm-danger">
                   <span>
                     The linked Photo Chapter and its subchapters will stay
                     untouched.
                   </span>
-                  <button
-                    type="button"
-                    disabled={working}
-                    onClick={async () => {
-                      try {
-                        await action(`/api/plans/${planId}`, "DELETE");
-                        router.push("/dashboard/plans");
-                      } catch (deleteError) {
-                        setError(
-                          deleteError instanceof Error
-                            ? deleteError.message
-                            : "Unable to delete plan.",
-                        );
-                      }
-                    }}
-                  >
-                    Delete plan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteConfirm(false)}
-                  >
-                    Cancel
-                  </button>
+                  <div className="plan-inline-confirm-actions">
+                    <button
+                      type="button"
+                      className="plan-confirm-delete-btn"
+                      disabled={working}
+                      onClick={async () => {
+                        try {
+                          await action(`/api/plans/${planId}`, "DELETE");
+                          router.push("/dashboard/plans");
+                        } catch (deleteError) {
+                          setError(
+                            deleteError instanceof Error
+                              ? deleteError.message
+                              : "Unable to delete plan.",
+                          );
+                        }
+                      }}
+                    >
+                      Confirm Delete Plan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteConfirm(false)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1742,7 +1752,7 @@ export function TripStopTimeline({
                           onDelete(stop);
                         }}
                       >
-                        Confirm
+                        Delete Stop
                       </button>
                       <button
                         type="button"
@@ -1754,6 +1764,7 @@ export function TripStopTimeline({
                   ) : (
                     <button
                       type="button"
+                      className="plan-stop-delete-button"
                       onClick={() => setConfirmingStopId(stop.id)}
                     >
                       Delete

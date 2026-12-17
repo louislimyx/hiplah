@@ -11307,14 +11307,104 @@ a:focus-visible,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 16px;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.plan-stop-confirm-delete {
-  border-color: rgba(217, 108, 108, 0.65) !important;
-  color: #f2b4b4 !important;
+.plan-day-footer-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.plan-day-footer-bar .plan-linked-pill {
+  min-height: 34px;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.plan-day-footer-bar .plan-delete-day {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid rgba(217, 108, 108, 0.5);
+  background: rgba(217, 108, 108, 0.08);
+  color: #f0a7a7;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.plan-day-footer-bar .plan-delete-day:hover {
+  border-color: rgba(217, 108, 108, 0.8);
+  background: rgba(217, 108, 108, 0.18);
+  color: #ffe3e3;
+}
+
+.plan-inline-confirm-danger {
+  width: 100%;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid rgba(217, 108, 108, 0.42);
+  background: rgba(217, 108, 108, 0.09);
+  color: #f4d5d5;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.plan-inline-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.plan-inline-confirm button.plan-confirm-delete-btn {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid #c95c5c;
+  background: #a83c3c;
+  color: #fff6f6;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.plan-inline-confirm button.plan-confirm-delete-btn:hover:not(:disabled) {
+  background: #bf4646;
+}
+
+.plan-stop-controls button.plan-stop-delete-button {
+  border-color: rgba(217, 108, 108, 0.42);
+  background: rgba(217, 108, 108, 0.07);
+  color: #f0a7a7;
+}
+
+.plan-stop-controls button.plan-stop-delete-button:hover {
+  border-color: rgba(217, 108, 108, 0.78);
+  background: rgba(217, 108, 108, 0.18);
+  color: #ffe3e3;
+}
+
+.plan-stop-controls button.plan-stop-confirm-delete {
+  border-color: #c95c5c !important;
+  background: #a83c3c !important;
+  color: #fff6f6 !important;
+  font-weight: 500;
+}
+
+.plan-stop-controls button.plan-stop-confirm-delete:hover {
+  background: #bf4646 !important;
 }
 
 .plan-settings-stack {
@@ -11620,6 +11710,18 @@ a:focus-visible,
 }
 
 @media (max-width: 720px) {
+  .plan-day-header-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-day-footer-bar {
+    align-items: stretch;
+  }
+
+  .plan-day-footer-bar .plan-delete-day {
+    margin-left: 0;
+  }
+
   .plan-workspace-bar {
     align-items: stretch;
     padding: 18px 0 14px;
