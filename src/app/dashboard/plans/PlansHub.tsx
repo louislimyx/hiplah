@@ -8,6 +8,7 @@ import BrandMark from "@/components/BrandMark";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import { formatDateRange } from "@/lib/dates";
 import { loadCreatePlanModal } from "@/lib/lazy-modals";
+import { formatOwnerCollectionTitle } from "@/lib/profile";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
 
 const CreatePlanModal = dynamic(loadCreatePlanModal, { ssr: false });
@@ -33,6 +34,7 @@ export default function PlansHub({
   const [createMounted, setCreateMounted] = useState(false);
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
   const [copiedPlanId, setCopiedPlanId] = useState<string | null>(null);
+  const plansTitle = formatOwnerCollectionTitle(displayName, "Plans");
 
   function openCreateModal() {
     setCreateMounted(true);
@@ -57,27 +59,27 @@ export default function PlansHub({
         email={email}
       />
 
-      <section className="plan-hub-heading">
-        <div>
-          <p className="plan-kicker">HIPLAH PLAN</p>
-          <h1>Plans</h1>
-          <p>
-            Plan trips, celebrations, and group milestones. Link a photo chapter
-            whenever you are ready.
+      <div className="dashboard-title-row plan-hub-title-row">
+        <section className="dashboard-title">
+          <h1>{plansTitle}</h1>
+          <p className="dashboard-heading-count">
+            {initialPlans.length}{" "}
+            {initialPlans.length === 1 ? "plan" : "plans"}
           </p>
-        </div>
-        <div className="plan-hub-actions">
+        </section>
+        <div className="dashboard-header-controls">
           <button
-            className="plan-primary-button"
+            className="new-chapter-toggle"
             type="button"
             onMouseEnter={() => void loadCreatePlanModal()}
             onFocus={() => void loadCreatePlanModal()}
             onClick={openCreateModal}
           >
-            <span aria-hidden="true">+</span> New Plan
+            <span aria-hidden="true">+</span>
+            New Plan
           </button>
         </div>
-      </section>
+      </div>
 
       {initialPlans.length ? (
         <section className="plan-card-grid" aria-label="Plans">
@@ -157,7 +159,7 @@ export default function PlansHub({
           ))}
         </section>
       ) : (
-        <section className="plan-empty-state">
+        <section className="plan-empty-state plan-hub-empty">
           <p className="plan-kicker">Start with the plan</p>
           <h2>Make a plan first.</h2>
           <p>
