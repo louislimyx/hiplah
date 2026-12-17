@@ -3,13 +3,20 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateRange } from "@/lib/dates";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
-import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
+import {
+  MAX_CHAPTERS_PER_USER,
+  MAX_STORAGE_BYTES_PER_USER,
+  formatBytes,
+} from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
 import BrandMark from "@/components/BrandMark";
+import BulkActionBar from "@/components/BulkActionBar";
+import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ProfileMenu from "@/components/ProfileMenu";
 import WorkspaceMenu from "@/components/WorkspaceMenu";
 import {
@@ -35,6 +42,7 @@ export type DashboardChapter = ChapterRow & {
 
 export default function DashboardClient({
   chapters,
+  initialStorageBytes,
   usageLabel,
   displayName,
   username,
@@ -44,6 +52,7 @@ export default function DashboardClient({
   standalonePlans = [],
 }: {
   chapters: DashboardChapter[];
+  initialStorageBytes?: number;
   usageLabel: string;
   displayName: string | null;
   username: string | null;
@@ -52,6 +61,7 @@ export default function DashboardClient({
   favoriteCountries?: string[];
   standalonePlans?: StandalonePlanOption[];
 }) {
+  const router = useRouter();
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [shareQr, setShareQr] = useState<{
     title: string;
@@ -71,9 +81,25 @@ export default function DashboardClient({
   const [countryFilter, setCountryFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [sortBy, setSortBy] = useState("event-newest");
-  const regions = [...new Set(chapters.map((chapter) => chapter.region).filter(Boolean))].sort();
-  const countries = [...new Set(chapters.map((chapter) => chapter.country).filter(Boolean))].sort();
-  const categories = [...new Set(chapters.map((chapter) => chapter.category).filter(Boolean))].sort();
+  const [deletedChapterIds, setDeletedChapterIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [freedBytesTotal, setFreedBytesTotal] = useState(0);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkDeleteError, setBulkDeleteError] = useState("");
+  const activeChapters = chapters.filter(
+    (chapter) => !deletedChapterIds.has(chapter.id),
+  );
+  const liveUsageLabel =
+    initialStorageBytes !== undefined
+      ? `${activeChapters.length} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(Math.max(0, initialStorageBytes - freedBytesTotal))} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage`
+      : usageLabel;
+  const regions = [...new Set(activeChapters.map((chapter) => chapter.region).filter(Boolean))].sort();
+  const countries = [...new Set(activeChapters.map((chapter) => chapter.country).filter(Boolean))].sort();
+  const categories = [...new Set(activeChapters.map((chapter) => chapter.category).filter(Boolean))].sort();
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const activeFilterCount =
     Number(Boolean(searchQuery.trim())) +
@@ -83,7 +109,7 @@ export default function DashboardClient({
     Number(sortBy !== "event-newest");
   const filtersActive = activeFilterCount > 0;
   const dashboardTitle = formatOwnerCollectionTitle(displayName, "Chapters");
-  const filteredChapters = chapters
+  const filteredChapters = activeChapters
     .filter((chapter) => {
       if (!normalizedSearch) return true;
       return [
@@ -105,6 +131,17 @@ export default function DashboardClient({
       }
       return (right.event_date ?? "").localeCompare(left.event_date ?? "");
     });
+  const selectedChapters = activeChapters.filter((chapter) =>
+    selectedIds.has(chapter.id),
+  );
+  const selectedSubchapterTotal = selectedChapters.reduce(
+    (sum, chapter) => sum + chapter.subchapterCount,
+    0,
+  );
+  const selectedPhotoTotal = selectedChapters.reduce(
+    (sum, chapter) => sum + chapter.photoCount,
+    0,
+  );
   const calendarChapters = filteredChapters.map((chapter) => ({
     id: chapter.id,
     title: chapter.title,
@@ -149,8 +186,72 @@ export default function DashboardClient({
     setSortBy("event-newest");
   }
 
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setConfirmDeleteOpen(false);
+    setBulkDeleteError("");
+  }
+
+  function toggleChapterSelection(chapterId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(chapterId)) next.delete(chapterId);
+      else next.add(chapterId);
+      return next;
+    });
+  }
+
+  async function confirmBulkDeleteChapters() {
+    if (bulkDeleting || selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    setBulkDeleteError("");
+    try {
+      const response = await fetch("/api/chapters/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chapterIds: [...selectedIds] }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deletedIds?: string[];
+        freedBytes?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete selected chapters.");
+      }
+      const removed = payload.deletedIds ?? [...selectedIds];
+      setDeletedChapterIds((current) => {
+        const next = new Set(current);
+        for (const id of removed) next.add(id);
+        return next;
+      });
+      setFreedBytesTotal((current) => current + Number(payload.freedBytes ?? 0));
+      exitSelectMode();
+      router.refresh();
+    } catch (error) {
+      setBulkDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete selected chapters.",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
+  const chapterImpactParts = [
+    `${selectedChapters.length} ${selectedChapters.length === 1 ? "chapter" : "chapters"}`,
+    selectedSubchapterTotal > 0
+      ? `${selectedSubchapterTotal} ${selectedSubchapterTotal === 1 ? "subchapter" : "subchapters"}`
+      : null,
+    selectedPhotoTotal > 0
+      ? `${selectedPhotoTotal} ${selectedPhotoTotal === 1 ? "photo" : "photos"}`
+      : null,
+  ].filter(Boolean);
+
   return (
-    <main className="dashboard-shell">
+    <main className={`dashboard-shell ${selectMode ? "plan-shell-has-savebar" : ""}`}>
       <header className="dashboard-header">
         <Link className="auth-brand" href="/dashboard" aria-label="hiplah dashboard">
           <BrandMark />
@@ -159,7 +260,7 @@ export default function DashboardClient({
         <nav className="dashboard-nav-links" aria-label="Dashboard navigation">
           <span className="dashboard-usage">
             <span className="dashboard-usage-label">Quota:</span>
-            <span>{usageLabel}</span>
+            <span>{liveUsageLabel}</span>
           </span>
           <ProfileMenu
             displayName={displayName}
@@ -175,15 +276,15 @@ export default function DashboardClient({
         <section className="dashboard-title">
           <h1>{dashboardTitle}</h1>
           <p className="dashboard-heading-count">
-            {chapters.length} {chapters.length === 1 ? "chapter" : "chapters"}
+            {activeChapters.length} {activeChapters.length === 1 ? "chapter" : "chapters"}
           </p>
           <p className="dashboard-mobile-usage">
             <span className="dashboard-usage-label">Quota:</span>
-            <span>{usageLabel}</span>
+            <span>{liveUsageLabel}</span>
           </p>
         </section>
         <div className="dashboard-header-controls">
-          {chapters.length > 0 && (
+          {activeChapters.length > 0 && (
             <div className="dashboard-filter-toolbar">
             <button
               className="dashboard-filter-toggle"
@@ -229,6 +330,14 @@ export default function DashboardClient({
               </svg>
               Map
             </button>
+            <button
+              className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
+              type="button"
+              aria-pressed={selectMode}
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+            >
+              {selectMode ? "Done" : "Select"}
+            </button>
             {filtersActive && (
               <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
                 Reset
@@ -236,7 +345,7 @@ export default function DashboardClient({
             )}
             </div>
           )}
-          {chapters.length >= MAX_CHAPTERS_PER_USER ? (
+          {activeChapters.length >= MAX_CHAPTERS_PER_USER ? (
             <span className="new-chapter-limit">Chapter limit reached</span>
           ) : (
             <button
@@ -256,7 +365,7 @@ export default function DashboardClient({
         </div>
       </div>
 
-      {chapters.length > 0 && (
+      {activeChapters.length > 0 && (
         <div className="dashboard-filters">
           {filtersOpen && (
             <section
@@ -317,12 +426,15 @@ export default function DashboardClient({
         </div>
       )}
 
-      <section className="chapter-list dashboard-card-grid" aria-label="Your chapters">
+      <section
+        className={`chapter-list dashboard-card-grid ${selectMode ? "is-bulk-selecting" : ""}`}
+        aria-label="Your chapters"
+      >
           {filteredChapters.length === 0 ? (
             <div className="empty-card">
-              <p>{chapters.length === 0 ? "No chapters yet." : "No chapters match these filters."}</p>
-              <span>{chapters.length === 0 ? "Create the first one to begin your visual diary." : "Clear a filter to see more chapters."}</span>
-              {chapters.length === 0 && (
+              <p>{activeChapters.length === 0 ? "No chapters yet." : "No chapters match these filters."}</p>
+              <span>{activeChapters.length === 0 ? "Create the first one to begin your visual diary." : "Clear a filter to see more chapters."}</span>
+              {activeChapters.length === 0 && (
                 <button
                   className="plan-primary-button dashboard-empty-create"
                   type="button"
@@ -338,10 +450,51 @@ export default function DashboardClient({
               )}
             </div>
           ) : (
-            filteredChapters.map((chapter) => (
-              <article className="chapter-card" key={chapter.id}>
+            filteredChapters.map((chapter) => {
+              const isSelected = selectedIds.has(chapter.id);
+              return (
+              <article
+                className={`chapter-card ${selectMode ? "is-selectable" : ""} ${isSelected ? "is-selected" : ""}`}
+                key={chapter.id}
+                role={selectMode ? "checkbox" : undefined}
+                aria-checked={selectMode ? isSelected : undefined}
+                tabIndex={selectMode ? 0 : undefined}
+                onClick={
+                  selectMode
+                    ? () => toggleChapterSelection(chapter.id)
+                    : undefined
+                }
+                onKeyDown={
+                  selectMode
+                    ? (event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          toggleChapterSelection(chapter.id);
+                        }
+                      }
+                    : undefined
+                }
+              >
+                {selectMode && (
+                  <span
+                    className={`bulk-card-checkbox ${isSelected ? "is-checked" : ""}`}
+                    aria-hidden="true"
+                  >
+                    {isSelected && (
+                      <svg viewBox="0 0 16 16">
+                        <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                      </svg>
+                    )}
+                  </span>
+                )}
                 <div className="chapter-card-main">
-                  <Link className="chapter-card-cover" href={`/c/${chapter.share_token}`} aria-label={`View ${chapter.title}`}>
+                  <Link
+                    className="chapter-card-cover"
+                    href={`/c/${chapter.share_token}`}
+                    aria-label={`View ${chapter.title}`}
+                    tabIndex={selectMode ? -1 : undefined}
+                    onClick={selectMode ? (event) => event.preventDefault() : undefined}
+                  >
                     {chapter.coverUrl ? (
                       <Image
                         src={chapter.coverUrl}
@@ -358,7 +511,12 @@ export default function DashboardClient({
                     )}
                   </Link>
                   <div className="chapter-card-body">
-                    <Link className="chapter-card-title" href={`/c/${chapter.share_token}`}>
+                    <Link
+                      className="chapter-card-title"
+                      href={`/c/${chapter.share_token}`}
+                      tabIndex={selectMode ? -1 : undefined}
+                      onClick={selectMode ? (event) => event.preventDefault() : undefined}
+                    >
                       <h2>{chapter.title}</h2>
                     </Link>
                     {chapter.subtitle && <p className="chapter-card-subtitle">{chapter.subtitle}</p>}
@@ -392,20 +550,62 @@ export default function DashboardClient({
                   </div>
                 </div>
                 <div className="chapter-card-actions">
-                  <Link href={`/dashboard/chapters/${chapter.id}`}>Edit / Add Photos</Link>
+                  <Link
+                    href={`/dashboard/chapters/${chapter.id}`}
+                    tabIndex={selectMode ? -1 : undefined}
+                    onClick={selectMode ? (event) => event.preventDefault() : undefined}
+                  >
+                    Edit / Add Photos
+                  </Link>
                   <button
                     type="button"
+                    tabIndex={selectMode ? -1 : undefined}
                     onMouseEnter={() => void loadShareQrModal()}
                     onFocus={() => void loadShareQrModal()}
-                    onClick={() => copyLink(chapter.share_token, chapter.title)}
+                    onClick={
+                      selectMode
+                        ? (event) => event.preventDefault()
+                        : () => copyLink(chapter.share_token, chapter.title)
+                    }
                   >
                     {copiedToken === chapter.share_token ? "Copied" : "Copy link"}
                   </button>
                 </div>
               </article>
-            ))
+              );
+            })
           )}
       </section>
+      {selectMode && (
+        <BulkActionBar
+          selectedCount={selectedIds.size}
+          totalCount={filteredChapters.length}
+          entityLabel="chapters"
+          busy={bulkDeleting}
+          onSelectAll={() =>
+            setSelectedIds(new Set(filteredChapters.map((chapter) => chapter.id)))
+          }
+          onClear={() => setSelectedIds(new Set())}
+          onCancel={exitSelectMode}
+          onDelete={() => {
+            setBulkDeleteError("");
+            setConfirmDeleteOpen(true);
+          }}
+        />
+      )}
+      <BulkDeleteConfirmModal
+        isOpen={confirmDeleteOpen}
+        title={`Delete ${selectedChapters.length} ${selectedChapters.length === 1 ? "chapter" : "chapters"}?`}
+        impactSummary={`This permanently removes ${chapterImpactParts.join(", ")} and all stored photo versions.`}
+        reassurance="Any linked hiplah plans stay safe and become standalone."
+        deleting={bulkDeleting}
+        error={bulkDeleteError}
+        onCancel={() => {
+          setConfirmDeleteOpen(false);
+          setBulkDeleteError("");
+        }}
+        onConfirm={() => void confirmBulkDeleteChapters()}
+      />
       {qrMounted && (
         <ShareQrModal
           isOpen={Boolean(shareQr)}

@@ -3,8 +3,11 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import BrandMark from "@/components/BrandMark";
+import BulkActionBar from "@/components/BulkActionBar";
+import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import { formatDateRange } from "@/lib/dates";
 import { loadCreatePlanModal } from "@/lib/lazy-modals";
@@ -30,15 +33,84 @@ export default function PlansHub({
   avatarUrl: string | null;
   email: string | null;
 }) {
+  const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
   const [createMounted, setCreateMounted] = useState(false);
   const [failedCovers, setFailedCovers] = useState<Set<string>>(new Set());
   const [copiedPlanId, setCopiedPlanId] = useState<string | null>(null);
+  const [deletedPlanIds, setDeletedPlanIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [bulkDeleteError, setBulkDeleteError] = useState("");
+  const activePlans = initialPlans.filter(
+    (plan) => !deletedPlanIds.has(plan.id),
+  );
+  const selectedPlans = activePlans.filter((plan) => selectedIds.has(plan.id));
+  const selectedDayTotal = selectedPlans.reduce(
+    (sum, plan) => sum + (plan.day_count ?? 0),
+    0,
+  );
   const plansTitle = formatOwnerCollectionTitle(displayName, "Plans");
 
   function openCreateModal() {
     setCreateMounted(true);
     setCreateOpen(true);
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+    setConfirmDeleteOpen(false);
+    setBulkDeleteError("");
+  }
+
+  function togglePlanSelection(planId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(planId)) next.delete(planId);
+      else next.add(planId);
+      return next;
+    });
+  }
+
+  async function confirmBulkDeletePlans() {
+    if (bulkDeleting || selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    setBulkDeleteError("");
+    try {
+      const response = await fetch("/api/plans/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planIds: [...selectedIds] }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deletedIds?: string[];
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete selected plans.");
+      }
+      const removed = payload.deletedIds ?? [...selectedIds];
+      setDeletedPlanIds((current) => {
+        const next = new Set(current);
+        for (const id of removed) next.add(id);
+        return next;
+      });
+      exitSelectMode();
+      router.refresh();
+    } catch (error) {
+      setBulkDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete selected plans.",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
   }
 
   async function copyCompanionLink(plan: Plan) {
@@ -51,7 +123,7 @@ export default function PlansHub({
   }
 
   return (
-    <main className="plan-shell">
+    <main className={`plan-shell ${selectMode ? "plan-shell-has-savebar" : ""}`}>
       <PlanDashboardHeader
         displayName={displayName}
         username={username}
@@ -63,11 +135,21 @@ export default function PlansHub({
         <section className="dashboard-title">
           <h1>{plansTitle}</h1>
           <p className="dashboard-heading-count">
-            {initialPlans.length}{" "}
-            {initialPlans.length === 1 ? "plan" : "plans"}
+            {activePlans.length}{" "}
+            {activePlans.length === 1 ? "plan" : "plans"}
           </p>
         </section>
         <div className="dashboard-header-controls">
+          {activePlans.length > 0 && (
+            <button
+              className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
+              type="button"
+              aria-pressed={selectMode}
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+            >
+              {selectMode ? "Done" : "Select"}
+            </button>
+          )}
           <button
             className="new-chapter-toggle"
             type="button"
@@ -81,14 +163,52 @@ export default function PlansHub({
         </div>
       </div>
 
-      {initialPlans.length ? (
-        <section className="plan-card-grid" aria-label="Plans">
-          {initialPlans.map((plan) => (
-            <article className="plan-card" key={plan.id}>
+      {activePlans.length ? (
+        <section
+          className={`plan-card-grid ${selectMode ? "is-bulk-selecting" : ""}`}
+          aria-label="Plans"
+        >
+          {activePlans.map((plan) => {
+            const isSelected = selectedIds.has(plan.id);
+            return (
+            <article
+              className={`plan-card ${selectMode ? "is-selectable" : ""} ${isSelected ? "is-selected" : ""}`}
+              key={plan.id}
+              role={selectMode ? "checkbox" : undefined}
+              aria-checked={selectMode ? isSelected : undefined}
+              tabIndex={selectMode ? 0 : undefined}
+              onClick={
+                selectMode ? () => togglePlanSelection(plan.id) : undefined
+              }
+              onKeyDown={
+                selectMode
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        togglePlanSelection(plan.id);
+                      }
+                    }
+                  : undefined
+              }
+            >
+              {selectMode && (
+                <span
+                  className={`bulk-card-checkbox ${isSelected ? "is-checked" : ""}`}
+                  aria-hidden="true"
+                >
+                  {isSelected && (
+                    <svg viewBox="0 0 16 16">
+                      <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+                    </svg>
+                  )}
+                </span>
+              )}
               <Link
                 className="plan-card-cover"
                 href={`/dashboard/plans/${plan.id}`}
                 aria-label={`View ${plan.title}`}
+                tabIndex={selectMode ? -1 : undefined}
+                onClick={selectMode ? (event) => event.preventDefault() : undefined}
               >
                 {plan.coverThumbnailUrl &&
                 !failedCovers.has(plan.id) &&
@@ -121,7 +241,13 @@ export default function PlansHub({
                   </span>
                 </div>
                 <h2>
-                  <Link href={`/dashboard/plans/${plan.id}`}>{plan.title}</Link>
+                  <Link
+                    href={`/dashboard/plans/${plan.id}`}
+                    tabIndex={selectMode ? -1 : undefined}
+                    onClick={selectMode ? (event) => event.preventDefault() : undefined}
+                  >
+                    {plan.title}
+                  </Link>
                 </h2>
                 <p className="plan-card-date">
                   {formatDateRange(plan.start_date, plan.end_date, "Dates not set")}
@@ -145,18 +271,30 @@ export default function PlansHub({
                 </div>
               </div>
               <div className="plan-card-actions">
-                <Link href={`/dashboard/plans/${plan.id}/edit`}>Edit Plan</Link>
+                <Link
+                  href={`/dashboard/plans/${plan.id}/edit`}
+                  tabIndex={selectMode ? -1 : undefined}
+                  onClick={selectMode ? (event) => event.preventDefault() : undefined}
+                >
+                  Edit Plan
+                </Link>
                 {plan.companion_enabled && (
                   <button
                     type="button"
-                    onClick={() => void copyCompanionLink(plan)}
+                    tabIndex={selectMode ? -1 : undefined}
+                    onClick={
+                      selectMode
+                        ? (event) => event.preventDefault()
+                        : () => void copyCompanionLink(plan)
+                    }
                   >
                     {copiedPlanId === plan.id ? "Copied" : "Copy Companion Link"}
                   </button>
                 )}
               </div>
             </article>
-          ))}
+            );
+          })}
         </section>
       ) : (
         <section className="plan-empty-state plan-hub-empty">
@@ -179,6 +317,37 @@ export default function PlansHub({
           </div>
         </section>
       )}
+
+      {selectMode && (
+        <BulkActionBar
+          selectedCount={selectedIds.size}
+          totalCount={activePlans.length}
+          entityLabel="plans"
+          busy={bulkDeleting}
+          onSelectAll={() =>
+            setSelectedIds(new Set(activePlans.map((plan) => plan.id)))
+          }
+          onClear={() => setSelectedIds(new Set())}
+          onCancel={exitSelectMode}
+          onDelete={() => {
+            setBulkDeleteError("");
+            setConfirmDeleteOpen(true);
+          }}
+        />
+      )}
+      <BulkDeleteConfirmModal
+        isOpen={confirmDeleteOpen}
+        title={`Delete ${selectedPlans.length} ${selectedPlans.length === 1 ? "plan" : "plans"}?`}
+        impactSummary={`This permanently removes ${selectedPlans.length} ${selectedPlans.length === 1 ? "plan" : "plans"}${selectedDayTotal > 0 ? ` and ${selectedDayTotal} ${selectedDayTotal === 1 ? "day" : "days"}` : ""} along with all stops inside them.`}
+        reassurance="Linked photo chapters and subchapters stay completely untouched."
+        deleting={bulkDeleting}
+        error={bulkDeleteError}
+        onCancel={() => {
+          setConfirmDeleteOpen(false);
+          setBulkDeleteError("");
+        }}
+        onConfirm={() => void confirmBulkDeletePlans()}
+      />
 
       {createMounted && createOpen && (
         <CreatePlanModal

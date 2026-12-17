@@ -82,6 +82,7 @@ async function DashboardContent() {
   return (
     <DashboardClient
       chapters={dashboardChapters}
+      initialStorageBytes={quotaUsage.totalStorageBytes}
       usageLabel={usageLabel}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
