@@ -974,6 +974,65 @@ export type Database = {
           total_storage_bytes: number;
         }[];
       };
+      owner_set_finance_companion: {
+        Args: {
+          p_tracker_id: string;
+          p_companion_enabled: boolean;
+          p_pin_hash?: string | null;
+          p_pin_salt?: string | null;
+          p_share_token?: string | null;
+        };
+        Returns: Array<{
+          share_token: string;
+          companion_enabled: boolean;
+          has_pin: boolean;
+          pin_version: number;
+        }>;
+      };
+      get_finance_companion_auth: {
+        Args: { p_share_token: string };
+        Returns: Array<{
+          tracker_id: string;
+          title: string;
+          companion_enabled: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+        }>;
+      };
+      get_finance_companion_tracker: {
+        Args: { p_tracker_id: string };
+        Returns: Json;
+      };
+      upsert_finance_companion_entry: {
+        Args: {
+          p_tracker_id: string;
+          p_entry_id: string | null;
+          p_client_tx_id: string | null;
+          p_entry_type: string;
+          p_title: string;
+          p_category: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_fx_rate: number;
+          p_base_amount_minor: number;
+          p_paid_by_member_id: string;
+          p_split_type: string;
+          p_plan_day_id: string | null;
+          p_expense_date: string | null;
+          p_notes: string | null;
+          p_added_by: string | null;
+          p_splits: Json;
+        };
+        Returns: Json;
+      };
+      delete_finance_companion_entry: {
+        Args: {
+          p_tracker_id: string;
+          p_entry_id: string;
+        };
+        Returns: boolean;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

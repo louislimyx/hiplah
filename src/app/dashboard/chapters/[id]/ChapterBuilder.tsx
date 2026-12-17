@@ -142,6 +142,7 @@ export default function ChapterBuilder({
   initialFavoriteCountries,
   initialLinkedTripPlan,
   initialLinkedPlanDays = [],
+  initialLinkedFinanceTracker = null,
   standaloneTripPlans,
 }: {
   chapter: ChapterRow;
@@ -157,6 +158,7 @@ export default function ChapterBuilder({
   initialFavoriteCountries: string[];
   initialLinkedTripPlan: Plan | null;
   initialLinkedPlanDays?: LinkedPlanDaySummary[];
+  initialLinkedFinanceTracker?: { id: string; title: string } | null;
   standaloneTripPlans: Plan[];
 }) {
   const router = useRouter();
@@ -2806,6 +2808,31 @@ export default function ChapterBuilder({
                   )}
                 </div>
               )}
+              <div className="plan-linked-chapter-panel finance-cross-link-panel">
+                <div className="plan-linked-chapter-row">
+                  <div>
+                    <span className="plan-link-label">hiplah Finance</span>
+                    <strong>
+                      {initialLinkedFinanceTracker
+                        ? initialLinkedFinanceTracker.title
+                        : "No expense tracker linked"}
+                    </strong>
+                  </div>
+                  <div className="plan-link-actions">
+                    {initialLinkedFinanceTracker ? (
+                      <Link
+                        href={`/dashboard/finance/${initialLinkedFinanceTracker.id}`}
+                      >
+                        Open Finance ↗
+                      </Link>
+                    ) : (
+                      <Link href={`/dashboard/finance?linkChapter=${chapter.id}`}>
+                        + Create Expense Tracker
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
             </section>
           )}
 

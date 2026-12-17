@@ -24,9 +24,9 @@ import type {
 } from "@/lib/finance-types";
 import type { Json } from "@/types/database";
 
-// Never select pin_hash or pin_salt!
+// Never select pin_hash or pin_salt! (share_token is owner-only; never exposed to non-owners)
 export const TRACKER_SELECT =
-  "id, owner_id, title, base_currency, fx_rates, chapter_id, plan_id, companion_enabled, created_at, updated_at";
+  "id, owner_id, title, base_currency, fx_rates, chapter_id, plan_id, share_token, companion_enabled, created_at, updated_at";
 
 export const MEMBER_SELECT = "id, tracker_id, name, sort_order, created_at";
 

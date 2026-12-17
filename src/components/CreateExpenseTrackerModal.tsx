@@ -17,6 +17,8 @@ export type CreateExpenseTrackerModalProps = {
   defaultMemberName: string;
   availablePlans: LinkablePlanOption[];
   availableChapters: LinkableChapterOption[];
+  initialPlanId?: string;
+  initialChapterId?: string;
 };
 
 export default function CreateExpenseTrackerModal({
@@ -26,17 +28,43 @@ export default function CreateExpenseTrackerModal({
   defaultMemberName,
   availablePlans,
   availableChapters,
+  initialPlanId,
+  initialChapterId,
 }: CreateExpenseTrackerModalProps) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
+  const resolvedInitialPlan = initialPlanId
+    ? availablePlans.find((p) => p.id === initialPlanId)
+    : undefined;
+  const resolvedInitialChapter = initialChapterId
+    ? availableChapters.find((c) => c.id === initialChapterId)
+    : resolvedInitialPlan?.chapter_id
+      ? availableChapters.find((c) => c.id === resolvedInitialPlan.chapter_id)
+      : undefined;
+  const pairedPlanFromChapter =
+    !resolvedInitialPlan && resolvedInitialChapter?.linked_plan_id
+      ? availablePlans.find(
+          (p) => p.id === resolvedInitialChapter.linked_plan_id,
+        )
+      : undefined;
+
+  const [title, setTitle] = useState(
+    () =>
+      resolvedInitialPlan?.title ??
+      resolvedInitialChapter?.title ??
+      "",
+  );
   const [baseCurrencyOverride, setBaseCurrencyOverride] = useState<string | null>(null);
   const baseCurrency = baseCurrencyOverride ?? defaultBaseCurrency;
   const [members, setMembers] = useState<string[]>(() =>
     defaultMemberName ? [defaultMemberName] : ["Me"],
   );
   const [newMemberInput, setNewMemberInput] = useState("");
-  const [planId, setPlanId] = useState("");
-  const [chapterId, setChapterId] = useState("");
+  const [planId, setPlanId] = useState(
+    () => resolvedInitialPlan?.id ?? pairedPlanFromChapter?.id ?? "",
+  );
+  const [chapterId, setChapterId] = useState(
+    () => resolvedInitialChapter?.id ?? "",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 

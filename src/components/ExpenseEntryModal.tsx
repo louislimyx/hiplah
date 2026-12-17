@@ -43,6 +43,9 @@ export type ExpenseEntryModalProps = {
   initialForeignCurrency?: string | null;
   editingEntry?: ExpenseEntry | null;
   prefill?: ExpenseEntryPrefill | null;
+  apiBasePath?: string;
+  defaultPaidByMemberId?: string;
+  addedBy?: string | null;
   onSaved: (result: {
     entry: ExpenseEntry | null;
     balances: MemberBalance[];
@@ -74,6 +77,9 @@ export default function ExpenseEntryModal({
   initialForeignCurrency,
   editingEntry,
   prefill,
+  apiBasePath,
+  defaultPaidByMemberId,
+  addedBy,
   onSaved,
 }: ExpenseEntryModalProps) {
   const isSettlement = editingEntry?.entry_type === "settlement";
@@ -110,7 +116,10 @@ export default function ExpenseEntryModal({
   });
   const [showRateOverride, setShowRateOverride] = useState(false);
   const [paidByMemberId, setPaidByMemberId] = useState(
-    editingEntry?.paid_by_member_id ?? members[0]?.id ?? "",
+    editingEntry?.paid_by_member_id ??
+      defaultPaidByMemberId ??
+      members[0]?.id ??
+      "",
   );
   const [receiverMemberId, setReceiverMemberId] = useState(() => {
     if (editingEntry?.entry_type === "settlement") {
@@ -322,13 +331,17 @@ export default function ExpenseEntryModal({
 
     if (!editingEntry) {
       requestBody.client_tx_id = createClientTxId();
+      if (addedBy) {
+        requestBody.added_by = addedBy;
+      }
     }
 
     setSubmitting(true);
     try {
+      const basePath = apiBasePath ?? `/api/finance/${trackerId}/entries`;
       const endpoint = editingEntry
-        ? `/api/finance/${trackerId}/entries/${editingEntry.id}`
-        : `/api/finance/${trackerId}/entries`;
+        ? `${basePath}/${editingEntry.id}`
+        : basePath;
       const response = await fetch(endpoint, {
         method: editingEntry ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },

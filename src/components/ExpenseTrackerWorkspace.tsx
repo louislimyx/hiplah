@@ -3,7 +3,9 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import BulkActionBar from "@/components/BulkActionBar";
+import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
@@ -61,6 +63,25 @@ export default function ExpenseTrackerWorkspace({
     null,
   );
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
+
+  // Bulk delete entries state (owner only)
+  const [selectEntriesMode, setSelectEntriesMode] = useState(false);
+  const [selectedEntryIds, setSelectedEntryIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const lastClickedEntryIndexRef = useRef<number | null>(null);
+  const [bulkDeleteEntriesOpen, setBulkDeleteEntriesOpen] = useState(false);
+  const [bulkDeletingEntries, setBulkDeletingEntries] = useState(false);
+  const [bulkDeleteEntriesError, setBulkDeleteEntriesError] = useState("");
+
+  // Companion Access state
+  const [companionPinInput, setCompanionPinInput] = useState("");
+  const [changePinOpen, setChangePinOpen] = useState(false);
+  const [confirmResetLink, setConfirmResetLink] = useState(false);
+  const [companionWorking, setCompanionWorking] = useState(false);
+  const [companionError, setCompanionError] = useState("");
+  const [companionStatus, setCompanionStatus] = useState("");
+  const [copiedCompanionLink, setCopiedCompanionLink] = useState(false);
 
   // Modals
   const [fxModalOpen, setFxModalOpen] = useState(false);
@@ -421,6 +442,158 @@ export default function ExpenseTrackerWorkspace({
     }
   }
 
+  function exitSelectEntriesMode() {
+    setSelectEntriesMode(false);
+    setSelectedEntryIds(new Set());
+    lastClickedEntryIndexRef.current = null;
+    setBulkDeleteEntriesOpen(false);
+    setBulkDeleteEntriesError("");
+  }
+
+  function handleEntryRowSelect(
+    entryId: string,
+    index: number,
+    shiftKey: boolean,
+  ) {
+    setSelectedEntryIds((current) => {
+      const next = new Set(current);
+      if (
+        shiftKey &&
+        lastClickedEntryIndexRef.current !== null &&
+        lastClickedEntryIndexRef.current !== index
+      ) {
+        const start = Math.min(lastClickedEntryIndexRef.current, index);
+        const end = Math.max(lastClickedEntryIndexRef.current, index);
+        const shouldSelect = !current.has(entryId);
+        for (let i = start; i <= end; i += 1) {
+          const id = filteredEntries[i]?.id;
+          if (!id) continue;
+          if (shouldSelect) next.add(id);
+          else next.delete(id);
+        }
+      } else if (next.has(entryId)) {
+        next.delete(entryId);
+      } else {
+        next.add(entryId);
+      }
+      return next;
+    });
+    lastClickedEntryIndexRef.current = index;
+  }
+
+  async function confirmBulkDeleteEntries() {
+    if (bulkDeletingEntries || selectedEntryIds.size === 0) return;
+    setBulkDeletingEntries(true);
+    setBulkDeleteEntriesError("");
+    try {
+      const response = await fetch(
+        `/api/finance/${detail.tracker.id}/entries/bulk-delete`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ entryIds: [...selectedEntryIds] }),
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deletedIds?: string[];
+        balances?: ExpenseTrackerDetail["balances"];
+        settlements?: ExpenseTrackerDetail["settlements"];
+        total_spent_minor?: number;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete selected expenses.");
+      }
+      const removed = new Set(payload.deletedIds ?? [...selectedEntryIds]);
+      setDetail((current) => ({
+        ...current,
+        entries: current.entries.filter((e) => !removed.has(e.id)),
+        balances: payload.balances ?? current.balances,
+        settlements: payload.settlements ?? current.settlements,
+        total_spent_minor:
+          payload.total_spent_minor ?? current.total_spent_minor,
+      }));
+      exitSelectEntriesMode();
+    } catch (err) {
+      setBulkDeleteEntriesError(
+        err instanceof Error
+          ? err.message
+          : "Unable to delete selected expenses.",
+      );
+    } finally {
+      setBulkDeletingEntries(false);
+    }
+  }
+
+  async function runCompanionAction(
+    action: "enableWithPin" | "changePin" | "disable" | "resetLink",
+    pin?: string,
+  ) {
+    if (companionWorking) return;
+    setCompanionWorking(true);
+    setCompanionError("");
+    setCompanionStatus("");
+    try {
+      const response = await fetch(
+        `/api/finance/${detail.tracker.id}/companion`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, pin }),
+        },
+      );
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        companion_enabled?: boolean;
+        share_token?: string;
+      };
+      if (!response.ok || typeof payload.companion_enabled !== "boolean") {
+        throw new Error(
+          payload.error ?? "Unable to update companion access.",
+        );
+      }
+      setDetail((current) => ({
+        ...current,
+        tracker: {
+          ...current.tracker,
+          companion_enabled: payload.companion_enabled ?? current.tracker.companion_enabled,
+          share_token: payload.share_token ?? current.tracker.share_token,
+        },
+      }));
+      setCompanionPinInput("");
+      setChangePinOpen(false);
+      setConfirmResetLink(false);
+      setCompanionStatus(
+        action === "enableWithPin"
+          ? "Companion access enabled. Copy the link below to share."
+          : action === "changePin"
+            ? "PIN updated. Previous companion sessions were signed out."
+            : action === "resetLink"
+              ? "Link reset. Old links no longer work."
+              : "Companion access disabled.",
+      );
+    } catch (err) {
+      setCompanionError(
+        err instanceof Error
+          ? err.message
+          : "Unable to update companion access.",
+      );
+    } finally {
+      setCompanionWorking(false);
+    }
+  }
+
+  async function handleCopyCompanionLink() {
+    const url = `${window.location.origin}/finance/${detail.tracker.share_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedCompanionLink(true);
+      window.setTimeout(() => setCopiedCompanionLink(false), 1800);
+    } catch {
+      setCompanionError("Unable to copy link. Copy it from the address bar.");
+    }
+  }
+
   async function handleDeleteTracker() {
     if (deletingTracker) return;
     setDeletingTracker(true);
@@ -446,7 +619,11 @@ export default function ExpenseTrackerWorkspace({
   }
 
   return (
-    <main className="plan-shell finance-shell">
+    <main
+      className={`plan-shell finance-shell ${
+        selectEntriesMode ? "plan-shell-has-savebar" : ""
+      }`}
+    >
       <PlanDashboardHeader
         displayName={displayName}
         username={username}
@@ -641,12 +818,29 @@ export default function ExpenseTrackerWorkspace({
                     </option>
                   ))}
                 </select>
+
+                {detail.entries.length > 0 && (
+                  <button
+                    type="button"
+                    className={`dashboard-filter-toggle finance-entries-select-btn ${
+                      selectEntriesMode ? "is-active" : ""
+                    }`}
+                    aria-pressed={selectEntriesMode}
+                    onClick={() =>
+                      selectEntriesMode
+                        ? exitSelectEntriesMode()
+                        : setSelectEntriesMode(true)
+                    }
+                  >
+                    {selectEntriesMode ? "Done" : "Select"}
+                  </button>
+                )}
               </div>
             </div>
 
             {filteredEntries.length > 0 ? (
               <div className="finance-entry-list">
-                {filteredEntries.map((entry) => {
+                {filteredEntries.map((entry, index) => {
                   const payerName =
                     memberNameById.get(entry.paid_by_member_id) ?? "Member";
                   const splitSummary = formatSplitSummary(
@@ -656,14 +850,67 @@ export default function ExpenseTrackerWorkspace({
                   const isConfirming = confirmDeleteEntryId === entry.id;
                   const showForeign =
                     entry.currency !== detail.tracker.base_currency;
+                  const isEntrySelected = selectedEntryIds.has(entry.id);
 
                   return (
                     <article
                       key={entry.id}
                       className={`finance-entry-row ${
                         entry.entry_type === "settlement" ? "is-settlement" : ""
+                      } ${selectEntriesMode ? "is-selectable" : ""} ${
+                        isEntrySelected ? "is-selected" : ""
                       }`}
+                      role={selectEntriesMode ? "checkbox" : undefined}
+                      aria-checked={
+                        selectEntriesMode ? isEntrySelected : undefined
+                      }
+                      tabIndex={selectEntriesMode ? 0 : undefined}
+                      onClick={
+                        selectEntriesMode
+                          ? (event) =>
+                              handleEntryRowSelect(
+                                entry.id,
+                                index,
+                                event.shiftKey,
+                              )
+                          : undefined
+                      }
+                      onKeyDown={
+                        selectEntriesMode
+                          ? (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                handleEntryRowSelect(
+                                  entry.id,
+                                  index,
+                                  event.shiftKey,
+                                );
+                              }
+                            }
+                          : undefined
+                      }
                     >
+                      {selectEntriesMode && (
+                        <span
+                          className={`finance-entry-checkbox ${
+                            isEntrySelected ? "is-checked" : ""
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isEntrySelected && (
+                            <svg viewBox="0 0 16 16" width="12" height="12">
+                              <path
+                                d="M3.5 8.5 6.5 11.5 12.5 4.5"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </svg>
+                          )}
+                        </span>
+                      )}
                       <div className="finance-entry-main">
                         <div className="finance-entry-top">
                           <span className="finance-category-pill">
@@ -672,6 +919,11 @@ export default function ExpenseTrackerWorkspace({
                           {entry.expense_date && (
                             <span className="finance-entry-date">
                               {entry.expense_date}
+                            </span>
+                          )}
+                          {entry.added_by && (
+                            <span className="finance-entry-date">
+                              Added by {entry.added_by}
                             </span>
                           )}
                         </div>
@@ -702,49 +954,51 @@ export default function ExpenseTrackerWorkspace({
                           )}
                         </div>
 
-                        <div className="finance-entry-actions">
-                          {!isConfirming ? (
-                            <>
-                              <button
-                                type="button"
-                                className="finance-text-btn"
-                                onClick={() => openEditExpenseModal(entry)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="finance-text-btn is-danger"
-                                onClick={() =>
-                                  setConfirmDeleteEntryId(entry.id)
-                                }
-                              >
-                                Delete
-                              </button>
-                            </>
-                          ) : (
-                            <div className="finance-inline-confirm">
-                              <button
-                                type="button"
-                                className="finance-danger-btn-sm"
-                                disabled={deletingEntryId === entry.id}
-                                onClick={() => handleDeleteEntry(entry.id)}
-                              >
-                                {deletingEntryId === entry.id
-                                  ? "Deleting..."
-                                  : "Confirm"}
-                              </button>
-                              <button
-                                type="button"
-                                className="finance-text-btn"
-                                disabled={deletingEntryId === entry.id}
-                                onClick={() => setConfirmDeleteEntryId(null)}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                        {!selectEntriesMode && (
+                          <div className="finance-entry-actions">
+                            {!isConfirming ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="finance-text-btn"
+                                  onClick={() => openEditExpenseModal(entry)}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  className="finance-text-btn is-danger"
+                                  onClick={() =>
+                                    setConfirmDeleteEntryId(entry.id)
+                                  }
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            ) : (
+                              <div className="finance-inline-confirm">
+                                <button
+                                  type="button"
+                                  className="finance-danger-btn-sm"
+                                  disabled={deletingEntryId === entry.id}
+                                  onClick={() => handleDeleteEntry(entry.id)}
+                                >
+                                  {deletingEntryId === entry.id
+                                    ? "Deleting..."
+                                    : "Confirm"}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="finance-text-btn"
+                                  disabled={deletingEntryId === entry.id}
+                                  onClick={() => setConfirmDeleteEntryId(null)}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
@@ -1119,15 +1373,175 @@ export default function ExpenseTrackerWorkspace({
               </div>
             </div>
 
-            <div className="finance-panel-card finance-companion-note-card">
-              <p className="plan-kicker">SHARING</p>
-              <h2>Companion PIN Access</h2>
+            <div className="finance-panel-card finance-companion-card">
+              <div className="finance-card-heading-row">
+                <div>
+                  <p className="plan-kicker">SHARING</p>
+                  <h2>Companion Access</h2>
+                </div>
+                <span
+                  className={
+                    detail.tracker.companion_enabled
+                      ? "plan-status-linked"
+                      : "plan-status"
+                  }
+                >
+                  {detail.tracker.companion_enabled ? "Enabled" : "Off"}
+                </span>
+              </div>
               <p className="finance-field-hint">
-                PIN-protected companion links so trip members can log and view
-                shared expenses without an account are coming in Pass 2. Your
-                expense tracker stays strictly private to you and is never shown
-                on public Chapters.
+                Share a private PIN-protected link so trip members can log
+                expenses and view balances without an account. Expense trackers
+                are never shown on public Chapters.
               </p>
+
+              {!detail.tracker.companion_enabled ? (
+                <div className="finance-companion-enable-row">
+                  <input
+                    className="finance-input finance-pin-input"
+                    type="password"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={8}
+                    aria-label="Companion PIN (4 to 8 digits)"
+                    placeholder="4-8 digit PIN"
+                    value={companionPinInput}
+                    onChange={(event) =>
+                      setCompanionPinInput(
+                        event.target.value.replace(/\D/g, "").slice(0, 8),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="finance-primary-btn"
+                    disabled={companionWorking || companionPinInput.length < 4}
+                    onClick={() =>
+                      void runCompanionAction(
+                        "enableWithPin",
+                        companionPinInput,
+                      )
+                    }
+                  >
+                    {companionWorking ? "Enabling..." : "Enable with PIN"}
+                  </button>
+                </div>
+              ) : (
+                <div className="finance-companion-active">
+                  <div className="finance-companion-actions-row">
+                    <button
+                      type="button"
+                      className="finance-primary-btn"
+                      onClick={() => void handleCopyCompanionLink()}
+                    >
+                      {copiedCompanionLink ? "Link Copied" : "Copy Link"}
+                    </button>
+                    <button
+                      type="button"
+                      className="finance-secondary-btn"
+                      disabled={companionWorking}
+                      onClick={() => {
+                        setChangePinOpen((v) => !v);
+                        setConfirmResetLink(false);
+                      }}
+                    >
+                      {changePinOpen ? "Cancel PIN" : "Change PIN"}
+                    </button>
+                    <button
+                      type="button"
+                      className="finance-secondary-btn"
+                      disabled={companionWorking}
+                      onClick={() => {
+                        setConfirmResetLink((v) => !v);
+                        setChangePinOpen(false);
+                      }}
+                    >
+                      Reset Link
+                    </button>
+                    <button
+                      type="button"
+                      className="finance-danger-btn"
+                      disabled={companionWorking}
+                      onClick={() => void runCompanionAction("disable")}
+                    >
+                      Disable
+                    </button>
+                  </div>
+
+                  {changePinOpen && (
+                    <div className="finance-companion-enable-row">
+                      <input
+                        className="finance-input finance-pin-input"
+                        type="password"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={8}
+                        aria-label="New companion PIN"
+                        placeholder="New 4-8 digit PIN"
+                        value={companionPinInput}
+                        onChange={(event) =>
+                          setCompanionPinInput(
+                            event.target.value.replace(/\D/g, "").slice(0, 8),
+                          )
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="finance-primary-btn"
+                        disabled={
+                          companionWorking || companionPinInput.length < 4
+                        }
+                        onClick={() =>
+                          void runCompanionAction(
+                            "changePin",
+                            companionPinInput,
+                          )
+                        }
+                      >
+                        {companionWorking ? "Updating..." : "Save PIN"}
+                      </button>
+                    </div>
+                  )}
+
+                  {confirmResetLink && (
+                    <div className="finance-companion-reset-confirm">
+                      <span>
+                        Resetting generates a new link. Old links stop working
+                        immediately.
+                      </span>
+                      <div className="finance-inline-confirm">
+                        <button
+                          type="button"
+                          className="finance-danger-btn-sm"
+                          disabled={companionWorking}
+                          onClick={() => void runCompanionAction("resetLink")}
+                        >
+                          {companionWorking ? "Resetting..." : "Confirm Reset"}
+                        </button>
+                        <button
+                          type="button"
+                          className="finance-text-btn"
+                          disabled={companionWorking}
+                          onClick={() => setConfirmResetLink(false)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {companionError && (
+                <p className="finance-form-error" role="alert">
+                  {companionError}
+                </p>
+              )}
+              {companionStatus && (
+                <p className="finance-form-success" role="status">
+                  {companionStatus}
+                </p>
+              )}
             </div>
 
             {settingsError && (
@@ -1161,6 +1575,43 @@ export default function ExpenseTrackerWorkspace({
           </section>
         )}
       </div>
+
+      {selectEntriesMode && activeTab === "expenses" && (
+        <BulkActionBar
+          selectedCount={selectedEntryIds.size}
+          totalCount={filteredEntries.length}
+          entityLabel="expenses"
+          busy={bulkDeletingEntries}
+          onSelectAll={() =>
+            setSelectedEntryIds(new Set(filteredEntries.map((e) => e.id)))
+          }
+          onClear={() => setSelectedEntryIds(new Set())}
+          onCancel={exitSelectEntriesMode}
+          onDelete={() => {
+            setBulkDeleteEntriesError("");
+            setBulkDeleteEntriesOpen(true);
+          }}
+        />
+      )}
+
+      <BulkDeleteConfirmModal
+        isOpen={bulkDeleteEntriesOpen}
+        title={`Delete ${selectedEntryIds.size} ${
+          selectedEntryIds.size === 1 ? "expense" : "expenses"
+        }?`}
+        impactSummary={`Delete ${selectedEntryIds.size} ${
+          selectedEntryIds.size === 1 ? "expense" : "expenses"
+        }? Balances will recalculate automatically.`}
+        confirmLabel={`Delete ${selectedEntryIds.size} ${
+          selectedEntryIds.size === 1 ? "expense" : "expenses"
+        }`}
+        deleting={bulkDeletingEntries}
+        error={bulkDeleteEntriesError}
+        onCancel={() => {
+          if (!bulkDeletingEntries) setBulkDeleteEntriesOpen(false);
+        }}
+        onConfirm={() => void confirmBulkDeleteEntries()}
+      />
 
       {fxModalOpen && (
         <div

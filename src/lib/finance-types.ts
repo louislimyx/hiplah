@@ -93,6 +93,7 @@ export type ExpenseTrackerDetail = {
     fx_rates: Record<string, number>;
     chapter_id: string | null;
     plan_id: string | null;
+    share_token: string;
     companion_enabled: boolean;
     created_at: string;
     updated_at: string;
@@ -101,6 +102,23 @@ export type ExpenseTrackerDetail = {
   entries: ExpenseEntry[];
   linked_chapter: FinanceLinkedChapter | null;
   linked_plan: FinanceLinkedPlan | null;
+  plan_days: FinancePlanDaySummary[];
+  balances: MemberBalance[];
+  settlements: SuggestedSettlement[];
+  total_spent_minor: number;
+};
+
+export type FinanceCompanionDetail = {
+  tracker: {
+    id: string;
+    title: string;
+    base_currency: string;
+    fx_rates: Record<string, number>;
+    created_at: string;
+    updated_at: string;
+  };
+  members: ExpenseTrackerMember[];
+  entries: ExpenseEntry[];
   plan_days: FinancePlanDaySummary[];
   balances: MemberBalance[];
   settlements: SuggestedSettlement[];

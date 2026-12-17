@@ -10,18 +10,27 @@ import type {
   LinkablePlanOption,
 } from "@/lib/finance-types";
 
-export default function FinancePage() {
+export default function FinancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ linkPlan?: string; linkChapter?: string }>;
+}) {
   return (
     <Suspense
       fallback={<main className="route-loading">Loading finance...</main>}
     >
-      <FinanceContent />
+      <FinanceContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function FinanceContent() {
+async function FinanceContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ linkPlan?: string; linkChapter?: string }>;
+}) {
   await connection();
+  const query = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -91,6 +100,8 @@ async function FinanceContent() {
       availableChapters={availableChapters}
       initialPreferredCurrency={profile?.preferred_currency || "USD"}
       initialQuickConverterCurrency={profile?.quick_converter_currency ?? null}
+      initialLinkPlanId={query.linkPlan}
+      initialLinkChapterId={query.linkChapter}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
       avatarUrl={
