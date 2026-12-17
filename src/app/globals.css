@@ -8746,7 +8746,7 @@ a:focus-visible,
   width: min(100%, 1440px);
   min-width: 0;
   margin: 0 auto;
-  padding: 0 clamp(16px, 4vw, 64px) 80px;
+  padding: 0 clamp(20px, 4vw, 64px) 70px;
   overflow-x: clip;
 }
 
@@ -8834,9 +8834,8 @@ a:focus-visible,
 .plan-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  border-top: 1px solid var(--line);
-  padding-top: 24px;
+  gap: 18px;
+  margin-top: 18px;
 }
 
 .plan-card {
@@ -10639,7 +10638,7 @@ a:focus-visible,
 
 @media (max-width: 640px) {
   .plan-shell {
-    padding-inline: 16px;
+    padding-inline: 18px;
   }
 
   .plan-hub-heading {
@@ -12423,5 +12422,48 @@ a:focus-visible,
 
   .chapter-create-meta-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Plans Hub Parity with /dashboard (hiplah Chapters)
+   ========================================================================== */
+
+.plan-hub-title-row {
+  align-items: center;
+}
+
+.plan-hub-empty {
+  margin-top: 18px;
+}
+
+@media (max-width: 1180px) {
+  .plan-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .plan-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .plan-hub-title-row {
+    align-items: stretch;
+  }
+
+  .plan-hub-title-row .dashboard-header-controls {
+    justify-content: flex-start;
+  }
+
+  .plan-card-grid {
+    margin-top: 16px;
+    gap: 12px;
+  }
+
+  .plan-hub-empty {
+    margin-top: 16px;
   }
 }

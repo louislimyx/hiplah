@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { formatDateRange } from "@/lib/dates";
+import { formatOwnerCollectionTitle } from "@/lib/profile";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
@@ -81,11 +82,7 @@ export default function DashboardClient({
     Number(Boolean(categoryFilter)) +
     Number(sortBy !== "event-newest");
   const filtersActive = activeFilterCount > 0;
-  const dashboardTitle = displayName
-    ? /s$/i.test(displayName)
-      ? `${displayName}' Chapters`
-      : `${displayName}'s Chapters`
-    : "Your Chapters";
+  const dashboardTitle = formatOwnerCollectionTitle(displayName, "Chapters");
   const filteredChapters = chapters
     .filter((chapter) => {
       if (!normalizedSearch) return true;
