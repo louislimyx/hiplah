@@ -138,3 +138,62 @@ export async function deleteR2Objects(
     }
   }
 }
+
+export async function deleteR2ObjectsInBatches(
+  keys: (string | null | undefined)[],
+): Promise<{ deletedCount: number; failedKeys: string[] }> {
+  const uniqueKeys = [
+    ...new Set(
+      keys
+        .filter((key): key is string => typeof key === "string")
+        .map((key) => key.trim())
+        .filter((key) => key.length > 0 && !key.includes("..")),
+    ),
+  ];
+  if (uniqueKeys.length === 0) {
+    return { deletedCount: 0, failedKeys: [] };
+  }
+
+  let deletedCount = 0;
+  const failedKeys: string[] = [];
+
+  for (let index = 0; index < uniqueKeys.length; index += 1000) {
+    const batch = uniqueKeys.slice(index, index + 1000);
+    try {
+      const result = await r2.send(
+        new DeleteObjectsCommand({
+          Bucket: bucketName(),
+          Delete: {
+            Objects: batch.map((Key) => ({ Key })),
+            Quiet: false,
+          },
+        }),
+      );
+      const batchErrors = (result.Errors ?? []).filter(
+        (item) => item.Code !== "NoSuchKey" && item.Code !== "NotFound",
+      );
+      const batchFailedSet = new Set(
+        batchErrors
+          .map((item) => item.Key)
+          .filter((key): key is string => Boolean(key)),
+      );
+      if (batchErrors.length > 0) {
+        console.error(
+          "Partial R2 batch delete errors",
+          batchErrors.map((item) => ({
+            key: item.Key,
+            code: item.Code,
+            message: item.Message,
+          })),
+        );
+        failedKeys.push(...batchFailedSet);
+      }
+      deletedCount += batch.length - batchFailedSet.size;
+    } catch (error) {
+      console.error("R2 batch delete failed", error);
+      failedKeys.push(...batch);
+    }
+  }
+
+  return { deletedCount, failedKeys };
+}

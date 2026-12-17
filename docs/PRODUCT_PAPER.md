@@ -88,7 +88,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 ### 3.1 hiplah Chapters (Live Core Centerpiece)
 
 #### Creator Dashboard & Discovery Tools (`/dashboard`, `/u/[username]`)
-- **Chapter Cards:** Cover thumbnail (automatically resolved from explicit `is_cover` photo, first direct photo, or first subchapter photo), visibility badge (`Private`, `Link-only`, `On Profile`), date range, photo/subchapter/view counts, country/category taxonomy tags, quick `Edit / Add Photos`, and `Copy link` with QR modal trigger.
+- **Chapter Cards:** Cover thumbnail (automatically resolved from explicit `is_cover` photo, first direct photo, or first subchapter photo), visibility badge (`Private`, `Link-only`, `On Profile`), date range, photo/subchapter/view counts, country/category taxonomy tags, quick `Edit / Add Photos`, `Copy link` with QR modal trigger, and multi-select bulk deletion (`POST /api/chapters/bulk-delete`, cleaning up child subchapters and R2 objects while leaving linked plans intact).
 - **Filtering & Taxonomy:** Search by title/subtitle/country/city; filter by Region (8 regions covering 180+ countries), Country, and Category (`Road Trip`, `City Break`, `Nature & Outdoors`, `Beach & Diving`, `Food & Cafe`, `Milestone & Event`, `Everyday`, `Other`); sort by Event Date (Newest/Oldest) or Recently Created.
 - **Interactive World Map (`ChaptersMapModal`):** Lazy-loaded Natural Earth projection map (`d3-geo` + `topojson-client` + `world-atlas`) supporting pan, pinch-to-zoom, regional presets (`World`, `Asia`, `Oceania`, `Europe`, `Americas`, `Africa`), pin clustering, and direct navigation to chapters.
 - **Editorial Calendar View (`ChaptersCalendarModal`):** Lazy-loaded monthly timeline assigning non-overlapping tracks using hiplah's 6-color editorial palette (`Warm Sand`, `Terracotta Clay`, `Slate Blue`, `Sage Moss`, `Dusty Plum`, `Antique Ochre`).
@@ -102,6 +102,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 - **Chronological Ordering:** Batch uploads sort by EXIF `taken_at` -> `lastModified` -> filename; builders also include a manual `Sort by time taken` action and explicit `Save Changes` flow.
 - **Visual Duplicate Detection (`DuplicateUploadModal`):** Before uploading, the browser computes a SHA-256 `file_hash` (with `original_filename` fallback) and compares against both existing chapter photos and earlier files in the same batch. Unique files upload immediately without blocking, while duplicates pause for review with side-by-side 1:1 previews (`Existing` vs. `New file`), a tap-to-enlarge comparison lightbox with Existing/New toggle, one-click `Upload as copy` (auto-renaming before the extension, e.g., `photo (2).jpg`) or `Skip`, and bulk `Skip all duplicates` / `Upload all as copies` controls when 2+ duplicates remain.
 - **Failed Upload Retry Queue (`FailedUploadsPanel`):** Retains failed `File` objects in memory scoped to the target chapter/subchapter with thumbnails and plain-English errors, requesting fresh presigned R2 URLs on per-item `Retry` or `Retry All`.
+- **Bulk Management & Cleanup:** Supports multi-select photo bulk delete (`POST /api/photos/bulk-delete` with Shift+Click range selection, automatic cover fallback, and batched R2 cleanup) plus a dedicated **Manage Subchapters** modal (`POST /api/chapters/bulk-delete`, cleaning up stored files while leaving linked plan days safe).
 
 #### Viewing, Sharing & Downloads (`/c/[shareToken]`)
 - **Widescreen-First, Portrait-Friendly Stage:** Viewer opens on Photo 1 (reserving cover selection for card thumbnails), supports keyboard navigation (`←`, `→`, `Esc`), horizontal filmstrip scrubbing, full-width mobile portrait browsing, and edge-to-edge mobile rotate-to-cinema / tap-to-cinema viewing.
@@ -120,9 +121,9 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 ### 3.2 hiplah Plan [BETA] (Live Beta)
 
 #### Plans Hub (`/dashboard/plans`)
-- Mirrors `/dashboard` chapter card geometry, pulling live cover thumbnails from the linked photo chapter (falling back to a matte editorial emblem when standalone or photo-less).
+- Mirrors `/dashboard` chapter card geometry, header proportions, and multi-select bulk deletion (`POST /api/plans/bulk-delete`, leaving linked photo chapters untouched), pulling live cover thumbnails from the linked photo chapter (falling back to a matte editorial emblem when standalone or photo-less).
 - Supports creating a standalone plan, linking an existing unlinked chapter via searchable `ChapterSelect`, or checking `Also create a photo chapter` with upfront `Itinerary on chapter` (`Private` vs. `Show on chapter`) selection.
-- Exposes `+ New Plan` and `Import from AI` directly in the page header.
+- Exposes a single `+ New Plan` CTA in the header opening the unified Create Plan modal (`Start manually` | `Import from AI`), with `Import from AI` also available inside the Plan Editor for existing plans.
 
 #### View vs. Builder Split (`/dashboard/plans/[id]` & `/dashboard/plans/[id]/edit`)
 - **Plan View ("Option C" Layout - `TripPlanOptionCView`):**

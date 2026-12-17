@@ -26,6 +26,9 @@ import {
 import { formatVisibilityLabel } from "@/lib/visibility";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
+import BulkActionBar from "@/components/BulkActionBar";
+import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
+import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
@@ -234,6 +237,23 @@ export default function ChapterBuilder({
   const [syncFromPlanStatus, setSyncFromPlanStatus] = useState("");
   const [pendingNav, setPendingNav] = useState<PendingChapterNav | null>(null);
   const [savingAllDrafts, setSavingAllDrafts] = useState(false);
+  const [photoSelectMode, setPhotoSelectMode] = useState(false);
+  const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [lastSelectedPhotoId, setLastSelectedPhotoId] = useState<string | null>(
+    null,
+  );
+  const [confirmPhotoDeleteOpen, setConfirmPhotoDeleteOpen] = useState(false);
+  const [bulkDeletingPhotos, setBulkDeletingPhotos] = useState(false);
+  const [bulkPhotoDeleteError, setBulkPhotoDeleteError] = useState("");
+  const [manageSubchaptersOpen, setManageSubchaptersOpen] = useState(false);
+  const [selectedSubchapterIds, setSelectedSubchapterIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [confirmSubDeleteOpen, setConfirmSubDeleteOpen] = useState(false);
+  const [bulkDeletingSubchapters, setBulkDeletingSubchapters] = useState(false);
+  const [bulkSubDeleteError, setBulkSubDeleteError] = useState("");
   const detailsDirty = !isDraft && !chapterDetailsEqual(details, savedDetails);
   const selectedSubchapter = subchapters.find(
     (subchapter) => subchapter.id === selectedSubchapterId,
@@ -1640,6 +1660,7 @@ export default function ChapterBuilder({
   function selectMainSection() {
     if (!selectedSubchapterId && !isCreatingSubchapter) return;
     guardNavigation("Main Photos", () => {
+      exitPhotoSelectMode();
       setSelectedSubchapterId(null);
       setSubchapterDetails(null);
       setIsCreatingSubchapter(false);
@@ -1652,6 +1673,7 @@ export default function ChapterBuilder({
   function selectSubchapter(subchapter: BuilderSubchapter) {
     if (selectedSubchapterId === subchapter.id && !isCreatingSubchapter) return;
     guardNavigation(subchapter.title, () => {
+      exitPhotoSelectMode();
       setSelectedSubchapterId(subchapter.id);
       setSubchapterDetails(toChapterDetails(subchapter));
       setIsCreatingSubchapter(false);
@@ -1664,6 +1686,7 @@ export default function ChapterBuilder({
   function startCreatingSubchapter() {
     if (isCreatingSubchapter) return;
     guardNavigation("creating a subchapter", () => {
+      exitPhotoSelectMode();
       setIsCreatingSubchapter(true);
       setSubDetailsExpanded(false);
       setConfirmingSubchapterDelete(false);
@@ -1676,9 +1699,211 @@ export default function ChapterBuilder({
     guardNavigation(
       nextTab === "details" ? "Details & Sharing" : "Photos",
       () => {
+        exitPhotoSelectMode();
         setActiveTab(nextTab);
       },
     );
+  }
+
+  function exitPhotoSelectMode() {
+    setPhotoSelectMode(false);
+    setSelectedPhotoIds(new Set());
+    setLastSelectedPhotoId(null);
+    setConfirmPhotoDeleteOpen(false);
+    setBulkPhotoDeleteError("");
+  }
+
+  function enterPhotoSelectMode() {
+    guardNavigation("selecting photos", () => {
+      setPhotoSelectMode(true);
+      setSelectedPhotoIds(new Set());
+      setLastSelectedPhotoId(null);
+      setBulkPhotoDeleteError("");
+    });
+  }
+
+  function togglePhotoSelection(photoId: string, shiftKey: boolean) {
+    const activePhotos = selectedSubchapter
+      ? selectedSubchapter.photos
+      : parentPhotos;
+    setSelectedPhotoIds((current) => {
+      const next = new Set(current);
+      if (shiftKey && lastSelectedPhotoId) {
+        const start = activePhotos.findIndex(
+          (photo) => photo.id === lastSelectedPhotoId,
+        );
+        const end = activePhotos.findIndex((photo) => photo.id === photoId);
+        if (start >= 0 && end >= 0) {
+          const [low, high] = start < end ? [start, end] : [end, start];
+          for (let i = low; i <= high; i += 1) {
+            next.add(activePhotos[i].id);
+          }
+          return next;
+        }
+      }
+      if (next.has(photoId)) next.delete(photoId);
+      else next.add(photoId);
+      return next;
+    });
+    setLastSelectedPhotoId(photoId);
+  }
+
+  async function confirmBulkDeletePhotos() {
+    if (bulkDeletingPhotos || selectedPhotoIds.size === 0) return;
+    const targetChapterId = selectedSubchapter ? selectedSubchapter.id : chapterId;
+    const isParentTarget = !selectedSubchapter;
+    setBulkDeletingPhotos(true);
+    setBulkPhotoDeleteError("");
+    try {
+      const response = await fetch("/api/photos/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chapterId: targetChapterId,
+          photoIds: [...selectedPhotoIds],
+        }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deletedIds?: string[];
+        newCoverPhotoId?: string | null;
+      };
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Unable to delete selected photos.");
+      }
+      const deletedSet = new Set(payload.deletedIds ?? [...selectedPhotoIds]);
+      if (isParentTarget) {
+        const remaining = parentPhotosRef.current
+          .filter((photo) => !deletedSet.has(photo.id))
+          .map((photo) =>
+            payload.newCoverPhotoId !== undefined
+              ? { ...photo, is_cover: photo.id === payload.newCoverPhotoId }
+              : photo,
+          );
+        parentPhotosRef.current = remaining;
+        setParentPhotos(remaining);
+        setOrderedPhotos(remaining);
+        if (payload.newCoverPhotoId !== undefined) {
+          setCoverPhotoId(payload.newCoverPhotoId);
+        } else if (coverPhotoId && deletedSet.has(coverPhotoId)) {
+          setCoverPhotoId(remaining[0]?.id ?? null);
+        }
+      } else if (selectedSubchapter) {
+        const nextSubchapters = subchaptersRef.current.map((subchapter) => {
+          if (subchapter.id !== selectedSubchapter.id) return subchapter;
+          const remaining = subchapter.photos
+            .filter((photo) => !deletedSet.has(photo.id))
+            .map((photo) =>
+              payload.newCoverPhotoId !== undefined
+                ? { ...photo, is_cover: photo.id === payload.newCoverPhotoId }
+                : photo,
+            );
+          return {
+            ...subchapter,
+            photos: remaining,
+            photoCount: remaining.length,
+          };
+        });
+        subchaptersRef.current = nextSubchapters;
+        setSubchapters(nextSubchapters);
+      }
+      exitPhotoSelectMode();
+      router.refresh();
+    } catch (error) {
+      setBulkPhotoDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete selected photos.",
+      );
+    } finally {
+      setBulkDeletingPhotos(false);
+    }
+  }
+
+  function openManageSubchapters() {
+    guardNavigation("managing subchapters", () => {
+      exitPhotoSelectMode();
+      setSelectedSubchapterIds(new Set());
+      setBulkSubDeleteError("");
+      setManageSubchaptersOpen(true);
+    });
+  }
+
+  function closeManageSubchapters() {
+    setManageSubchaptersOpen(false);
+    setSelectedSubchapterIds(new Set());
+    setConfirmSubDeleteOpen(false);
+    setBulkSubDeleteError("");
+  }
+
+  function toggleManageSubchapter(subchapterId: string) {
+    setSelectedSubchapterIds((current) => {
+      const next = new Set(current);
+      if (next.has(subchapterId)) next.delete(subchapterId);
+      else next.add(subchapterId);
+      return next;
+    });
+  }
+
+  async function confirmBulkDeleteSubchapters() {
+    if (bulkDeletingSubchapters || selectedSubchapterIds.size === 0) return;
+    setBulkDeletingSubchapters(true);
+    setBulkSubDeleteError("");
+    try {
+      const response = await fetch("/api/chapters/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chapterIds: [...selectedSubchapterIds] }),
+      });
+      const payload = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        deletedIds?: string[];
+      };
+      if (!response.ok) {
+        throw new Error(
+          payload.error ?? "Unable to delete selected subchapters.",
+        );
+      }
+      const deletedSet = new Set(
+        payload.deletedIds ?? [...selectedSubchapterIds],
+      );
+      const remaining = subchaptersRef.current.filter(
+        (subchapter) => !deletedSet.has(subchapter.id),
+      );
+      subchaptersRef.current = remaining;
+      setSubchapters(remaining);
+      setLinkedPlanDays((current) =>
+        current.map((day) =>
+          day.linked_subchapter_id && deletedSet.has(day.linked_subchapter_id)
+            ? { ...day, linked_subchapter_id: null }
+            : day,
+        ),
+      );
+      for (const id of deletedSet) {
+        clearFailedUploads(id);
+      }
+      setSubchapterUploads((current) => {
+        const next = { ...current };
+        for (const id of deletedSet) delete next[id];
+        return next;
+      });
+      if (selectedSubchapterId && deletedSet.has(selectedSubchapterId)) {
+        setSelectedSubchapterId(null);
+        setSubchapterDetails(null);
+        setSubDetailsExpanded(false);
+        setConfirmingSubchapterDelete(false);
+      }
+      closeManageSubchapters();
+      router.refresh();
+    } catch (error) {
+      setBulkSubDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete selected subchapters.",
+      );
+    } finally {
+      setBulkDeletingSubchapters(false);
+    }
   }
 
   async function deleteSelectedSubchapter() {
@@ -1852,6 +2077,19 @@ export default function ChapterBuilder({
   const activeLinkedPlanDay = selectedSubchapter
     ? planDayBySubchapterId.get(selectedSubchapter.id) ?? null
     : null;
+  const activeSectionPhotos = selectedSubchapter
+    ? selectedSubchapter.photos
+    : parentPhotos;
+  const activeSectionTitle = selectedSubchapter
+    ? subchapterDetails?.title.trim() || selectedSubchapter.title
+    : details.title.trim() || "Main Photos";
+  const selectedSubchaptersForDelete = subchapters.filter((subchapter) =>
+    selectedSubchapterIds.has(subchapter.id),
+  );
+  const selectedSubchapterPhotoTotal = selectedSubchaptersForDelete.reduce(
+    (sum, subchapter) => sum + subchapter.photos.length,
+    0,
+  );
   const unsavedLabel =
     detailsDirty && subchapterDirty
       ? "Unsaved chapter and subchapter edits"
@@ -1860,7 +2098,11 @@ export default function ChapterBuilder({
         : "Unsaved chapter details";
 
   return (
-    <main className={`builder-shell ${hasUnsavedChanges ? "plan-shell-has-savebar" : ""}`}>
+    <main
+      className={`builder-shell ${
+        hasUnsavedChanges || photoSelectMode ? "plan-shell-has-savebar" : ""
+      }`}
+    >
       <PlanDashboardHeader
         displayName={profileDisplayName}
         username={profileUsername}
@@ -2057,6 +2299,15 @@ export default function ChapterBuilder({
                 + Subchapter
               </button>
             )}
+            {!chapter.parent_chapter_id && subchapters.length > 0 && (
+              <button
+                type="button"
+                className="chapter-manage-sections-pill"
+                onClick={openManageSubchapters}
+              >
+                Manage
+              </button>
+            )}
           </nav>
 
           {isCreatingSubchapter ? (
@@ -2221,6 +2472,12 @@ export default function ChapterBuilder({
                 }
                 sortStatus={photoSortStatus}
                 draggedPhotoId={subDraggedPhotoId}
+                selectMode={photoSelectMode}
+                selectedPhotoIds={selectedPhotoIds}
+                onToggleSelectMode={() =>
+                  photoSelectMode ? exitPhotoSelectMode() : enterPhotoSelectMode()
+                }
+                onTogglePhotoSelect={togglePhotoSelection}
                 onDragPhoto={setSubDraggedPhotoId}
                 onDropPhoto={dropSubchapterPhoto}
                 onFiles={addFiles}
@@ -2265,6 +2522,12 @@ export default function ChapterBuilder({
                 sorting={sortingPhotos || parentUploads.length > 0}
                 sortStatus={photoSortStatus}
                 draggedPhotoId={draggedPhotoId}
+                selectMode={photoSelectMode}
+                selectedPhotoIds={selectedPhotoIds}
+                onToggleSelectMode={() =>
+                  photoSelectMode ? exitPhotoSelectMode() : enterPhotoSelectMode()
+                }
+                onTogglePhotoSelect={togglePhotoSelection}
                 onFiles={addFiles}
                 onDragPhoto={setDraggedPhotoId}
                 onDropPhoto={dropPhoto}
@@ -2602,7 +2865,7 @@ export default function ChapterBuilder({
         </div>
       )}
 
-      {hasUnsavedChanges && (
+      {hasUnsavedChanges && !photoSelectMode && (
         <div
           className="plan-sticky-save-bar"
           role="region"
@@ -2705,6 +2968,84 @@ export default function ChapterBuilder({
         </div>
       )}
 
+      {photoSelectMode && activeTab === "photos" && !isCreatingSubchapter && (
+        <BulkActionBar
+          selectedCount={selectedPhotoIds.size}
+          totalCount={activeSectionPhotos.length}
+          entityLabel="photos"
+          busy={bulkDeletingPhotos}
+          onSelectAll={() =>
+            setSelectedPhotoIds(
+              new Set(activeSectionPhotos.map((photo) => photo.id)),
+            )
+          }
+          onClear={() => {
+            setSelectedPhotoIds(new Set());
+            setLastSelectedPhotoId(null);
+          }}
+          onCancel={exitPhotoSelectMode}
+          onDelete={() => {
+            setBulkPhotoDeleteError("");
+            setConfirmPhotoDeleteOpen(true);
+          }}
+        />
+      )}
+
+      <BulkDeleteConfirmModal
+        isOpen={confirmPhotoDeleteOpen}
+        title={`Delete ${selectedPhotoIds.size} ${selectedPhotoIds.size === 1 ? "photo" : "photos"}?`}
+        impactSummary={`This permanently removes ${selectedPhotoIds.size} ${selectedPhotoIds.size === 1 ? "photo" : "photos"} from ${activeSectionTitle} and deletes all stored versions from storage.`}
+        reassurance="If the cover photo is included, the first remaining photo becomes the new cover."
+        deleting={bulkDeletingPhotos}
+        error={bulkPhotoDeleteError}
+        onCancel={() => {
+          setConfirmPhotoDeleteOpen(false);
+          setBulkPhotoDeleteError("");
+        }}
+        onConfirm={() => void confirmBulkDeletePhotos()}
+      />
+
+      <ManageSubchaptersModal
+        isOpen={manageSubchaptersOpen && !confirmSubDeleteOpen}
+        subchapters={subchapters.map((subchapter) => ({
+          id: subchapter.id,
+          title: subchapter.title,
+          eventDate: subchapter.event_date,
+          endDate: subchapter.end_date,
+          photoCount: subchapter.photos.length,
+          linkedDayNumber:
+            planDayBySubchapterId.get(subchapter.id)?.day_number ?? null,
+        }))}
+        selectedIds={selectedSubchapterIds}
+        busy={bulkDeletingSubchapters}
+        onToggle={toggleManageSubchapter}
+        onSelectAll={() =>
+          setSelectedSubchapterIds(
+            new Set(subchapters.map((subchapter) => subchapter.id)),
+          )
+        }
+        onClear={() => setSelectedSubchapterIds(new Set())}
+        onClose={closeManageSubchapters}
+        onDelete={() => {
+          setBulkSubDeleteError("");
+          setConfirmSubDeleteOpen(true);
+        }}
+      />
+
+      <BulkDeleteConfirmModal
+        isOpen={confirmSubDeleteOpen}
+        title={`Delete ${selectedSubchaptersForDelete.length} ${selectedSubchaptersForDelete.length === 1 ? "subchapter" : "subchapters"}?`}
+        impactSummary={`This permanently removes ${selectedSubchaptersForDelete.length} ${selectedSubchaptersForDelete.length === 1 ? "subchapter" : "subchapters"}${selectedSubchapterPhotoTotal > 0 ? ` and ${selectedSubchapterPhotoTotal} ${selectedSubchapterPhotoTotal === 1 ? "photo" : "photos"} inside them` : ""}.`}
+        reassurance="Linked plan days stay safe and simply unlink from the deleted subchapters."
+        deleting={bulkDeletingSubchapters}
+        error={bulkSubDeleteError}
+        onCancel={() => {
+          setConfirmSubDeleteOpen(false);
+          setBulkSubDeleteError("");
+        }}
+        onConfirm={() => void confirmBulkDeleteSubchapters()}
+      />
+
       {qrMounted && (
         <ShareQrModal
           isOpen={Boolean(shareQr)}
@@ -2743,6 +3084,10 @@ function ParentPhotoWorkspace({
   sorting,
   sortStatus,
   draggedPhotoId,
+  selectMode,
+  selectedPhotoIds,
+  onToggleSelectMode,
+  onTogglePhotoSelect,
   onFiles,
   onDragPhoto,
   onDropPhoto,
@@ -2768,6 +3113,10 @@ function ParentPhotoWorkspace({
   sorting: boolean;
   sortStatus: string;
   draggedPhotoId: string | null;
+  selectMode: boolean;
+  selectedPhotoIds: Set<string>;
+  onToggleSelectMode: () => void;
+  onTogglePhotoSelect: (photoId: string, shiftKey: boolean) => void;
   onFiles: (files: File[], targetChapterId: string) => void;
   onDragPhoto: (photoId: string | null) => void;
   onDropPhoto: (photoId: string) => void;
@@ -2803,10 +3152,15 @@ function ParentPhotoWorkspace({
         photoCount={photos.length}
         disabled={sorting || reordering}
         status={sortStatus}
+        selectMode={selectMode}
+        onToggleSelectMode={onToggleSelectMode}
         onSort={onSort}
       />
       {photos.length > 0 && (
-        <section className="builder-photo-grid" aria-label="Main chapter photos">
+        <section
+          className={`builder-photo-grid ${selectMode ? "is-bulk-selecting" : ""}`}
+          aria-label="Main chapter photos"
+        >
           {photos.map((photo, index) => (
             <PhotoManagerCard
               key={photo.id}
@@ -2816,6 +3170,9 @@ function ParentPhotoWorkspace({
               cover={coverPhotoId === photo.id}
               reordering={reordering}
               dragging={draggedPhotoId === photo.id}
+              selectMode={selectMode}
+              selected={selectedPhotoIds.has(photo.id)}
+              onToggleSelect={(shiftKey) => onTogglePhotoSelect(photo.id, shiftKey)}
               onDragStart={() => onDragPhoto(photo.id)}
               onDragEnd={() => onDragPhoto(null)}
               onDrop={() => onDropPhoto(photo.id)}
@@ -2835,24 +3192,39 @@ function PhotoSortToolbar({
   photoCount,
   disabled,
   status,
+  selectMode,
+  onToggleSelectMode,
   onSort,
 }: {
   photoCount: number;
   disabled: boolean;
   status: string;
+  selectMode: boolean;
+  onToggleSelectMode: () => void;
   onSort: () => void;
 }) {
   if (photoCount === 0) return null;
   return (
     <div className="photo-sort-toolbar">
       <span role="status" aria-live="polite">{status}</span>
-      <button
-        type="button"
-        disabled={disabled || photoCount < 2}
-        onClick={onSort}
-      >
-        Sort by time taken
-      </button>
+      <div className="photo-sort-toolbar-actions">
+        <button
+          type="button"
+          className={selectMode ? "is-active" : ""}
+          aria-pressed={selectMode}
+          disabled={disabled}
+          onClick={onToggleSelectMode}
+        >
+          {selectMode ? "Done" : "Select"}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || selectMode || photoCount < 2}
+          onClick={onSort}
+        >
+          Sort by time taken
+        </button>
+      </div>
     </div>
   );
 }
@@ -2864,6 +3236,9 @@ function PhotoManagerCard({
   cover,
   reordering,
   dragging,
+  selectMode,
+  selected,
+  onToggleSelect,
   onDragStart,
   onDragEnd,
   onDrop,
@@ -2878,6 +3253,9 @@ function PhotoManagerCard({
   cover: boolean;
   reordering: boolean;
   dragging: boolean;
+  selectMode: boolean;
+  selected: boolean;
+  onToggleSelect: (shiftKey: boolean) => void;
   onDragStart: () => void;
   onDragEnd: () => void;
   onDrop: () => void;
@@ -2920,23 +3298,62 @@ function PhotoManagerCard({
 
   return (
     <article
-      className={`builder-photo-card ${dragging ? "builder-photo-card-dragging" : ""}`}
-      draggable={!reordering && !deleting}
+      className={`builder-photo-card ${dragging ? "builder-photo-card-dragging" : ""} ${selectMode ? "is-selectable" : ""} ${selected ? "is-selected" : ""}`}
+      draggable={!selectMode && !reordering && !deleting}
+      role={selectMode ? "checkbox" : undefined}
+      aria-checked={selectMode ? selected : undefined}
+      tabIndex={selectMode ? 0 : undefined}
+      onClick={
+        selectMode
+          ? (event) => {
+              event.preventDefault();
+              onToggleSelect(event.shiftKey);
+            }
+          : undefined
+      }
+      onKeyDown={
+        selectMode
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onToggleSelect(event.shiftKey);
+              }
+            }
+          : undefined
+      }
       onDragStart={(event) => {
+        if (selectMode) {
+          event.preventDefault();
+          return;
+        }
         event.dataTransfer.effectAllowed = "move";
         onDragStart();
       }}
       onDragEnd={onDragEnd}
       onDragOver={(event) => {
+        if (selectMode) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "move";
       }}
       onDrop={(event) => {
+        if (selectMode) return;
         event.preventDefault();
         onDrop();
       }}
     >
       <div className="builder-photo">
+        {selectMode && (
+          <span
+            className={`bulk-card-checkbox ${selected ? "is-checked" : ""}`}
+            aria-hidden="true"
+          >
+            {selected && (
+              <svg viewBox="0 0 16 16">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+            )}
+          </span>
+        )}
         <Image
           src={photo.thumbUrl}
           alt={photo.alt || `Chapter photo ${index + 1}`}
@@ -2959,6 +3376,8 @@ function PhotoManagerCard({
         <textarea
           id={`caption-${photo.id}`}
           value={caption}
+          disabled={selectMode}
+          tabIndex={selectMode ? -1 : undefined}
           onChange={(event) => {
             setCaption(event.target.value);
             setCaptionStatus("idle");
@@ -2974,13 +3393,19 @@ function PhotoManagerCard({
           placeholder="Add a quiet line about this photograph"
         />
         <div className="builder-photo-actions">
-          <button type="button" disabled={cover} onClick={() => void onSetCover()}>
+          <button
+            type="button"
+            disabled={cover || selectMode}
+            tabIndex={selectMode ? -1 : undefined}
+            onClick={() => void onSetCover()}
+          >
             {cover ? "Cover" : "Set as cover"}
           </button>
           <div>
             <button
               type="button"
-              disabled={reordering || index === 0}
+              disabled={reordering || selectMode || index === 0}
+              tabIndex={selectMode ? -1 : undefined}
               onClick={() => onMove("up")}
               aria-label="Move photo up"
             >
@@ -2988,7 +3413,8 @@ function PhotoManagerCard({
             </button>
             <button
               type="button"
-              disabled={reordering || index === total - 1}
+              disabled={reordering || selectMode || index === total - 1}
+              tabIndex={selectMode ? -1 : undefined}
               onClick={() => onMove("down")}
               aria-label="Move photo down"
             >
@@ -2997,7 +3423,8 @@ function PhotoManagerCard({
             {!confirmingDelete ? (
               <button
                 type="button"
-                disabled={deleting}
+                disabled={deleting || selectMode}
+                tabIndex={selectMode ? -1 : undefined}
                 onClick={() => setConfirmingDelete(true)}
                 className="delete-photo"
                 aria-label={`Delete photo ${index + 1}`}
@@ -3285,6 +3712,10 @@ function SubchapterPhotoWorkspace({
   sorting,
   sortStatus,
   draggedPhotoId,
+  selectMode,
+  selectedPhotoIds,
+  onToggleSelectMode,
+  onTogglePhotoSelect,
   onDragPhoto,
   onDropPhoto,
   onFiles,
@@ -3306,6 +3737,10 @@ function SubchapterPhotoWorkspace({
   sorting: boolean;
   sortStatus: string;
   draggedPhotoId: string | null;
+  selectMode: boolean;
+  selectedPhotoIds: Set<string>;
+  onToggleSelectMode: () => void;
+  onTogglePhotoSelect: (photoId: string, shiftKey: boolean) => void;
   onDragPhoto: (photoId: string | null) => void;
   onDropPhoto: (photoId: string) => void;
   onFiles: (files: File[], targetChapterId: string) => void;
@@ -3339,9 +3774,14 @@ function SubchapterPhotoWorkspace({
         photoCount={photos.length}
         disabled={sorting}
         status={sortStatus}
+        selectMode={selectMode}
+        onToggleSelectMode={onToggleSelectMode}
         onSort={onSort}
       />
-      <section className="builder-photo-grid" aria-label="Subchapter photos">
+      <section
+        className={`builder-photo-grid ${selectMode ? "is-bulk-selecting" : ""}`}
+        aria-label="Subchapter photos"
+      >
         {photos.length === 0 ? (
           <div className="builder-empty">
             <p>No photos in this subchapter yet.</p>
@@ -3357,6 +3797,9 @@ function SubchapterPhotoWorkspace({
               cover={photo.is_cover}
               reordering={false}
               dragging={draggedPhotoId === photo.id}
+              selectMode={selectMode}
+              selected={selectedPhotoIds.has(photo.id)}
+              onToggleSelect={(shiftKey) => onTogglePhotoSelect(photo.id, shiftKey)}
               onDragStart={() => onDragPhoto(photo.id)}
               onDragEnd={() => onDragPhoto(null)}
               onDrop={() => onDropPhoto(photo.id)}
