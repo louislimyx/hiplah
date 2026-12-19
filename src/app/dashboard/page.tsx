@@ -2,11 +2,6 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import {
-  MAX_CHAPTERS_PER_USER,
-  MAX_STORAGE_BYTES_PER_USER,
-  formatBytes,
-} from "@/lib/quotas";
-import {
   CHAPTER_COLUMNS,
   fetchRowsInChunks,
   groupBy,
@@ -71,7 +66,6 @@ async function DashboardContent() {
   }
 
   const quotaUsage = await getUserQuotaUsage(supabase);
-  const usageLabel = `${quotaUsage.topLevelChapterCount} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(quotaUsage.totalStorageBytes)} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage`;
 
   const dashboardChapters = await loadDashboardChapters(
     supabase,
@@ -83,7 +77,6 @@ async function DashboardContent() {
     <DashboardClient
       chapters={dashboardChapters}
       initialStorageBytes={quotaUsage.totalStorageBytes}
-      usageLabel={usageLabel}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
       avatarUrl={

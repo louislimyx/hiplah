@@ -13,6 +13,7 @@ import { formatDateRange } from "@/lib/dates";
 import { loadCreatePlanModal } from "@/lib/lazy-modals";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 
 const CreatePlanModal = dynamic(loadCreatePlanModal, { ssr: false });
 
@@ -24,6 +25,7 @@ export default function PlansHub({
   username,
   avatarUrl,
   email,
+  quota,
 }: {
   initialPlans: Plan[];
   unlinkedChapters: PlanChapterSummary[];
@@ -32,6 +34,7 @@ export default function PlansHub({
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  quota?: AccountQuotaUsage | null;
 }) {
   const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
@@ -207,15 +210,28 @@ export default function PlansHub({
         username={username}
         avatarUrl={avatarUrl}
         email={email}
+        quota={quota}
       />
 
       <div className="dashboard-title-row plan-hub-title-row">
         <section className="dashboard-title">
           <h1>{plansTitle}</h1>
-          <p className="dashboard-heading-count">
-            {activePlans.length}{" "}
-            {activePlans.length === 1 ? "plan" : "plans"}
-          </p>
+          <div className="dashboard-count-row">
+            <p className="dashboard-heading-count">
+              {activePlans.length}{" "}
+              {activePlans.length === 1 ? "plan" : "plans"}
+            </p>
+            {activePlans.length > 0 && (
+              <button
+                className={`bulk-select-utility-btn ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
+            )}
+          </div>
         </section>
         <div className="dashboard-header-controls">
           {activePlans.length > 0 && (
@@ -231,14 +247,6 @@ export default function PlansHub({
                   <path d="M3 5h14M5.5 10h9M8 15h4" />
                 </svg>
                 Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-              </button>
-              <button
-                className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
-                type="button"
-                aria-pressed={selectMode}
-                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-              >
-                {selectMode ? "Done" : "Select"}
               </button>
               {filtersActive && (
                 <button

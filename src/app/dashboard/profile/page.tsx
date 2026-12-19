@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { isProfileComplete } from "@/lib/profile";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import ProfileSettings, { type ProfileSettingsData } from "./ProfileSettings";
@@ -15,11 +17,14 @@ export default async function ProfileSettingsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile, error }, quotaUsage] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getUserQuotaUsage(supabase),
+  ]);
   if (error) throw new Error(`Unable to load profile: ${error.message}`);
 
   const initialProfile: ProfileSettingsData = {
@@ -34,6 +39,8 @@ export default async function ProfileSettingsPage({
   return (
     <ProfileSettings
       initialProfile={initialProfile}
+      email={user.email ?? null}
+      quota={toAccountQuotaUsage(quotaUsage)}
       onboarding={
         (await searchParams).onboarding === "1" || !isProfileComplete(profile)
       }

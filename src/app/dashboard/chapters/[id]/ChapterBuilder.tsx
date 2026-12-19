@@ -17,6 +17,7 @@ import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
   MAX_CHAPTER_TITLE_LENGTH,
   MAX_PHOTOS_PER_CHAPTER,
+  type AccountQuotaUsage,
 } from "@/lib/quotas";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
 import {
@@ -139,6 +140,7 @@ export default function ChapterBuilder({
   profileDisplayName,
   profileAvatarUrl,
   profileEmail,
+  profileQuota,
   initialFavoriteCountries,
   initialLinkedTripPlan,
   initialLinkedPlanDays = [],
@@ -155,6 +157,7 @@ export default function ChapterBuilder({
   profileDisplayName: string | null;
   profileAvatarUrl: string | null;
   profileEmail: string | null;
+  profileQuota?: AccountQuotaUsage | null;
   initialFavoriteCountries: string[];
   initialLinkedTripPlan: Plan | null;
   initialLinkedPlanDays?: LinkedPlanDaySummary[];
@@ -2110,6 +2113,7 @@ export default function ChapterBuilder({
         username={profileUsername}
         avatarUrl={profileAvatarUrl}
         email={profileEmail}
+        quota={profileQuota}
       />
 
       <section className="plan-workspace-bar chapter-workspace-bar" aria-label="Chapter workspace header">
@@ -2261,6 +2265,26 @@ export default function ChapterBuilder({
 
       {activeTab === "photos" && (
         <section className="chapter-photos-tab" aria-label="Chapter photos and subchapters">
+          {!chapter.parent_chapter_id && (
+            <div className="chapter-subchapters-header">
+              <span className="chapter-subchapters-label">
+                Subchapters <InfoTooltip align="left" />
+              </span>
+              <span className="chapter-subchapters-count">
+                {subchapters.length}{" "}
+                {subchapters.length === 1 ? "subchapter" : "subchapters"}
+              </span>
+              {subchapters.length > 0 && (
+                <button
+                  type="button"
+                  className="bulk-select-utility-btn"
+                  onClick={openManageSubchapters}
+                >
+                  Manage
+                </button>
+              )}
+            </div>
+          )}
           <nav className="chapter-section-switcher" aria-label="Chapter sections">
             <button
               type="button"
@@ -2299,15 +2323,6 @@ export default function ChapterBuilder({
                 onClick={startCreatingSubchapter}
               >
                 + Subchapter
-              </button>
-            )}
-            {!chapter.parent_chapter_id && subchapters.length > 0 && (
-              <button
-                type="button"
-                className="chapter-manage-sections-pill"
-                onClick={openManageSubchapters}
-              >
-                Manage
               </button>
             )}
           </nav>
@@ -3233,17 +3248,24 @@ function PhotoSortToolbar({
   if (photoCount === 0) return null;
   return (
     <div className="photo-sort-toolbar">
-      <span role="status" aria-live="polite">{status}</span>
-      <div className="photo-sort-toolbar-actions">
+      <div className="photo-sort-toolbar-left">
+        <span className="photo-sort-toolbar-count">Photos ({photoCount})</span>
         <button
           type="button"
-          className={selectMode ? "is-active" : ""}
+          className={`bulk-select-utility-btn ${selectMode ? "is-active" : ""}`}
           aria-pressed={selectMode}
           disabled={disabled}
           onClick={onToggleSelectMode}
         >
           {selectMode ? "Done" : "Select"}
         </button>
+        {status && (
+          <span className="photo-sort-toolbar-status" role="status" aria-live="polite">
+            {status}
+          </span>
+        )}
+      </div>
+      <div className="photo-sort-toolbar-actions">
         <button
           type="button"
           disabled={disabled || selectMode || photoCount < 2}

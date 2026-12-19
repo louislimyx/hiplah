@@ -13,6 +13,7 @@ import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
 import { computePlanSyncDiff } from "@/lib/planSync";
@@ -87,6 +88,7 @@ export default function TripPlanWorkspace({
   username,
   avatarUrl,
   email,
+  quota,
   favoriteCountries,
   readOnly = false,
   companionMode = false,
@@ -104,6 +106,7 @@ export default function TripPlanWorkspace({
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  quota?: AccountQuotaUsage | null;
   favoriteCountries: string[];
   readOnly?: boolean;
   companionMode?: boolean;
@@ -573,6 +576,7 @@ export default function TripPlanWorkspace({
             username={username}
             avatarUrl={avatarUrl}
             email={email}
+            quota={quota}
           />
         )}
         <section className="plan-loading-state">
@@ -609,6 +613,7 @@ export default function TripPlanWorkspace({
           username={username}
           avatarUrl={avatarUrl}
           email={email}
+          quota={quota}
         />
       ) : (
         <header className="plan-companion-header">

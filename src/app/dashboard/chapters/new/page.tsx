@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import ChapterBuilder from "../[id]/ChapterBuilder";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
-import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
+import { MAX_CHAPTERS_PER_USER, toAccountQuotaUsage } from "@/lib/quotas";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { generateMediaUrl } from "@/lib/r2";
@@ -80,6 +80,7 @@ export default async function NewChapterPage() {
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       profileEmail={user.email ?? null}
+      profileQuota={toAccountQuotaUsage(quota)}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
       initialLinkedTripPlan={null}
       initialLinkedPlanDays={[]}

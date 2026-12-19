@@ -19,6 +19,7 @@ export type QuickCurrencyConverterProps = {
   initialForeignCurrency?: string | null;
   customRates?: Record<string, number>;
   compact?: boolean;
+  onBaseCurrencyChange?: (code: string) => void;
   onUseInExpense?: (payload: {
     amount: string;
     currency: string;
@@ -38,6 +39,7 @@ export default function QuickCurrencyConverter({
   initialForeignCurrency,
   customRates,
   compact = false,
+  onBaseCurrencyChange,
   onUseInExpense,
   onForeignCurrencyChange,
 }: QuickCurrencyConverterProps) {
@@ -131,6 +133,19 @@ export default function QuickCurrencyConverter({
     void saveCurrencyPreferences({ quick_converter_currency: nextCode });
   }
 
+  function handleBaseChange(nextCode: string) {
+    if (!onBaseCurrencyChange) return;
+    if (nextCode === foreignCurrency) {
+      const nextForeign =
+        baseCurrency !== nextCode ? baseCurrency : defaultForeignFor(nextCode);
+      setForeignCurrency(nextForeign);
+      onForeignCurrencyChange?.(nextForeign);
+      void saveCurrencyPreferences({ quick_converter_currency: nextForeign });
+    }
+    setCustomRateInput("");
+    onBaseCurrencyChange(nextCode);
+  }
+
   function handleSwap() {
     setSwapped((current) => !current);
     setCustomRateInput("");
@@ -191,6 +206,20 @@ export default function QuickCurrencyConverter({
                   </option>
                 ))}
               </select>
+            ) : onBaseCurrencyChange ? (
+              <select
+                className="finance-select finance-fx-currency-select finance-fx-base-select"
+                aria-label="Base currency"
+                title="Base currency"
+                value={baseCurrency}
+                onChange={(event) => handleBaseChange(event.target.value)}
+              >
+                {SUPPORTED_CURRENCIES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code}
+                  </option>
+                ))}
+              </select>
             ) : (
               <span className="finance-fx-base-pill" title="Your base currency">
                 {baseCurrency}
@@ -234,6 +263,20 @@ export default function QuickCurrencyConverter({
                 aria-label="Foreign currency"
                 value={foreignCurrency}
                 onChange={(event) => handleForeignChange(event.target.value)}
+              >
+                {SUPPORTED_CURRENCIES.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code}
+                  </option>
+                ))}
+              </select>
+            ) : onBaseCurrencyChange ? (
+              <select
+                className="finance-select finance-fx-currency-select finance-fx-base-select"
+                aria-label="Base currency"
+                title="Base currency"
+                value={baseCurrency}
+                onChange={(event) => handleBaseChange(event.target.value)}
               >
                 {SUPPORTED_CURRENCIES.map((item) => (
                   <option key={item.code} value={item.code}>

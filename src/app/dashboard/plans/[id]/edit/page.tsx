@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import TripPlanWorkspace from "@/components/TripPlanWorkspace";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,11 +36,14 @@ async function PlanEditContent({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("display_name, username, avatar_key, favorite_countries")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile, error }, quotaUsage] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, username, avatar_key, favorite_countries")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getUserQuotaUsage(supabase),
+  ]);
   if (error) throw new Error(`Unable to load profile: ${error.message}`);
 
   return (
@@ -52,6 +57,7 @@ async function PlanEditContent({
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
+      quota={toAccountQuotaUsage(quotaUsage)}
       favoriteCountries={profile?.favorite_countries ?? []}
       builder
     />

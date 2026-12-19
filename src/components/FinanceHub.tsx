@@ -10,13 +10,11 @@ import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
-import {
-  formatMinorAmount,
-  SUPPORTED_CURRENCIES,
-} from "@/lib/financeMath";
+import { formatMinorAmount } from "@/lib/financeMath";
 import { saveCurrencyPreferences } from "@/lib/financeClientRates";
 import { loadCreateExpenseTrackerModal } from "@/lib/lazy-modals";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 import type {
   ExpenseTrackerSummary,
   LinkableChapterOption,
@@ -39,6 +37,7 @@ export type FinanceHubProps = {
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  quota?: AccountQuotaUsage | null;
 };
 
 export default function FinanceHub({
@@ -53,6 +52,7 @@ export default function FinanceHub({
   username,
   avatarUrl,
   email,
+  quota,
 }: FinanceHubProps) {
   const router = useRouter();
   const hasPrefillLink = Boolean(initialLinkPlanId || initialLinkChapterId);
@@ -60,7 +60,6 @@ export default function FinanceHub({
   const [preferredCurrency, setPreferredCurrency] = useState(
     initialPreferredCurrency || "USD",
   );
-  const [converterOpen, setConverterOpen] = useState(true);
   const [createOpen, setCreateOpen] = useState(hasPrefillLink);
   const [createMounted, setCreateMounted] = useState(hasPrefillLink);
   const [failedCovers, setFailedCovers] = useState<Set<string>>(
@@ -235,43 +234,55 @@ export default function FinanceHub({
         username={username}
         avatarUrl={avatarUrl}
         email={email}
+        quota={quota}
       />
 
-      <div className="dashboard-title-row plan-hub-title-row">
+      <section
+        className="finance-converter-section finance-converter-top"
+        aria-label="Quick currency converter"
+      >
+        <div className="finance-converter-top-head">
+          <div className="finance-converter-top-title">
+            <span className="plan-kicker">QUICK FX</span>
+            <strong>Currency Converter</strong>
+          </div>
+          <span className="finance-converter-base-note">
+            Base currency: {preferredCurrency}
+          </span>
+        </div>
+
+        <QuickCurrencyConverter
+          baseCurrency={preferredCurrency}
+          initialForeignCurrency={initialQuickConverterCurrency}
+          onBaseCurrencyChange={handlePreferredCurrencyChange}
+          compact
+        />
+      </section>
+
+      <div className="dashboard-title-row plan-hub-title-row finance-hub-title-row">
         <section className="dashboard-title">
           <h1>{hubTitle}</h1>
-          <p className="dashboard-heading-count">
-            {activeTrackers.length}{" "}
-            {activeTrackers.length === 1 ? "tracker" : "trackers"}
-          </p>
+          <div className="dashboard-count-row">
+            <p className="dashboard-heading-count">
+              {activeTrackers.length}{" "}
+              {activeTrackers.length === 1 ? "expense tracker" : "expense trackers"}
+            </p>
+            {activeTrackers.length > 0 && (
+              <button
+                className={`bulk-select-utility-btn ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() =>
+                  selectMode ? exitSelectMode() : setSelectMode(true)
+                }
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
+            )}
+          </div>
         </section>
 
         <div className="dashboard-header-controls finance-hub-controls">
-          <div className="finance-pref-currency-wrap">
-            <label
-              className="sr-only"
-              htmlFor="finance-preferred-currency"
-            >
-              Preferred base currency
-            </label>
-            <select
-              id="finance-preferred-currency"
-              className="finance-select finance-header-currency-select"
-              aria-label="Preferred base currency"
-              title="Preferred base currency"
-              value={preferredCurrency}
-              onChange={(event) =>
-                handlePreferredCurrencyChange(event.target.value)
-              }
-            >
-              {SUPPORTED_CURRENCIES.map((item) => (
-                <option key={item.code} value={item.code}>
-                  Base: {item.code}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {activeTrackers.length > 0 && (
             <div className="dashboard-filter-toolbar">
               <button
@@ -285,16 +296,6 @@ export default function FinanceHub({
                   <path d="M3 5h14M5.5 10h9M8 15h4" />
                 </svg>
                 Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-              </button>
-              <button
-                className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
-                type="button"
-                aria-pressed={selectMode}
-                onClick={() =>
-                  selectMode ? exitSelectMode() : setSelectMode(true)
-                }
-              >
-                {selectMode ? "Done" : "Select"}
               </button>
               {filtersActive && (
                 <button
@@ -402,50 +403,6 @@ export default function FinanceHub({
           </section>
         </div>
       )}
-
-      <section
-        className="finance-converter-section"
-        aria-label="Quick currency converter"
-      >
-        <button
-          type="button"
-          className="finance-converter-toggle"
-          aria-expanded={converterOpen}
-          onClick={() => setConverterOpen((v) => !v)}
-        >
-          <span>
-            <span className="plan-kicker">QUICK FX</span>
-            <strong>Currency Converter</strong>
-          </span>
-          <span className="finance-converter-toggle-label">
-            {converterOpen ? "Hide" : "Show"}
-            <svg
-              className={converterOpen ? "is-expanded" : ""}
-              viewBox="0 0 16 16"
-              width="14"
-              height="14"
-              aria-hidden="true"
-            >
-              <path
-                d="m4 6 4 4 4-4"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-        </button>
-
-        {converterOpen && (
-          <QuickCurrencyConverter
-            baseCurrency={preferredCurrency}
-            initialForeignCurrency={initialQuickConverterCurrency}
-            compact
-          />
-        )}
-      </section>
 
       {filteredTrackers.length > 0 ? (
         <section
