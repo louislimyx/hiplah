@@ -6,7 +6,10 @@ import { useMemo, useState, type FormEvent } from "react";
 import BrandMark from "@/components/BrandMark";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
 import { EXPENSE_CATEGORIES, formatMinorAmount } from "@/lib/financeMath";
-import { loadExpenseEntryModal } from "@/lib/lazy-modals";
+import {
+  loadExpenseEntryModal,
+  loadFinanceAiImportModal,
+} from "@/lib/lazy-modals";
 import type {
   ExpenseEntry,
   FinanceCompanionDetail,
@@ -14,6 +17,7 @@ import type {
 import type { ExpenseEntryPrefill } from "@/components/ExpenseEntryModal";
 
 const ExpenseEntryModal = dynamic(loadExpenseEntryModal, { ssr: false });
+const FinanceAiImportModal = dynamic(loadFinanceAiImportModal, { ssr: false });
 
 type CompanionTab = "expenses" | "balances";
 
@@ -73,6 +77,8 @@ export default function FinanceCompanionClient({
   });
 
   const [fxModalOpen, setFxModalOpen] = useState(false);
+  const [aiImportOpen, setAiImportOpen] = useState(false);
+  const [aiImportMounted, setAiImportMounted] = useState(false);
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [entryModalMounted, setEntryModalMounted] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ExpenseEntry | null>(null);
@@ -473,6 +479,18 @@ export default function FinanceCompanionClient({
               </button>
               <button
                 type="button"
+                className="finance-secondary-btn"
+                onMouseEnter={() => void loadFinanceAiImportModal()}
+                onFocus={() => void loadFinanceAiImportModal()}
+                onClick={() => {
+                  setAiImportMounted(true);
+                  setAiImportOpen(true);
+                }}
+              >
+                Import AI
+              </button>
+              <button
+                type="button"
                 className="finance-primary-btn"
                 onMouseEnter={() => void loadExpenseEntryModal()}
                 onFocus={() => void loadExpenseEntryModal()}
@@ -746,13 +764,27 @@ export default function FinanceCompanionClient({
               ) : (
                 <div className="finance-empty-box">
                   <p>No expenses recorded for this view yet.</p>
-                  <button
-                    type="button"
-                    className="finance-primary-btn"
-                    onClick={() => openNewExpenseModal()}
-                  >
-                    + Add Expense
-                  </button>
+                  <div className="finance-empty-actions">
+                    <button
+                      type="button"
+                      className="finance-primary-btn"
+                      onClick={() => openNewExpenseModal()}
+                    >
+                      + Add Expense
+                    </button>
+                    <button
+                      type="button"
+                      className="finance-secondary-btn"
+                      onMouseEnter={() => void loadFinanceAiImportModal()}
+                      onFocus={() => void loadFinanceAiImportModal()}
+                      onClick={() => {
+                        setAiImportMounted(true);
+                        setAiImportOpen(true);
+                      }}
+                    >
+                      Import from AI
+                    </button>
+                  </div>
                 </div>
               )}
             </section>
@@ -915,6 +947,44 @@ export default function FinanceCompanionClient({
             </div>
           </div>
         </div>
+      )}
+
+      {aiImportMounted && aiImportOpen && detail && (
+        <FinanceAiImportModal
+          open={aiImportOpen}
+          onClose={() => setAiImportOpen(false)}
+          trackerId={detail.tracker.id}
+          baseCurrency={detail.tracker.base_currency}
+          customRates={detail.tracker.fx_rates}
+          members={detail.members}
+          planDays={detail.plan_days}
+          existingEntries={detail.entries}
+          importEndpoint={`/api/finance/companion/${encodeURIComponent(financeToken)}/import`}
+          defaultPaidByMemberId={effectiveLoggingAsId}
+          addedBy={effectiveLoggingAsName}
+          onUnauthorized={() => {
+            setStatus("locked");
+            setDetail(null);
+          }}
+          onImported={({
+            entries,
+            balances,
+            settlements,
+            total_spent_minor,
+          }) => {
+            setDetail((current) =>
+              current
+                ? {
+                    ...current,
+                    entries,
+                    balances,
+                    settlements,
+                    total_spent_minor,
+                  }
+                : current,
+            );
+          }}
+        />
       )}
 
       {entryModalMounted && entryModalOpen && detail && (
