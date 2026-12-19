@@ -2,15 +2,28 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import dynamic from "next/dynamic";
-import { loadChapterItineraryModal, loadShareQrModal } from "@/lib/lazy-modals";
+import {
+  loadChapterBookView,
+  loadChapterItineraryModal,
+  loadShareQrModal,
+} from "@/lib/lazy-modals";
 import { HEART_REACTION } from "@/lib/reactions";
 import type { PublicItinerary } from "@/lib/plan-types";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 const ChapterItineraryModal = dynamic(loadChapterItineraryModal, { ssr: false });
+const ChapterBookView = dynamic(loadChapterBookView, { ssr: false });
 
 interface ChapterViewerProps {
   chapter: Chapter;
@@ -27,6 +40,7 @@ interface ChapterViewerProps {
   } | null;
   publicItinerary?: PublicItinerary | null;
   ownerPlanHref?: string;
+  initialViewMode?: "gallery" | "book";
 }
 
 type LiveReaction = {
@@ -177,7 +191,11 @@ export default function ChapterViewer({
   creatorProfile = null,
   publicItinerary = null,
   ownerPlanHref,
+  initialViewMode = "gallery",
 }: ChapterViewerProps) {
+  const [viewMode, setViewMode] = useState<"gallery" | "book">(initialViewMode);
+  const [bookScrollTarget, setBookScrollTarget] = useState<string | null>(null);
+  const [bookLinkCopied, setBookLinkCopied] = useState(false);
   const downloadsAvailable = isOwner || canDownload;
   const availableSubchapters = chapter.subchapters?.filter(
     (subchapter) => isOwner || subchapter.photos.length > 0,
@@ -305,6 +323,28 @@ export default function ChapterViewer({
   }, [shareCopied]);
 
   useEffect(() => {
+    if (!bookLinkCopied) return;
+    const timer = window.setTimeout(() => setBookLinkCopied(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [bookLinkCopied]);
+
+  const switchViewMode = useCallback((nextMode: "gallery" | "book") => {
+    setViewMode(nextMode);
+    if (nextMode === "book") {
+      setCinema(false);
+    }
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextMode === "book") {
+        url.searchParams.set("view", "book");
+      } else {
+        url.searchParams.delete("view");
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, []);
+
+  useEffect(() => {
     if (!openMenuNoteId) return;
 
     const closeMenu = (event: PointerEvent) => {
@@ -384,7 +424,7 @@ export default function ChapterViewer({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (typeof event.key !== "string") return;
-      if (itineraryOpen) return;
+      if (itineraryOpen || viewMode === "book") return;
 
       if (event.key === "Escape" && cinema) setCinema(false);
       if (event.key === "Escape") {
@@ -420,7 +460,7 @@ export default function ChapterViewer({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [cinema, itineraryOpen, showNext, showPrevious]);
+  }, [cinema, itineraryOpen, showNext, showPrevious, viewMode]);
 
   useEffect(() => {
     const strip = filmstripRef.current;
@@ -448,33 +488,42 @@ export default function ChapterViewer({
       "(max-height: 500px) and (orientation: landscape) and (pointer: coarse)",
     );
     const enterCinemaWhenLandscape = () => {
-      if (landscapeQuery.matches) setCinema(true);
+      if (viewMode === "gallery" && landscapeQuery.matches) setCinema(true);
     };
     landscapeQuery.addEventListener("change", enterCinemaWhenLandscape);
     enterCinemaWhenLandscape();
     return () => landscapeQuery.removeEventListener("change", enterCinemaWhenLandscape);
-  }, []);
+  }, [viewMode]);
 
-  async function toggleReaction() {
-    const previous = [heartReaction];
+  async function toggleReaction(targetPhotoId?: string) {
+    const photoId = targetPhotoId ?? activePhoto.id;
+    const targetReactions = reactionsByPhoto[photoId] ?? [];
+    const currentHeart = targetReactions.find(
+      (reaction) => reaction.emoji === HEART_REACTION,
+    ) ?? {
+      emoji: HEART_REACTION,
+      count: 0,
+      reacted: false,
+    };
+    const previous = [currentHeart];
     const optimistic = [{
-      ...heartReaction,
-      reacted: !heartReaction.reacted,
+      ...currentHeart,
+      reacted: !currentHeart.reacted,
       count: Math.max(
         0,
-        heartReaction.count + (heartReaction.reacted ? -1 : 1),
+        currentHeart.count + (currentHeart.reacted ? -1 : 1),
       ),
     }];
     setReactionsByPhoto((state) => ({
       ...state,
-      [activePhoto.id]: optimistic,
+      [photoId]: optimistic,
     }));
     setInteractionMessage("");
 
     if (isDemo) return;
     if (!interactionsEnabled || !shareToken) return;
     if (!visitorIdRef.current) {
-      setReactionsByPhoto((state) => ({ ...state, [activePhoto.id]: previous }));
+      setReactionsByPhoto((state) => ({ ...state, [photoId]: previous }));
       setInteractionMessage("Interactions are still loading. Try again in a moment.");
       return;
     }
@@ -486,7 +535,7 @@ export default function ChapterViewer({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            photoId: activePhoto.id,
+            photoId,
             emoji: HEART_REACTION,
             visitorId: visitorIdRef.current,
           }),
@@ -496,22 +545,25 @@ export default function ChapterViewer({
       if (!response.ok) throw new Error(payload.error ?? "Unable to update reaction.");
       setReactionsByPhoto((state) => ({
         ...state,
-        [activePhoto.id]: Array.isArray(payload.reactions)
+        [photoId]: Array.isArray(payload.reactions)
           ? normalizeReactions(payload.reactions)
           : previous,
       }));
     } catch (error) {
-      setReactionsByPhoto((state) => ({ ...state, [activePhoto.id]: previous }));
+      setReactionsByPhoto((state) => ({ ...state, [photoId]: previous }));
       setInteractionMessage(
         error instanceof Error ? error.message : "Unable to update reaction.",
       );
     }
   }
 
-  async function submitNote(formData: FormData) {
+  async function submitNoteForPhoto(
+    photoId: string,
+    authorName: string,
+    body: string,
+    website = "",
+  ) {
     if (!interactionsEnabled && !isDemo) return;
-    const body = String(formData.get("body") ?? "").trim();
-    const authorName = String(formData.get("guestName") ?? "").trim();
     if (isDemo) {
       if (!body || !authorName) {
         setInteractionMessage("Add your name and a note first.");
@@ -526,7 +578,7 @@ export default function ChapterViewer({
         ...current,
         {
           id: `demo-note-${window.crypto.randomUUID()}`,
-          photoId: activePhoto.id,
+          photoId,
           author: authorName,
           initials,
           body,
@@ -543,7 +595,6 @@ export default function ChapterViewer({
       return;
     }
     if (!shareToken) return;
-    const website = String(formData.get("website") ?? "");
     setInteractionPending(true);
     setInteractionMessage("");
 
@@ -554,7 +605,7 @@ export default function ChapterViewer({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            photoId: activePhoto.id,
+            photoId,
             authorName,
             body,
             website,
@@ -577,6 +628,26 @@ export default function ChapterViewer({
     } finally {
       setInteractionPending(false);
     }
+  }
+
+  async function submitNote(formData: FormData) {
+    const body = String(formData.get("body") ?? "").trim();
+    const authorName = String(formData.get("guestName") ?? "").trim();
+    const website = String(formData.get("website") ?? "");
+    await submitNoteForPhoto(activePhoto.id, authorName, body, website);
+  }
+
+  async function handleBookNoteSubmit(photoId: string, event: FormEvent) {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const formData = new FormData(form);
+    const website = String(formData.get("website") ?? "");
+    await submitNoteForPhoto(
+      photoId,
+      guestName.trim(),
+      noteBody.trim(),
+      website,
+    );
   }
 
   async function deleteNote(noteId: string) {
@@ -675,39 +746,155 @@ export default function ChapterViewer({
     onTouchEnd: handleTouchEnd,
   };
 
+  async function copyBookLink() {
+    const url = new URL(
+      isDemo ? `${window.location.origin}/demo` : window.location.href,
+    );
+    url.searchParams.set("view", "book");
+    const copied = await copyText(url.toString());
+    if (copied) setBookLinkCopied(true);
+  }
+
   return (
     <main
       id="chapter"
-      className={`chapter-shell ${activePhoto.orientation === "portrait" ? "chapter-shell-portrait" : ""}`}
+      className={`chapter-shell ${
+        viewMode === "book"
+          ? "chapter-shell-book"
+          : activePhoto.orientation === "portrait"
+            ? "chapter-shell-portrait"
+            : ""
+      }`}
     >
-      {creatorProfile && (
-        <Link
-          className="viewer-creator-attribution"
-          href={`/u/${creatorProfile.username}`}
-          title={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
-          aria-label={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
-        >
-          <span className="viewer-creator-avatar">
-            {creatorProfile.avatarUrl ? (
-              <Image
-                src={creatorProfile.avatarUrl}
-                alt=""
-                width={24}
-                height={24}
-                unoptimized
-              />
-            ) : (
-              <span aria-hidden="true">
-                {(creatorProfile.displayName || creatorProfile.username)
-                  .replace(/^@/, "")
-                  .charAt(0)
-                  .toUpperCase()}
+      <div className="viewer-mode-bar">
+        <div className="viewer-mode-bar-left">
+          {viewMode === "gallery" && creatorProfile && (
+            <Link
+              className="viewer-creator-attribution"
+              href={`/u/${creatorProfile.username}`}
+              title={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
+              aria-label={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
+            >
+              <span className="viewer-creator-avatar">
+                {creatorProfile.avatarUrl ? (
+                  <Image
+                    src={creatorProfile.avatarUrl}
+                    alt=""
+                    width={24}
+                    height={24}
+                    unoptimized
+                  />
+                ) : (
+                  <span aria-hidden="true">
+                    {(creatorProfile.displayName || creatorProfile.username)
+                      .replace(/^@/, "")
+                      .charAt(0)
+                      .toUpperCase()}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          <span>By {creatorProfile.displayName || `@${creatorProfile.username}`}</span>
-        </Link>
-      )}
+              <span>By {creatorProfile.displayName || `@${creatorProfile.username}`}</span>
+            </Link>
+          )}
+        </div>
+
+        <div className="viewer-mode-bar-right">
+          {viewMode === "book" &&
+            (ownerPlanHref ? (
+              <Link className="viewer-itinerary-button" href={ownerPlanHref}>
+                Itinerary
+              </Link>
+            ) : publicItinerary?.days.length ? (
+              <button
+                className="viewer-itinerary-button"
+                type="button"
+                onClick={() => setItineraryOpen(true)}
+              >
+                Itinerary
+              </button>
+            ) : null)}
+
+          <div
+            className="viewer-mode-toggle"
+            role="tablist"
+            aria-label="Chapter view mode"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "gallery"}
+              className={viewMode === "gallery" ? "is-active" : ""}
+              onClick={() => switchViewMode("gallery")}
+            >
+              Gallery
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === "book"}
+              className={viewMode === "book" ? "is-active" : ""}
+              onMouseEnter={() => void loadChapterBookView()}
+              onFocus={() => void loadChapterBookView()}
+              onClick={() => switchViewMode("book")}
+            >
+              Book
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {viewMode === "book" ? (
+        <ChapterBookView
+          chapter={chapter}
+          visibleSubchapters={availableSubchapters}
+          eyebrow={eyebrow}
+          creatorProfile={creatorProfile}
+          downloadsAvailable={downloadsAvailable}
+          interactionsEnabled={interactionsEnabled}
+          isDemo={isDemo}
+          notes={notes}
+          reactionsByPhoto={reactionsByPhoto}
+          guestName={guestName}
+          noteBody={noteBody}
+          interactionMessage={interactionMessage}
+          interactionPending={interactionPending}
+          confirmingNoteId={confirmingNoteId}
+          deletingNoteId={deletingNoteId}
+          editingNoteId={editingNoteId}
+          editDraft={editDraft}
+          savingNoteId={savingNoteId}
+          noteActionErrors={noteActionErrors}
+          openMenuNoteId={openMenuNoteId}
+          onGuestNameChange={setGuestName}
+          onNoteBodyChange={setNoteBody}
+          onSubmitNoteForPhoto={(photoId, event) =>
+            void handleBookNoteSubmit(photoId, event)
+          }
+          onToggleReactionForPhoto={(photoId) => void toggleReaction(photoId)}
+          onToggleNoteMenu={(noteId) =>
+            setOpenMenuNoteId((current) => (current === noteId ? null : noteId))
+          }
+          onRequestEditNote={startEditingNote}
+          onEditDraftChange={setEditDraft}
+          onSaveEditNote={(noteId) => void saveEditedNote(noteId)}
+          onCancelEditNote={() => setEditingNoteId(null)}
+          onRequestDeleteNote={setConfirmingNoteId}
+          onCancelDeleteNote={() => setConfirmingNoteId(null)}
+          onConfirmDeleteNote={(noteId) => void deleteNote(noteId)}
+          onCopyBookLink={() => void copyBookLink()}
+          bookLinkCopied={bookLinkCopied}
+          renderDownloadAllButton={
+            downloadsAvailable && (shareToken || !interactionsEnabled)
+              ? () => (
+                  <DownloadAllButton shareToken={shareToken} chapter={chapter} />
+                )
+              : undefined
+          }
+          scrollToSectionId={bookScrollTarget}
+          onScrolledToSection={() => setBookScrollTarget(null)}
+        />
+      ) : (
+        <>
       {availableSubchapters.length > 0 && (
         <nav className="subchapter-switcher" aria-label="Chapter sections">
           {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
@@ -1099,6 +1286,8 @@ export default function ChapterViewer({
           <div className="cinema-hint" aria-hidden="true">Swipe or use arrow keys · tap photo to exit</div>
         </section>
       )}
+        </>
+      )}
       <ShareQrModal
         isOpen={Boolean(shareQrUrl)}
         onClose={() => setShareQrUrl("")}
@@ -1113,7 +1302,11 @@ export default function ChapterViewer({
           onClose={() => setItineraryOpen(false)}
           onViewDayPhotos={(subchapterId) => {
             setItineraryOpen(false);
-            selectChapter(subchapterId);
+            if (viewMode === "book") {
+              setBookScrollTarget(subchapterId);
+            } else {
+              selectChapter(subchapterId);
+            }
           }}
         />
       )}
