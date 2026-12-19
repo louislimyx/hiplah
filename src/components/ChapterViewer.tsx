@@ -32,6 +32,7 @@ interface ChapterViewerProps {
   isDemo?: boolean;
   isOwner?: boolean;
   canDownload?: boolean;
+  canShareLink?: boolean;
   shareToken?: string;
   creatorProfile?: {
     username: string;
@@ -187,6 +188,7 @@ export default function ChapterViewer({
   isDemo = false,
   isOwner = false,
   canDownload = true,
+  canShareLink = true,
   shareToken = "",
   creatorProfile = null,
   publicItinerary = null,
@@ -869,6 +871,7 @@ export default function ChapterViewer({
           onConfirmDeleteNote={(noteId) => void deleteNote(noteId)}
           onCopyBookLink={() => void copyBookLink()}
           bookLinkCopied={bookLinkCopied}
+          canShareLink={canShareLink && Boolean(shareToken || isDemo)}
           floatingRightControls={
             <>
               {ownerPlanHref ? (

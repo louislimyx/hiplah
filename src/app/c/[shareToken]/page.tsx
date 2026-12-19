@@ -265,10 +265,7 @@ async function SharedChapterContent({
 
   return (
     <>
-      <Header
-        isSignedIn={Boolean(user)}
-        chapterShareToken={canShareLink ? shareToken : undefined}
-      />
+      <Header isSignedIn={Boolean(user)} />
       {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
           <section className="empty-chapter">
@@ -283,6 +280,7 @@ async function SharedChapterContent({
           interactionsEnabled
           isOwner={isOwner}
           canDownload={canDownload}
+          canShareLink={canShareLink}
           shareToken={shareToken}
           creatorProfile={creatorProfile}
           publicItinerary={publicItinerary}
