@@ -15261,7 +15261,8 @@ a:focus-visible,
   max-width: 100%;
   box-sizing: border-box;
   overflow-x: clip;
-  padding: 20px clamp(16px, 4vw, 64px) 110px;
+  touch-action: pan-y;
+  padding: 20px clamp(16px, 4vw, 64px) 96px;
 }
 
 .chapter-shell-book .viewer-mode-bar {
@@ -15544,7 +15545,9 @@ a:focus-visible,
 .book-cover-plate-wrap {
   margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .book-cover-plate-wrap.is-shape-portrait {
@@ -15573,6 +15576,7 @@ a:focus-visible,
   box-sizing: border-box;
   overflow-x: auto;
   overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
   padding: 4px 0 8px;
   scrollbar-width: thin;
 }
@@ -15610,26 +15614,28 @@ a:focus-visible,
 .book-flow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(56px, 9vw, 120px);
+  gap: clamp(44px, 6vw, 72px);
   min-width: 0;
 }
 
 .book-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(32px, 5vw, 56px);
+  gap: clamp(24px, 3vw, 36px);
   scroll-margin-top: 28px;
   min-width: 0;
 }
 
 .book-section-divider {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   text-align: center;
-  gap: 12px;
-  margin: 120px auto 64px;
+  gap: 10px;
+  margin: 44px auto 20px;
   max-width: 640px;
   width: 100%;
+  min-width: 0;
 }
 
 .book-section-index {
@@ -15669,7 +15675,7 @@ a:focus-visible,
 .book-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: clamp(100px, 11vw, 136px);
+  gap: clamp(52px, 6vw, 74px);
   min-width: 0;
 }
 
@@ -15797,6 +15803,7 @@ a:focus-visible,
 
 .book-margin-notes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 4px 0 4px 18px;
   border-left: 1px solid rgba(214, 199, 169, 0.38);
@@ -15896,16 +15903,17 @@ a:focus-visible,
 }
 
 .book-row-spread.is-step-right .is-spread-second {
-  margin-top: 76px;
+  margin-top: 44px;
 }
 
 .book-row-spread.is-step-left .is-spread-first {
-  margin-top: 76px;
+  margin-top: 44px;
 }
 
 .book-plate {
   margin: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
 }
@@ -15962,10 +15970,10 @@ a:focus-visible,
 
 /* Closing Colophon & Guestbook */
 .book-colophon {
-  margin-top: clamp(72px, 11vw, 136px);
+  margin-top: clamp(52px, 7vw, 84px);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 48px;
+  gap: 36px;
   width: 100%;
   max-width: 780px;
   margin-left: auto;
@@ -15982,9 +15990,11 @@ a:focus-visible,
 
 .book-colophon-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   text-align: center;
   gap: 12px;
+  min-width: 0;
 }
 
 .book-colophon-head h2 {
@@ -16031,10 +16041,12 @@ a:focus-visible,
 
 .book-guestbook {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding: 24px;
   border: 1px solid var(--line);
   background: var(--charcoal-raised);
+  min-width: 0;
 }
 
 .book-guestbook-header {
@@ -16054,7 +16066,9 @@ a:focus-visible,
 
 .book-guestbook-notes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  min-width: 0;
 }
 
 .book-note-card {
@@ -16062,7 +16076,9 @@ a:focus-visible,
   border: 1px solid var(--line);
   background: var(--charcoal);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
 }
 
 .book-note-body {
@@ -16082,14 +16098,19 @@ a:focus-visible,
 
 .book-guestbook-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
+  min-width: 0;
 }
 
 .book-guestbook-form-grid {
+  position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
+  min-width: 0;
 }
 
 .book-guestbook-form input[type="text"],
@@ -16286,6 +16307,7 @@ a:focus-visible,
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: var(--paper);
+  touch-action: pan-x pan-y;
 }
 
 .book-lightbox-bar {
@@ -16428,12 +16450,20 @@ a:focus-visible,
 }
 
 @media (max-width: 899px) {
+  .book-flow {
+    gap: 36px;
+  }
+
+  .book-section {
+    gap: 20px;
+  }
+
   .book-section-divider {
-    margin: 88px auto 48px;
+    margin: 28px auto 14px;
   }
 
   .book-rows {
-    gap: 84px;
+    gap: 42px;
   }
 
   .book-cover-plate-wrap.is-shape-portrait {
@@ -16459,7 +16489,7 @@ a:focus-visible,
   }
 
   .book-row-spread {
-    gap: 84px;
+    gap: 42px;
   }
 
   .book-row-solo.has-margin-notes {
@@ -16586,7 +16616,7 @@ a:focus-visible,
 
 @media (max-width: 720px) {
   .book-cover-spread {
-    padding: 20px 0 36px;
+    padding: 16px 0 24px;
   }
 
   .book-guestbook {
