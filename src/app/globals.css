@@ -13716,19 +13716,34 @@ a:focus-visible,
 }
 
 /* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 16px;
+  background: rgba(5, 5, 5, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
 .finance-modal {
-  width: min(560px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line-strong);
   background: var(--charcoal);
   color: var(--paper);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
   overflow: hidden;
 }
 
 .finance-confirm-modal {
-  width: min(440px, calc(100vw - 24px));
+  width: min(440px, 100%);
 }
 
 .finance-modal-header {
@@ -14671,5 +14686,484 @@ a:focus-visible,
 
   .finance-converter-top .finance-fx-card {
     padding: 14px;
+  }
+}
+
+/* ==========================================================================
+   hiplah Finance [BETA] - Bring Your Own AI Batch Import
+   ========================================================================== */
+
+.finance-empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.finance-ai-backdrop {
+  padding: 14px;
+}
+
+.finance-ai-modal {
+  width: min(860px, 100%);
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.finance-ai-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  min-height: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.finance-ai-step-block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.finance-ai-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--line-strong);
+}
+
+.finance-ai-mode-tabs button {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.finance-ai-mode-tabs button + button {
+  border-left: 1px solid var(--line-strong);
+}
+
+.finance-ai-mode-tabs button.is-active {
+  background: rgba(214, 199, 169, 0.14);
+  color: var(--accent-bright);
+}
+
+.finance-ai-helper {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.finance-ai-prompt-box {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: #0e0e0d;
+  color: #c9c3b8;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.finance-ai-prompt-box.is-collapsed {
+  max-height: 112px;
+}
+
+.finance-ai-prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.finance-ai-copy-btn {
+  min-height: 38px;
+  padding: 0 16px;
+}
+
+.finance-ai-paste-block {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.finance-ai-json-textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 160px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  background: #111110;
+  color: var(--paper);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  border-radius: 0;
+}
+
+.finance-ai-json-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.finance-ai-defaults-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.finance-ai-custom-members {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.finance-ai-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.finance-ai-member-chip.is-checked {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--paper);
+}
+
+.finance-ai-review-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.finance-ai-review-summary {
+  margin: 0;
+  font-size: 13px;
+  color: var(--paper-muted);
+}
+
+.finance-ai-review-summary strong {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.finance-ai-review-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.finance-ai-warning-banner {
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 199, 169, 0.32);
+  background: rgba(214, 199, 169, 0.07);
+  color: var(--accent-bright);
+  font-size: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.finance-ai-warning-banner p {
+  margin: 0;
+}
+
+.finance-ai-review-list {
+  display: grid;
+  gap: 10px;
+}
+
+.finance-ai-row {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: #141413;
+  min-width: 0;
+}
+
+.finance-ai-row.is-unselected {
+  opacity: 0.62;
+}
+
+.finance-ai-row.is-duplicate {
+  border-color: rgba(214, 175, 108, 0.42);
+  background: rgba(214, 175, 108, 0.04);
+}
+
+.finance-ai-row-top {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.finance-ai-row-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.finance-ai-row-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.finance-ai-title-input {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.finance-ai-converted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.finance-ai-converted strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-ai-rate-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.finance-ai-rate-badge.is-statement {
+  border-color: rgba(214, 199, 169, 0.5);
+  background: rgba(214, 199, 169, 0.12);
+  color: var(--accent-bright);
+}
+
+.finance-ai-rate-badge.is-tracker {
+  border-color: rgba(169, 209, 169, 0.4);
+  color: #b7ddb7;
+}
+
+.finance-ai-rate-badge.is-missing {
+  border-color: rgba(217, 108, 108, 0.5);
+  color: #f0b0b0;
+}
+
+.finance-ai-dup-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid rgba(214, 175, 108, 0.45);
+  background: rgba(214, 175, 108, 0.12);
+  color: #e4c58e;
+  font-size: 11px;
+}
+
+.finance-ai-row-warning {
+  margin: 0;
+  color: #f0b0b0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.finance-ai-row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.finance-ai-field-group {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.finance-ai-mini-label {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.finance-ai-amount-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.finance-ai-compact-input,
+.finance-ai-compact-select {
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.finance-ai-compact-select {
+  padding-left: 8px;
+  padding-right: 26px;
+  background-position: right 8px center;
+}
+
+.finance-ai-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 11px;
+  color: var(--paper-muted);
+}
+
+.finance-ai-row-meta strong {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.finance-ai-reset-split {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.finance-ai-row-note {
+  color: var(--paper-faint);
+  overflow-wrap: anywhere;
+}
+
+.finance-ai-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.finance-ai-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.finance-ai-footer-total {
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.finance-ai-footer-total strong {
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .finance-hero-actions {
+    flex-wrap: wrap;
+  }
+
+  .finance-hero-actions > .finance-secondary-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .finance-hero-actions > .finance-primary-btn {
+    flex: 1 1 100%;
+  }
+
+  .finance-ai-backdrop {
+    padding: 8px;
+  }
+
+  .finance-ai-modal {
+    max-height: calc(100dvh - 16px);
+  }
+
+  .finance-ai-defaults-bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finance-ai-row-top {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .finance-ai-converted {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+
+  .finance-ai-row-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .finance-ai-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .finance-ai-footer-left,
+  .finance-ai-footer-right {
+    width: 100%;
+    display: grid;
+    gap: 8px;
+  }
+
+  .finance-ai-footer-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
 }

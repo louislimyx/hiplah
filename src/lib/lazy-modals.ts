@@ -15,3 +15,5 @@ export const loadCreateExpenseTrackerModal = () =>
   import("@/components/CreateExpenseTrackerModal");
 export const loadExpenseEntryModal = () =>
   import("@/components/ExpenseEntryModal");
+export const loadFinanceAiImportModal = () =>
+  import("@/components/FinanceAiImportModal");

@@ -17,7 +17,10 @@ import {
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
 import { fetchLiveFxRates } from "@/lib/financeClientRates";
-import { loadExpenseEntryModal } from "@/lib/lazy-modals";
+import {
+  loadExpenseEntryModal,
+  loadFinanceAiImportModal,
+} from "@/lib/lazy-modals";
 import type {
   ExpenseEntry,
   ExpenseTrackerDetail,
@@ -28,6 +31,7 @@ import type { ExpenseEntryPrefill } from "@/components/ExpenseEntryModal";
 import type { PlanChapterSummary } from "@/lib/plan-types";
 
 const ExpenseEntryModal = dynamic(loadExpenseEntryModal, { ssr: false });
+const FinanceAiImportModal = dynamic(loadFinanceAiImportModal, { ssr: false });
 
 type ActiveTab = "expenses" | "balances" | "settings";
 
@@ -88,6 +92,8 @@ export default function ExpenseTrackerWorkspace({
 
   // Modals
   const [fxModalOpen, setFxModalOpen] = useState(false);
+  const [aiImportOpen, setAiImportOpen] = useState(false);
+  const [aiImportMounted, setAiImportMounted] = useState(false);
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [entryModalMounted, setEntryModalMounted] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ExpenseEntry | null>(null);
@@ -716,6 +722,18 @@ export default function ExpenseTrackerWorkspace({
             </button>
             <button
               type="button"
+              className="finance-secondary-btn"
+              onMouseEnter={() => void loadFinanceAiImportModal()}
+              onFocus={() => void loadFinanceAiImportModal()}
+              onClick={() => {
+                setAiImportMounted(true);
+                setAiImportOpen(true);
+              }}
+            >
+              Import AI
+            </button>
+            <button
+              type="button"
               className="finance-primary-btn"
               onMouseEnter={() => void loadExpenseEntryModal()}
               onFocus={() => void loadExpenseEntryModal()}
@@ -1049,13 +1067,27 @@ export default function ExpenseTrackerWorkspace({
             ) : (
               <div className="finance-empty-box">
                 <p>No expenses recorded for this view yet.</p>
-                <button
-                  type="button"
-                  className="finance-primary-btn"
-                  onClick={() => openNewExpenseModal()}
-                >
-                  + Add Expense
-                </button>
+                <div className="finance-empty-actions">
+                  <button
+                    type="button"
+                    className="finance-primary-btn"
+                    onClick={() => openNewExpenseModal()}
+                  >
+                    + Add Expense
+                  </button>
+                  <button
+                    type="button"
+                    className="finance-secondary-btn"
+                    onMouseEnter={() => void loadFinanceAiImportModal()}
+                    onFocus={() => void loadFinanceAiImportModal()}
+                    onClick={() => {
+                      setAiImportMounted(true);
+                      setAiImportOpen(true);
+                    }}
+                  >
+                    Import from AI
+                  </button>
+                </div>
               </div>
             )}
           </section>
@@ -1654,6 +1686,33 @@ export default function ExpenseTrackerWorkspace({
         }}
         onConfirm={() => void confirmBulkDeleteEntries()}
       />
+
+      {aiImportMounted && aiImportOpen && (
+        <FinanceAiImportModal
+          open={aiImportOpen}
+          onClose={() => setAiImportOpen(false)}
+          trackerId={detail.tracker.id}
+          baseCurrency={detail.tracker.base_currency}
+          customRates={detail.tracker.fx_rates}
+          members={detail.members}
+          planDays={detail.plan_days}
+          existingEntries={detail.entries}
+          onImported={({
+            entries,
+            balances,
+            settlements,
+            total_spent_minor,
+          }) => {
+            setDetail((current) => ({
+              ...current,
+              entries,
+              balances,
+              settlements,
+              total_spent_minor,
+            }));
+          }}
+        />
+      )}
 
       {entryModalMounted && entryModalOpen && (
         <ExpenseEntryModal
