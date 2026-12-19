@@ -261,10 +261,13 @@ async function SharedChapterContent({
       ? await getChapterCreatorProfile(supabase, chapterRow.owner_id)
       : null;
 
+  const canShareLink = isLinkAccessible(chapterRow.visibility);
+
   return (
     <>
       <Header
         isSignedIn={Boolean(user)}
+        chapterShareToken={canShareLink ? shareToken : undefined}
       />
       {totalPhotoCount === 0 ? (
         <main className="empty-chapter-shell">
