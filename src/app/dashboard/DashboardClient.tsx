@@ -10,15 +10,13 @@ import { formatOwnerCollectionTitle } from "@/lib/profile";
 import {
   MAX_CHAPTERS_PER_USER,
   MAX_STORAGE_BYTES_PER_USER,
-  formatBytes,
+  type AccountQuotaUsage,
 } from "@/lib/quotas";
 import type { Database } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
-import BrandMark from "@/components/BrandMark";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
-import ProfileMenu from "@/components/ProfileMenu";
-import WorkspaceMenu from "@/components/WorkspaceMenu";
+import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import {
   loadChaptersCalendarModal,
   loadChaptersMapModal,
@@ -43,7 +41,6 @@ export type DashboardChapter = ChapterRow & {
 export default function DashboardClient({
   chapters,
   initialStorageBytes,
-  usageLabel,
   displayName,
   username,
   avatarUrl,
@@ -53,7 +50,6 @@ export default function DashboardClient({
 }: {
   chapters: DashboardChapter[];
   initialStorageBytes?: number;
-  usageLabel: string;
   displayName: string | null;
   username: string | null;
   avatarUrl: string | null;
@@ -93,10 +89,15 @@ export default function DashboardClient({
   const activeChapters = chapters.filter(
     (chapter) => !deletedChapterIds.has(chapter.id),
   );
-  const liveUsageLabel =
+  const liveQuota: AccountQuotaUsage | null =
     initialStorageBytes !== undefined
-      ? `${activeChapters.length} / ${MAX_CHAPTERS_PER_USER} chapters · ${formatBytes(Math.max(0, initialStorageBytes - freedBytesTotal))} / ${formatBytes(MAX_STORAGE_BYTES_PER_USER)} storage`
-      : usageLabel;
+      ? {
+          chapterCount: activeChapters.length,
+          maxChapters: MAX_CHAPTERS_PER_USER,
+          storageBytes: Math.max(0, initialStorageBytes - freedBytesTotal),
+          maxStorageBytes: MAX_STORAGE_BYTES_PER_USER,
+        }
+      : null;
   const regions = [...new Set(activeChapters.map((chapter) => chapter.region).filter(Boolean))].sort();
   const countries = [...new Set(activeChapters.map((chapter) => chapter.country).filter(Boolean))].sort();
   const categories = [...new Set(activeChapters.map((chapter) => chapter.category).filter(Boolean))].sort();
@@ -252,97 +253,93 @@ export default function DashboardClient({
 
   return (
     <main className={`dashboard-shell ${selectMode ? "plan-shell-has-savebar" : ""}`}>
-      <header className="dashboard-header">
-        <Link className="auth-brand" href="/dashboard" aria-label="hiplah dashboard">
-          <BrandMark />
-          <span>hiplah</span>
-        </Link>
-        <nav className="dashboard-nav-links" aria-label="Dashboard navigation">
-          <span className="dashboard-usage">
-            <span className="dashboard-usage-label">Quota:</span>
-            <span>{liveUsageLabel}</span>
-          </span>
-          <ProfileMenu
-            displayName={displayName}
-            username={username}
-            avatarUrl={avatarUrl}
-            email={email}
-          />
-          <WorkspaceMenu />
-        </nav>
-      </header>
+      <PlanDashboardHeader
+        displayName={displayName}
+        username={username}
+        avatarUrl={avatarUrl}
+        email={email}
+        quota={liveQuota}
+      />
 
-      <div className="dashboard-title-row">
+      <div className="dashboard-title-row chapters-hub-title-row">
         <section className="dashboard-title">
           <h1>{dashboardTitle}</h1>
-          <p className="dashboard-heading-count">
-            {activeChapters.length} {activeChapters.length === 1 ? "chapter" : "chapters"}
-          </p>
-          <p className="dashboard-mobile-usage">
-            <span className="dashboard-usage-label">Quota:</span>
-            <span>{liveUsageLabel}</span>
-          </p>
-        </section>
-        <div className="dashboard-header-controls">
-          {activeChapters.length > 0 && (
-            <div className="dashboard-filter-toolbar">
-            <button
-              className="dashboard-filter-toggle"
-              type="button"
-              aria-expanded={filtersOpen}
-              aria-controls="dashboard-filter-panel"
-              onClick={() => setFiltersOpen((current) => !current)}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M3 5h14M5.5 10h9M8 15h4" />
-              </svg>
-              Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-            </button>
-            <button
-              className="dashboard-filter-toggle"
-              type="button"
-              aria-haspopup="dialog"
-              onMouseEnter={() => void loadChaptersCalendarModal()}
-              onFocus={() => void loadChaptersCalendarModal()}
-              onClick={() => {
-                setCalendarMounted(true);
-                setCalendarOpen(true);
-              }}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
-              </svg>
-              Calendar
-            </button>
-            <button
-              className="dashboard-filter-toggle"
-              type="button"
-              aria-haspopup="dialog"
-              onMouseEnter={() => void loadChaptersMapModal()}
-              onFocus={() => void loadChaptersMapModal()}
-              onClick={() => {
-                setMapMounted(true);
-                setMapOpen(true);
-              }}
-            >
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
-              </svg>
-              Map
-            </button>
-            <button
-              className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
-              type="button"
-              aria-pressed={selectMode}
-              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            >
-              {selectMode ? "Done" : "Select"}
-            </button>
-            {filtersActive && (
-              <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
-                Reset
+          <div className="dashboard-count-row">
+            <p className="dashboard-heading-count">
+              {activeChapters.length} {activeChapters.length === 1 ? "chapter" : "chapters"}
+            </p>
+            {activeChapters.length > 0 && (
+              <button
+                className={`bulk-select-utility-btn chapters-select-desktop ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                {selectMode ? "Done" : "Select"}
               </button>
             )}
+          </div>
+        </section>
+        <div className="dashboard-header-controls chapters-hub-controls">
+          {activeChapters.length > 0 && (
+            <div className="dashboard-filter-toolbar chapters-utility-toolbar">
+              <button
+                className="dashboard-filter-toggle"
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="dashboard-filter-panel"
+                onClick={() => setFiltersOpen((current) => !current)}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 5h14M5.5 10h9M8 15h4" />
+                </svg>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </button>
+              <button
+                className="dashboard-filter-toggle"
+                type="button"
+                aria-haspopup="dialog"
+                onMouseEnter={() => void loadChaptersCalendarModal()}
+                onFocus={() => void loadChaptersCalendarModal()}
+                onClick={() => {
+                  setCalendarMounted(true);
+                  setCalendarOpen(true);
+                }}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
+                </svg>
+                Calendar
+              </button>
+              <button
+                className="dashboard-filter-toggle"
+                type="button"
+                aria-haspopup="dialog"
+                onMouseEnter={() => void loadChaptersMapModal()}
+                onFocus={() => void loadChaptersMapModal()}
+                onClick={() => {
+                  setMapMounted(true);
+                  setMapOpen(true);
+                }}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
+                </svg>
+                Map
+              </button>
+              {filtersActive && (
+                <button className="dashboard-filter-reset" type="button" onClick={resetFilters}>
+                  Reset
+                </button>
+              )}
+              <button
+                className={`bulk-select-utility-btn chapters-select-mobile ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
             </div>
           )}
           {activeChapters.length >= MAX_CHAPTERS_PER_USER ? (

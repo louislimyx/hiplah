@@ -2,12 +2,14 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import ExpenseTrackerWorkspace from "@/components/ExpenseTrackerWorkspace";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
 import {
   loadTrackerDetail,
   parseFxRatesMap,
   TRACKER_SELECT,
 } from "@/lib/finance";
 import { isUuid } from "@/lib/plans";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -52,6 +54,7 @@ async function FinanceTrackerContent({
     { data: otherTrackers, error: otherTrackersError },
     { data: allPlans, error: plansError },
     { data: allChapters, error: chaptersError },
+    quotaUsage,
   ] = await Promise.all([
     supabase
       .from("expense_trackers")
@@ -81,6 +84,7 @@ async function FinanceTrackerContent({
       .eq("owner_id", user.id)
       .is("parent_chapter_id", null)
       .order("event_date", { ascending: false, nullsFirst: false }),
+    getUserQuotaUsage(supabase),
   ]);
 
   const loadError =
@@ -136,6 +140,7 @@ async function FinanceTrackerContent({
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
+      quota={toAccountQuotaUsage(quotaUsage)}
     />
   );
 }

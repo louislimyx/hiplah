@@ -7,6 +7,8 @@ import {
   groupBy,
   resolveChapterCover,
 } from "@/lib/data/chapters";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import type { Plan, PlanChapterSummary } from "@/lib/plan-types";
 import { createClient } from "@/lib/supabase/server";
 import PlansHub from "./PlansHub";
@@ -30,7 +32,7 @@ async function PlansContent() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: plans, error }, { data: profile, error: profileError }] =
+  const [{ data: plans, error }, { data: profile, error: profileError }, quotaUsage] =
     await Promise.all([
       supabase
         .from("trip_plans")
@@ -43,6 +45,7 @@ async function PlansContent() {
         .select("display_name, username, avatar_key, favorite_countries")
         .eq("id", user.id)
         .maybeSingle(),
+      getUserQuotaUsage(supabase),
     ]);
   if (error) throw new Error(`Unable to load plans: ${error.message}`);
   if (profileError) throw new Error(`Unable to load profile: ${profileError.message}`);
@@ -172,6 +175,7 @@ async function PlansContent() {
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
+      quota={toAccountQuotaUsage(quotaUsage)}
     />
   );
 }

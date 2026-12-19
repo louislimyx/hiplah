@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import FinanceHub from "@/components/FinanceHub";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { listOwnedTrackerSummaries } from "@/lib/finance";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -42,6 +44,7 @@ async function FinanceContent({
     { data: profile, error: profileError },
     { data: allPlans, error: plansError },
     { data: allChapters, error: chaptersError },
+    quotaUsage,
   ] = await Promise.all([
     listOwnedTrackerSummaries(supabase, user.id),
     supabase
@@ -63,6 +66,7 @@ async function FinanceContent({
       .eq("owner_id", user.id)
       .is("parent_chapter_id", null)
       .order("event_date", { ascending: false, nullsFirst: false }),
+    getUserQuotaUsage(supabase),
   ]);
 
   const loadError = profileError ?? plansError ?? chaptersError;
@@ -108,6 +112,7 @@ async function FinanceContent({
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       email={user.email ?? null}
+      quota={toAccountQuotaUsage(quotaUsage)}
     />
   );
 }

@@ -6,6 +6,7 @@ import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import type { PlanDetail } from "@/lib/plan-types";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 
 export default function PlanViewClient({
   planId,
@@ -14,6 +15,7 @@ export default function PlanViewClient({
   username,
   avatarUrl,
   email,
+  quota,
 }: {
   planId: string;
   initialDayId?: string;
@@ -21,6 +23,7 @@ export default function PlanViewClient({
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  quota?: AccountQuotaUsage | null;
 }) {
   const [detail, setDetail] = useState<PlanDetail | null>(null);
   const [error, setError] = useState("");
@@ -99,6 +102,7 @@ export default function PlanViewClient({
         username={username}
         avatarUrl={avatarUrl}
         email={email}
+        quota={quota}
       />
       {detail ? (
         <>

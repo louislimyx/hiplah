@@ -67,8 +67,17 @@ Do not duplicate rules from those files here.
 - Matte charcoal + warm sand/paper editorial style; photography carries the color. No heavy UI kits
   (MUI/Chakra/Ant); icons are inline SVG (`lucide-react` is not installed).
 - **Zero em-dashes** in UI copy (use `-`, `·`, or `:`). Contact email is `admin@hiplah.com`.
-- Global top navbar stays minimal: wordmark left; quota pill (Chapters hub only), `ProfileMenu` avatar,
-  `WorkspaceMenu` burger right. Page actions live in page headers, never in the global navbar.
+- Global top navbar stays minimal across all `/dashboard/**` pages (`PlanDashboardHeader` + `WorkspaceMenu`):
+  wordmark left; ONLY a single far-right unified `≡` menu button right (no separate avatar button or quota text in
+  the top bar). Inside the `≡` dropdown, strict order: `Workspaces -> Profile Info -> Quota -> Account Links -> Sign out`.
+  Page actions live in page headers, never in the global navbar.
+- Multi-select (`Select` / `Manage`) buttons follow the **Beside Count** rule across all 5 surfaces (Chapters Hub,
+  Plans Hub, Finance Hub, Chapter Builder Subchapters + Photos, Expense Tracker Entries): one subtle secondary
+  utility button placed immediately beside its item count (hidden when count is `0`), never mixed into filter
+  controls on desktop or pushed away from the count.
+- On `/dashboard/finance`, the full `QuickCurrencyConverter` (including Base currency selector) sits at the very top
+  of the page above the Finance header and tracker cards; on `/dashboard/finance/[id]`, toggling `FX` opens it inline
+  at the top above the tracker header.
 - Zero horizontal page overflow at `390px`; horizontal scroll only inside strips/filmstrips; custom `<select>`
   chevrons must render identically on iOS and Android.
 - Details and regression list: `.agents/rules/frontend-editorial-and-mobile.md`.

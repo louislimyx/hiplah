@@ -5,12 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 import { validateUsername } from "@/lib/username";
-import BrandMark from "@/components/BrandMark";
+import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import ShareQrModal from "@/components/ShareQrModal";
-import SignOutButton from "@/components/SignOutButton";
-import WorkspaceMenu from "@/components/WorkspaceMenu";
-import ProfileMenu from "@/components/ProfileMenu";
 
 export type ProfileSettingsData = {
   username: string | null;
@@ -21,9 +19,13 @@ export type ProfileSettingsData = {
 
 export default function ProfileSettings({
   initialProfile,
+  email,
+  quota,
   onboarding,
 }: {
   initialProfile: ProfileSettingsData;
+  email: string | null;
+  quota?: AccountQuotaUsage | null;
   onboarding: boolean;
 }) {
   const router = useRouter();
@@ -172,32 +174,20 @@ export default function ProfileSettings({
   }
 
   return (
-    <main className="profile-settings-shell">
-      <header className="profile-settings-header">
-        <Link className="auth-brand" href="/dashboard" aria-label="Back to dashboard">
-          <BrandMark />
-          <span>hiplah</span>
-        </Link>
-        <div className="profile-header-actions">
-          {!onboarding && (
-            <Link className="profile-back-link" href="/dashboard">
-              Back to Dashboard
-            </Link>
-          )}
-          <SignOutButton className="profile-sign-out" />
-          <ProfileMenu
-            displayName={displayName}
-            username={username}
-            avatarUrl={avatarUrl}
-          />
-          <WorkspaceMenu />
-        </div>
-      </header>
+    <main className="dashboard-shell profile-settings-page">
+      <PlanDashboardHeader
+        displayName={displayName.trim() || null}
+        username={username.trim() || null}
+        avatarUrl={avatarUrl}
+        email={email}
+        quota={quota}
+      />
 
-      <section className="profile-settings-title">
-        <h1>Profile Settings</h1>
-        <p>Choose how you appear when you share chapters on your profile.</p>
-      </section>
+      <div className="profile-settings-content">
+        <section className="profile-settings-title">
+          <h1>Profile Settings</h1>
+          <p>Choose how you appear when you share chapters on your profile.</p>
+        </section>
 
       <form
         className="profile-settings-card"
@@ -336,6 +326,7 @@ export default function ProfileSettings({
           </div>
         </section>
       )}
+      </div>
       <ShareQrModal
         isOpen={Boolean(profileQrUrl)}
         onClose={() => setProfileQrUrl("")}

@@ -46,8 +46,29 @@ defined in `docs/UX_FLOW_REDESIGN.md`. For a full build-and-verify loop use the 
 - Client components cannot import `server-only` modules (`src/lib/plans.ts`, `planCompanionAuth.ts`,
   `guestToken.ts`, `supabase/service.ts`); shared types live in `src/lib/plan-types.ts` / `src/types/*`.
 
+## Navigation, Multi-Select & Finance Layout Rules
+- **Single far-right unified `≡` menu (`PlanDashboardHeader` + `WorkspaceMenu`):** Every authenticated `/dashboard/**`
+  page uses the same full-width (`min(100%, 1440px)`) top navbar with the `hiplah` wordmark on the far left and ONLY
+  the single `≡` hamburger button anchored strictly to the far right edge (no separate avatar button, no top-bar quota
+  text, no `Back to Dashboard` or `Sign out` links in `/dashboard/profile`'s header). Dropdown order:
+  `Workspaces` (`Chapters`, `Plan`, `Finance [BETA]`) -> divider -> `Profile Info` (avatar, name, email) + `Quota`
+  (chapters + storage usage) -> divider -> `Account Links` (`Profile Settings`, `View Public Profile`, `Install on Mobile`)
+  -> divider -> `Sign out`.
+- **Beside Count multi-select rule (`.bulk-select-utility-btn`):** Every `Select` / `Manage` button uses one subtle
+  secondary utility style (hidden when count is `0`, warm-sand active `Done` state when `BulkActionBar` is open) and
+  sits immediately beside its item count:
+  1. Chapters Hub: desktop beside `N chapters`; at `390px` mobile, anchored right on the `Filters / Calendar / Map` utility row.
+  2. Plans Hub: immediately beside `N plans`.
+  3. Finance Hub: immediately beside `N expense trackers`.
+  4. Chapter Builder: `Manage` immediately beside `Subchapters (i) · N subchapters` in a fixed header above the
+     scrolling pills; `Select` immediately beside `Photos (N)` on the left of the Photos toolbar (`Sort by time taken` right).
+  5. Expense Tracker (owner only): `Select` immediately beside `Total [amount] · N expenses` on the left of the Expenses toolbar.
+- **Top-of-page FX Calculator:** On `/dashboard/finance`, the full `QuickCurrencyConverter` (with Base currency
+  selector) renders at the very top of the page above `[Name]'s Finance` and the tracker cards. On
+  `/dashboard/finance/[id]`, toggling `FX` renders it inline at the top above the tracker header.
+
 ## Reuse before building
-`WorkspaceMenu`, `ProfileMenu`, `PlanDashboardHeader` (global navbar), `ChapterSelect`, `CountrySelect`,
+`PlanDashboardHeader` + `WorkspaceMenu` (unified global navbar), `ChapterSelect`, `CountrySelect`,
 `DateRangeSelect`, `TripPlanOptionCView` (shared plan view for dashboard, companion, and public itinerary modal),
 `CreateChapterModal`, `CreatePlanModal`, `ShareQrModal`, `BrandMark`.
 

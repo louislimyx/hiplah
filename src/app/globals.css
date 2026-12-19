@@ -14228,3 +14228,448 @@ a:focus-visible,
     grid-column: 1 / -1;
   }
 }
+
+/* ==========================================================================
+   Unified Authenticated Navbar, Top FX Calculator & Beside-Count Multi-Select
+   ========================================================================== */
+
+.builder-shell {
+  width: min(100%, 1440px);
+}
+
+.dashboard-header,
+.plan-dashboard-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+}
+
+.dashboard-nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.profile-settings-page {
+  overflow-x: clip;
+}
+
+.profile-settings-content {
+  width: min(100%, 720px);
+  margin: 0 auto;
+}
+
+.workspace-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.workspace-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 76px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid #2e2b27;
+  background: #1a1816;
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.56);
+  box-sizing: border-box;
+}
+
+.workspace-menu-section-label {
+  padding: 4px 11px 6px;
+  color: var(--paper-faint);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.workspace-menu-divider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--line);
+}
+
+.workspace-menu-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px 6px;
+  min-width: 0;
+}
+
+.workspace-menu-avatar {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: #22201d;
+  display: grid;
+  place-items: center;
+  color: var(--accent-bright);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workspace-menu-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.workspace-menu-avatar svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.workspace-menu-profile-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.workspace-menu-profile-copy strong {
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-menu-profile-copy span {
+  color: var(--paper-faint);
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-menu-quota {
+  display: grid;
+  gap: 8px;
+  padding: 6px 11px 8px;
+}
+
+.workspace-menu-quota-item {
+  display: grid;
+  gap: 4px;
+}
+
+.workspace-menu-quota-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--paper-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-menu-quota-row strong {
+  color: var(--paper-muted);
+  font-weight: 500;
+  text-align: right;
+}
+
+.workspace-menu-quota-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.workspace-menu-quota-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.workspace-menu-quota-loading {
+  margin: 0;
+  color: var(--paper-faint);
+  font-size: 10px;
+}
+
+.workspace-menu-panel > button {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspace-menu-panel > button:hover {
+  background: rgba(232, 223, 200, 0.08);
+  color: var(--accent-bright);
+}
+
+/* Top-of-page FX Calculator (Finance Hub & Expense Tracker inline toggle) */
+.finance-converter-section.finance-converter-top {
+  max-width: none;
+  width: 100%;
+  margin: 20px 0 6px;
+  box-sizing: border-box;
+}
+
+.finance-converter-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.finance-converter-top-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.finance-converter-top-title .plan-kicker {
+  margin: 0;
+}
+
+.finance-converter-top-title strong {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.finance-converter-base-note {
+  font-size: 11px;
+  color: var(--paper-muted);
+  letter-spacing: 0.04em;
+}
+
+.finance-converter-top .finance-fx-card {
+  border-top: 0;
+}
+
+.finance-fx-base-select {
+  border-color: rgba(214, 199, 169, 0.36);
+  color: var(--accent-bright);
+}
+
+.finance-secondary-btn.is-active {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.14);
+  color: var(--accent-bright);
+}
+
+.finance-hub-title-row {
+  padding-top: 22px;
+}
+
+/* Standardized Beside-Count Multi-Select Utility Button (all 5 surfaces) */
+.bulk-select-utility-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: #181818;
+  color: var(--paper-muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.bulk-select-utility-btn:hover:not(:disabled) {
+  border-color: rgba(232, 223, 200, 0.45);
+  color: var(--paper);
+}
+
+.bulk-select-utility-btn.is-active {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.14);
+  color: var(--accent-bright);
+}
+
+.bulk-select-utility-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dashboard-count-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.dashboard-count-row .dashboard-heading-count {
+  margin: 0;
+}
+
+.chapters-select-desktop {
+  display: inline-flex;
+}
+
+.chapters-select-mobile {
+  display: none;
+}
+
+.chapter-subchapters-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  margin: 14px 0 8px;
+}
+
+.chapter-subchapters-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--paper-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.chapter-subchapters-count {
+  color: var(--paper-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-sort-toolbar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.photo-sort-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.photo-sort-toolbar-count {
+  color: var(--paper-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-sort-toolbar-status {
+  color: var(--paper-faint);
+  font-size: 10px;
+}
+
+.photo-sort-toolbar .bulk-select-utility-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+
+.finance-summary-left {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.finance-summary-left .finance-summary-stat {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.finance-summary-left .finance-summary-stat strong {
+  font-size: 18px;
+}
+
+@media (max-width: 639px) {
+  .chapters-hub-title-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px 10px;
+  }
+
+  .chapters-hub-controls {
+    display: contents;
+  }
+
+  .chapters-hub-title-row .new-chapter-toggle,
+  .chapters-hub-title-row .new-chapter-limit {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .chapters-utility-toolbar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .chapters-select-desktop {
+    display: none;
+  }
+
+  .chapters-select-mobile {
+    display: inline-flex;
+    margin-left: auto;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
+  .finance-converter-top-head {
+    padding: 10px 14px;
+  }
+
+  .finance-converter-top .finance-fx-card {
+    padding: 14px;
+  }
+}

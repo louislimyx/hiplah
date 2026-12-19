@@ -9,6 +9,7 @@ import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
+import type { AccountQuotaUsage } from "@/lib/quotas";
 import {
   deriveCrossRate,
   EXPENSE_CATEGORIES,
@@ -39,6 +40,7 @@ export type ExpenseTrackerWorkspaceProps = {
   username: string | null;
   avatarUrl: string | null;
   email: string | null;
+  quota?: AccountQuotaUsage | null;
 };
 
 export default function ExpenseTrackerWorkspace({
@@ -50,6 +52,7 @@ export default function ExpenseTrackerWorkspace({
   username,
   avatarUrl,
   email,
+  quota,
 }: ExpenseTrackerWorkspaceProps) {
   const router = useRouter();
   const [detail, setDetail] = useState<ExpenseTrackerDetail>(initialDetail);
@@ -629,7 +632,43 @@ export default function ExpenseTrackerWorkspace({
         username={username}
         avatarUrl={avatarUrl}
         email={email}
+        quota={quota}
       />
+
+      {fxModalOpen && (
+        <section
+          className="finance-converter-section finance-converter-top"
+          aria-label="Quick currency converter"
+        >
+          <div className="finance-converter-top-head">
+            <div className="finance-converter-top-title">
+              <span className="plan-kicker">QUICK FX</span>
+              <strong>Currency Converter</strong>
+            </div>
+            <button
+              type="button"
+              className="finance-text-btn"
+              onClick={() => setFxModalOpen(false)}
+            >
+              Hide
+            </button>
+          </div>
+          <QuickCurrencyConverter
+            baseCurrency={detail.tracker.base_currency}
+            initialForeignCurrency={initialQuickConverterCurrency}
+            customRates={detail.tracker.fx_rates}
+            compact
+            onUseInExpense={(data) => {
+              setFxModalOpen(false);
+              openNewExpenseModal({
+                amount: data.amount,
+                currency: data.currency,
+                fxRate: data.fxRate,
+              });
+            }}
+          />
+        </section>
+      )}
 
       <div className="plan-option-c finance-workspace">
         <section className="plan-option-c-hero finance-hero">
@@ -669,8 +708,9 @@ export default function ExpenseTrackerWorkspace({
           <div className="finance-hero-actions">
             <button
               type="button"
-              className="finance-secondary-btn"
-              onClick={() => setFxModalOpen(true)}
+              className={`finance-secondary-btn ${fxModalOpen ? "is-active" : ""}`}
+              aria-expanded={fxModalOpen}
+              onClick={() => setFxModalOpen((v) => !v)}
             >
               FX
             </button>
@@ -777,17 +817,36 @@ export default function ExpenseTrackerWorkspace({
             )}
 
             <div className="finance-summary-bar">
-              <div className="finance-summary-stat">
-                <strong>
-                  {formatMinorAmount(
-                    filteredSpendMinor,
-                    detail.tracker.base_currency,
-                  )}
-                </strong>
-                <span>
-                  Total spent · {filteredEntries.length}{" "}
-                  {filteredEntries.length === 1 ? "entry" : "entries"}
-                </span>
+              <div className="finance-summary-left">
+                <div className="finance-summary-stat">
+                  <strong>
+                    Total{" "}
+                    {formatMinorAmount(
+                      filteredSpendMinor,
+                      detail.tracker.base_currency,
+                    )}
+                  </strong>
+                  <span>
+                    · {filteredEntries.length}{" "}
+                    {filteredEntries.length === 1 ? "expense" : "expenses"}
+                  </span>
+                </div>
+                {detail.entries.length > 0 && (
+                  <button
+                    type="button"
+                    className={`bulk-select-utility-btn ${
+                      selectEntriesMode ? "is-active" : ""
+                    }`}
+                    aria-pressed={selectEntriesMode}
+                    onClick={() =>
+                      selectEntriesMode
+                        ? exitSelectEntriesMode()
+                        : setSelectEntriesMode(true)
+                    }
+                  >
+                    {selectEntriesMode ? "Done" : "Select"}
+                  </button>
+                )}
               </div>
 
               <div className="finance-filter-controls">
@@ -818,23 +877,6 @@ export default function ExpenseTrackerWorkspace({
                     </option>
                   ))}
                 </select>
-
-                {detail.entries.length > 0 && (
-                  <button
-                    type="button"
-                    className={`dashboard-filter-toggle finance-entries-select-btn ${
-                      selectEntriesMode ? "is-active" : ""
-                    }`}
-                    aria-pressed={selectEntriesMode}
-                    onClick={() =>
-                      selectEntriesMode
-                        ? exitSelectEntriesMode()
-                        : setSelectEntriesMode(true)
-                    }
-                  >
-                    {selectEntriesMode ? "Done" : "Select"}
-                  </button>
-                )}
               </div>
             </div>
 
@@ -1612,50 +1654,6 @@ export default function ExpenseTrackerWorkspace({
         }}
         onConfirm={() => void confirmBulkDeleteEntries()}
       />
-
-      {fxModalOpen && (
-        <div
-          className="modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tracker-fx-modal-title"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setFxModalOpen(false);
-          }}
-        >
-          <div className="finance-modal">
-            <div className="finance-modal-header">
-              <div>
-                <p className="plan-kicker">QUICK FX</p>
-                <h2 id="tracker-fx-modal-title">Currency Converter</h2>
-              </div>
-              <button
-                type="button"
-                className="finance-modal-close"
-                aria-label="Close converter"
-                onClick={() => setFxModalOpen(false)}
-              >
-                ×
-              </button>
-            </div>
-            <div className="finance-modal-body">
-              <QuickCurrencyConverter
-                baseCurrency={detail.tracker.base_currency}
-                initialForeignCurrency={initialQuickConverterCurrency}
-                customRates={detail.tracker.fx_rates}
-                onUseInExpense={(data) => {
-                  setFxModalOpen(false);
-                  openNewExpenseModal({
-                    amount: data.amount,
-                    currency: data.currency,
-                    fxRate: data.fxRate,
-                  });
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       {entryModalMounted && entryModalOpen && (
         <ExpenseEntryModal

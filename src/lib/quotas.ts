@@ -6,6 +6,25 @@ export const MAX_CHAPTER_SUBTITLE_LENGTH = 140;
 export const MAX_STORAGE_BYTES_PER_USER = 500 * 1024 * 1024;
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
 
+export type AccountQuotaUsage = {
+  chapterCount: number;
+  maxChapters: number;
+  storageBytes: number;
+  maxStorageBytes: number;
+};
+
+export function toAccountQuotaUsage(usage: {
+  topLevelChapterCount: number;
+  totalStorageBytes: number;
+}): AccountQuotaUsage {
+  return {
+    chapterCount: usage.topLevelChapterCount,
+    maxChapters: MAX_CHAPTERS_PER_USER,
+    storageBytes: usage.totalStorageBytes,
+    maxStorageBytes: MAX_STORAGE_BYTES_PER_USER,
+  };
+}
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

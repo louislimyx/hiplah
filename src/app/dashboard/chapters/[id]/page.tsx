@@ -1,6 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { getUserQuotaUsage } from "@/lib/data/quotas";
+import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -64,11 +66,14 @@ async function BuilderContent({
       `/dashboard/chapters/${chapter.parent_chapter_id}?section=${chapter.id}`,
     );
   }
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("username, display_name, avatar_key, favorite_countries")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [{ data: profile, error: profileError }, quotaUsage] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("username, display_name, avatar_key, favorite_countries")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getUserQuotaUsage(supabase),
+  ]);
   if (profileError) {
     throw new Error(`Unable to load profile: ${profileError.message}`);
   }
@@ -198,6 +203,7 @@ async function BuilderContent({
         profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
       }
       profileEmail={user.email ?? null}
+      profileQuota={toAccountQuotaUsage(quotaUsage)}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
       initialSection={(await searchParams).section}
       initialLinkedTripPlan={
