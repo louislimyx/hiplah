@@ -362,97 +362,55 @@ export default function ChapterBookView({
         />
       </div>
 
-      {/* Minimal Floating Reading Chrome (Top-Left Go to + Share Stack, Top-Right Mode Switch) */}
+      {/* Minimal Floating Reading Chrome (Top-Left Go to Pill + Top-Right Mode Switch) */}
       <div className="book-floating-chrome">
-        <div className="book-floating-left">
-          <div className="book-goto-wrap" ref={gotoMenuRef}>
-            <button
-              type="button"
-              className={`book-goto-pill ${tocOpen ? "is-open" : ""}`}
-              aria-expanded={tocOpen}
-              aria-controls="book-goto-menu"
-              onClick={() => setTocOpen((v) => !v)}
+        <div className="book-goto-wrap" ref={gotoMenuRef}>
+          <button
+            type="button"
+            className={`book-goto-pill ${tocOpen ? "is-open" : ""}`}
+            aria-expanded={tocOpen}
+            aria-controls="book-goto-menu"
+            onClick={() => setTocOpen((v) => !v)}
+          >
+            <span>{activeGotoLabel}</span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <span>{activeGotoLabel}</span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M4 6l4 4 4-4" />
-              </svg>
-            </button>
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
 
-            {tocOpen && (
-              <nav
-                id="book-goto-menu"
-                className="book-goto-menu"
-                aria-label="Jump to book section"
-              >
-                <ol className="book-toc-list">
-                  {tocItems.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className={activeAnchorId === item.id ? "is-active" : ""}
-                        onClick={() => scrollToAnchor(item.id)}
-                      >
-                        <span>{item.label}</span>
-                        {typeof item.count === "number" && (
-                          <small>{item.count}</small>
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            )}
-          </div>
-
-          {canShareLink && (
-            <button
-              type="button"
-              className={`book-share-pill ${bookLinkCopied ? "is-copied" : ""}`}
-              onClick={onCopyBookLink}
-              aria-label={bookLinkCopied ? "Book link copied" : "Copy Book link"}
+          {tocOpen && (
+            <nav
+              id="book-goto-menu"
+              className="book-goto-menu"
+              aria-label="Jump to book section"
             >
-              {bookLinkCopied ? (
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 18 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M4 9.5 7.2 12.7 14 5.5" />
-                </svg>
-              ) : (
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 18 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
-                </svg>
-              )}
-              <span>{bookLinkCopied ? "Copied" : "Share"}</span>
-            </button>
+              <ol className="book-toc-list">
+                {tocItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={activeAnchorId === item.id ? "is-active" : ""}
+                      onClick={() => scrollToAnchor(item.id)}
+                    >
+                      <span>{item.label}</span>
+                      {typeof item.count === "number" && (
+                        <small>{item.count}</small>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
           )}
         </div>
 
@@ -508,6 +466,45 @@ export default function ChapterBookView({
               {book.totalPhotographs}{" "}
               {book.totalPhotographs === 1 ? "photograph" : "photographs"}
             </span>
+            {canShareLink && (
+              <button
+                type="button"
+                className={`book-cover-share-btn ${bookLinkCopied ? "is-copied" : ""}`}
+                onClick={onCopyBookLink}
+                aria-label={bookLinkCopied ? "Book link copied" : "Copy Book link"}
+              >
+                {bookLinkCopied ? (
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 18 18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 9.5 7.2 12.7 14 5.5" />
+                  </svg>
+                ) : (
+                  <svg
+                    width="11"
+                    height="11"
+                    viewBox="0 0 18 18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+                  </svg>
+                )}
+                <span>{bookLinkCopied ? "Copied" : "Share"}</span>
+              </button>
+            )}
           </div>
 
           {chapter.parent && (
