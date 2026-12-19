@@ -889,11 +889,13 @@ html {
   background: var(--charcoal);
   color-scheme: dark;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
   min-height: 100vh;
   margin: 0;
+  overflow-x: clip;
   background:
     radial-gradient(circle at 84% 8%, rgba(200, 166, 106, 0.05), transparent 21rem),
     var(--charcoal);
@@ -4350,45 +4352,6 @@ a:focus-visible,
   border-color: rgba(232, 223, 200, 0.36);
   background: rgba(232, 223, 200, 0.07);
   color: var(--paper);
-}
-
-.viewer-header-share {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-width: 82px;
-  height: 36px;
-  padding: 0 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--paper-muted);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  box-sizing: border-box;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: border-color 200ms ease, background 200ms ease, color 200ms ease;
-}
-
-.viewer-header-share svg {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-}
-
-.viewer-header-share:hover,
-.viewer-header-share.is-copied {
-  border-color: rgba(232, 223, 200, 0.42);
-  background: rgba(214, 199, 169, 0.1);
-  color: var(--accent-bright);
 }
 
 .landing-shell {
@@ -15345,14 +15308,26 @@ a:focus-visible,
   margin-bottom: 8px;
 }
 
-.book-goto-wrap {
-  position: relative;
-  pointer-events: auto;
+.book-floating-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
   min-width: 0;
   max-width: calc(100% - 160px);
 }
 
-.book-goto-pill {
+.book-goto-wrap {
+  position: relative;
+  z-index: 3;
+  pointer-events: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.book-goto-pill,
+.book-share-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -15365,16 +15340,32 @@ a:focus-visible,
   font-family: var(--font-sans);
   font-size: 11px;
   letter-spacing: 0.05em;
+  box-sizing: border-box;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+
+.book-share-pill {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  min-width: 78px;
+  justify-content: center;
+  gap: 6px;
 }
 
 .book-goto-pill:hover,
-.book-goto-pill.is-open {
+.book-goto-pill.is-open,
+.book-share-pill:hover,
+.book-share-pill.is-copied {
   border-color: var(--accent);
   color: var(--accent-bright);
+}
+
+.book-share-pill.is-copied {
+  background: rgba(214, 199, 169, 0.14);
 }
 
 .book-goto-pill span {
@@ -15383,7 +15374,8 @@ a:focus-visible,
   white-space: nowrap;
 }
 
-.book-goto-pill svg {
+.book-goto-pill svg,
+.book-share-pill svg {
   flex-shrink: 0;
   transition: transform 0.16s ease;
 }
@@ -15396,9 +15388,12 @@ a:focus-visible,
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  width: min(280px, calc(100vw - 32px));
+  z-index: 10;
+  width: 240px;
+  max-width: 280px;
   max-height: min(62dvh, 420px);
   overflow-y: auto;
+  box-sizing: border-box;
   border: 1px solid var(--line-strong);
   background: rgba(18, 18, 17, 0.96);
   backdrop-filter: blur(14px);
@@ -15432,16 +15427,20 @@ a:focus-visible,
 
 .book-cover-spread {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(28px, 5vw, 48px);
   padding: clamp(32px, 6vw, 72px) 0 clamp(40px, 7vw, 84px);
   scroll-margin-top: 24px;
+  min-width: 0;
 }
 
 .book-cover-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   text-align: center;
   gap: 14px;
+  width: 100%;
   max-width: 720px;
   margin: 0 auto;
   min-width: 0;
@@ -15596,11 +15595,14 @@ a:focus-visible,
 
 .book-flow {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(56px, 9vw, 120px);
+  min-width: 0;
 }
 
 .book-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(32px, 5vw, 56px);
   scroll-margin-top: 28px;
   min-width: 0;
@@ -15652,6 +15654,7 @@ a:focus-visible,
 
 .book-rows {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(100px, 11vw, 136px);
   min-width: 0;
 }
@@ -15947,11 +15950,14 @@ a:focus-visible,
 .book-colophon {
   margin-top: clamp(72px, 11vw, 136px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
+  width: 100%;
   max-width: 780px;
   margin-left: auto;
   margin-right: auto;
   scroll-margin-top: 28px;
+  min-width: 0;
 }
 
 .book-colophon-rule {
@@ -16428,30 +16434,38 @@ a:focus-visible,
     width: 78%;
   }
 
+  /* Bounded flex alignment on mobile: mathematically impossible to overflow 390px */
   .book-row-solo,
   .book-row-spread {
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
   }
 
   .book-row-spread {
-    row-gap: 84px;
+    gap: 84px;
   }
 
   .book-row-solo.has-margin-notes {
-    row-gap: 18px;
+    gap: 18px;
   }
 
   .book-row-solo .book-plate,
   .book-row-spread .is-spread-first,
   .book-row-spread .is-spread-second {
-    grid-column: 1;
-    justify-self: stretch;
-    max-width: none;
+    grid-column: auto;
+    justify-self: auto;
+    max-width: 100%;
     margin-top: 0;
+    margin-left: 0;
+    margin-right: 0;
+    flex-shrink: 1;
+    min-width: 0;
   }
 
-  /* Compact, airy Pic-Time mobile proportions (zero horizontal overflow at 390px) */
+  /* Compact, airy Pic-Time mobile proportions */
   .book-plate.is-shape-portrait {
     width: 54%;
   }
@@ -16464,57 +16478,57 @@ a:focus-visible,
     width: 76%;
   }
 
-  /* Asymmetric mobile horizontal offset cycle (strictly offset + width <= 100%) */
-  .book-row-solo.is-slot-right-edge .book-plate,
+  /* Bounded flex horizontal offset cycle */
+  .book-row-solo.is-slot-right-edge {
+    align-items: flex-end;
+  }
+
+  .book-row-solo.is-slot-left-edge {
+    align-items: flex-start;
+  }
+
+  .book-row-solo.is-slot-centered {
+    align-items: center;
+  }
+
+  .book-row-solo.is-slot-left-indented {
+    align-items: flex-start;
+    padding-left: 14%;
+  }
+
+  .book-row-solo.is-slot-center-right {
+    align-items: flex-end;
+    padding-right: 10%;
+  }
+
+  /* Mobile staggered slots for collapsed 2-up desktop spreads */
   .book-plate.is-mobile-slot-right-edge {
-    margin-left: auto;
-    margin-right: 0;
+    align-self: flex-end;
   }
 
-  .book-row-solo.is-slot-left-indented .book-plate,
-  .book-plate.is-mobile-slot-left-indented {
-    margin-left: 14%;
-    margin-right: auto;
-  }
-
-  .book-row-solo.is-shape-landscape.is-slot-left-indented .book-plate {
-    margin-left: 12%;
-    margin-right: auto;
-  }
-
-  .book-row-solo.is-slot-center-right .book-plate,
-  .book-plate.is-mobile-slot-center-right {
-    margin-left: 30%;
-    margin-right: auto;
-  }
-
-  .book-row-solo.is-shape-square.is-slot-center-right .book-plate {
-    margin-left: 26%;
-    margin-right: auto;
-  }
-
-  .book-row-solo.is-shape-landscape.is-slot-center-right .book-plate {
-    margin-left: 18%;
-    margin-right: auto;
-  }
-
-  .book-row-solo.is-slot-left-edge .book-plate,
   .book-plate.is-mobile-slot-left-edge {
-    margin-left: 0;
-    margin-right: auto;
+    align-self: flex-start;
   }
 
-  .book-row-solo.is-slot-centered .book-plate,
   .book-plate.is-mobile-slot-centered {
-    margin-left: auto;
-    margin-right: auto;
+    align-self: center;
+  }
+
+  .book-plate.is-mobile-slot-left-indented {
+    align-self: flex-start;
+    margin-left: 14%;
+  }
+
+  .book-plate.is-mobile-slot-center-right {
+    align-self: flex-end;
+    margin-right: 10%;
   }
 
   .book-row-solo.has-margin-notes .book-margin-notes,
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-notes,
   .book-row-solo.has-margin-notes.is-shape-landscape.is-slot-right-edge .book-margin-notes,
   .book-row-solo.has-margin-notes.is-shape-landscape.is-slot-left-edge .book-margin-notes {
-    grid-column: 1;
+    grid-column: auto;
     grid-row: auto;
     text-align: left;
     border-right: 0;
@@ -16522,14 +16536,14 @@ a:focus-visible,
     padding-right: 0;
     padding-left: 14px;
     width: min(88%, 340px);
+    max-width: 100%;
     margin-left: 0;
     margin-right: 0;
     box-sizing: border-box;
   }
 
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-notes {
-    margin-left: auto;
-    margin-right: 0;
+    align-self: flex-end;
   }
 
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-quote footer {
