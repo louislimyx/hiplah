@@ -93,4 +93,4 @@ surgically only for net-new features and is verified against code before every `
 - Large files: `globals.css` (~12.5k lines), `ChapterBuilder.tsx` (~3.6k), `TripPlanWorkspace.tsx` (~2.1k),
   `ChapterViewer.tsx` (~1.7k). Search before reading; make surgical edits; never reformat whole files.
 - Windows dev machine: PowerShell 5.1, paths with `[id]` need `-LiteralPath`.
-- Never commit `.env*`, never push to `main` directly, never run SQL against production yourself.
+- Never commit `.env*`. Only push to `main` or run SQL against production Supabase when the user explicitly requests it (always run migrations on staging `hiplah-dev` first and pass `npm run lint` + `npm run build` before shipping to production).

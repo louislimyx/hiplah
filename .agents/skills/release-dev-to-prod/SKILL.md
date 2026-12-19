@@ -5,7 +5,7 @@ description: Use when preparing, auditing, or cutting a release PR from dev (sta
 
 # Release protocol: `dev` -> `main` (hiplah.com)
 
-Never push directly to `main`, and never run SQL against production Supabase yourself. This skill prepares a verified release PR and exact operator rollout steps.
+Only push to `main` or run SQL against production Supabase when explicitly requested by the user (after verifying on staging `hiplah-dev` and passing lint/build). Otherwise, prepare a verified release PR and exact operator rollout steps.
 
 ## 1. Sync branches & inspect `main..dev`
 ```powershell

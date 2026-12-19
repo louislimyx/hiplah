@@ -61,7 +61,7 @@ For each function, check and fix:
 - Callers of a recreated RPC must pass every new argument name exactly (`p_...`).
 - Run `npx tsc --noEmit`, then `npm run lint` and `npm run build`; restart `npm run dev` after the build.
 
-## 5. Hand off the rollout (never run SQL against any Supabase project yourself)
+## 5. Rollout (run on staging/production only when explicitly requested by the user)
 Output this block in your final message:
 
 ````markdown
