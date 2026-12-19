@@ -81,7 +81,6 @@ export default function WorkspaceMenu() {
             onClick={() => setOpen(false)}
           >
             <span>hiplah Plan</span>
-            <small className="workspace-menu-beta">BETA</small>
           </Link>
           <Link
             role="menuitem"

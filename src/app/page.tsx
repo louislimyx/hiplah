@@ -77,9 +77,7 @@ async function HomeContent() {
             </article>
             <article>
               <span>02</span>
-              <h2>
-                hiplah Plan <small className="workspace-menu-beta">BETA</small>
-              </h2>
+              <h2>hiplah Plan</h2>
               <p>
                 Mobile-first schedules with times, map links, travel durations,
                 and backup options. Share with friends via a private PIN and
@@ -89,7 +87,7 @@ async function HomeContent() {
             <article>
               <span>03</span>
               <h2>
-                hiplah Finance <small className="workspace-menu-soon">SOON</small>
+                hiplah Finance <small className="workspace-menu-beta">BETA</small>
               </h2>
               <p>
                 Simple group expense splitting and exchange rates for shared

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import BrandMark from "@/components/BrandMark";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
@@ -46,9 +46,87 @@ export default function PlansHub({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState("");
-  const activePlans = initialPlans.filter(
-    (plan) => !deletedPlanIds.has(plan.id),
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [countryFilter, setCountryFilter] = useState("");
+  const [linkFilter, setLinkFilter] = useState("");
+  const [companionFilter, setCompanionFilter] = useState("");
+  const [sortBy, setSortBy] = useState("start-newest");
+
+  const activePlans = useMemo(
+    () => initialPlans.filter((plan) => !deletedPlanIds.has(plan.id)),
+    [deletedPlanIds, initialPlans],
   );
+  const countries = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          activePlans
+            .map((plan) => plan.country?.trim())
+            .filter((value): value is string => Boolean(value)),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [activePlans],
+  );
+  const filteredPlans = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    const list = activePlans.filter((plan) => {
+      if (query) {
+        const haystack = [
+          plan.title,
+          plan.country ?? "",
+          plan.linked_chapter?.title ?? "",
+        ]
+          .join(" ")
+          .toLocaleLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      if (countryFilter && plan.country !== countryFilter) return false;
+      if (linkFilter === "linked" && !plan.linked_chapter) return false;
+      if (linkFilter === "standalone" && plan.linked_chapter) return false;
+      if (companionFilter === "enabled" && !plan.companion_enabled) return false;
+      if (companionFilter === "private" && plan.companion_enabled) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "created") {
+        return b.created_at.localeCompare(a.created_at);
+      }
+      const dateA = a.start_date ?? "";
+      const dateB = b.start_date ?? "";
+      if (sortBy === "start-oldest") {
+        if (!dateA && !dateB) return a.created_at.localeCompare(b.created_at);
+        if (!dateA) return 1;
+        if (!dateB) return -1;
+        return dateA.localeCompare(dateB);
+      }
+      if (!dateA && !dateB) return b.created_at.localeCompare(a.created_at);
+      if (!dateA) return 1;
+      if (!dateB) return -1;
+      return dateB.localeCompare(dateA);
+    });
+  }, [
+    activePlans,
+    companionFilter,
+    countryFilter,
+    linkFilter,
+    searchQuery,
+    sortBy,
+  ]);
+  const activeFilterCount =
+    (searchQuery.trim() ? 1 : 0) +
+    (countryFilter ? 1 : 0) +
+    (linkFilter ? 1 : 0) +
+    (companionFilter ? 1 : 0);
+  const filtersActive = activeFilterCount > 0 || sortBy !== "start-newest";
+
+  function resetFilters() {
+    setSearchQuery("");
+    setCountryFilter("");
+    setLinkFilter("");
+    setCompanionFilter("");
+    setSortBy("start-newest");
+  }
   const selectedPlans = activePlans.filter((plan) => selectedIds.has(plan.id));
   const selectedDayTotal = selectedPlans.reduce(
     (sum, plan) => sum + (plan.day_count ?? 0),
@@ -141,14 +219,37 @@ export default function PlansHub({
         </section>
         <div className="dashboard-header-controls">
           {activePlans.length > 0 && (
-            <button
-              className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
-              type="button"
-              aria-pressed={selectMode}
-              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-            >
-              {selectMode ? "Done" : "Select"}
-            </button>
+            <div className="dashboard-filter-toolbar">
+              <button
+                className="dashboard-filter-toggle"
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="plans-filter-panel"
+                onClick={() => setFiltersOpen((current) => !current)}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 5h14M5.5 10h9M8 15h4" />
+                </svg>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </button>
+              <button
+                className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
+              {filtersActive && (
+                <button
+                  className="dashboard-filter-reset"
+                  type="button"
+                  onClick={resetFilters}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           )}
           <button
             className="new-chapter-toggle"
@@ -163,12 +264,93 @@ export default function PlansHub({
         </div>
       </div>
 
-      {activePlans.length ? (
+      {activePlans.length > 0 && filtersOpen && (
+        <div className="dashboard-filters">
+          <section
+            className="chapter-filter-panel"
+            id="plans-filter-panel"
+            aria-label="Filter and sort plans"
+          >
+            <div className="chapter-filter-bar">
+              <label className="chapter-search-field">
+                Search
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search plans..."
+                />
+              </label>
+              <label>
+                Country
+                <select
+                  value={countryFilter}
+                  onChange={(event) => setCountryFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  {countries.map((country) => (
+                    <option key={country} value={country}>
+                      {country}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Link
+                <select
+                  value={linkFilter}
+                  onChange={(event) => setLinkFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="linked">Linked to Chapter</option>
+                  <option value="standalone">Standalone</option>
+                </select>
+              </label>
+              <label>
+                Companion
+                <select
+                  value={companionFilter}
+                  onChange={(event) => setCompanionFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="enabled">PIN Active</option>
+                  <option value="private">Private</option>
+                </select>
+              </label>
+              <label>
+                Sort
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value)}
+                >
+                  <option value="start-newest">Start Date (Newest)</option>
+                  <option value="start-oldest">Start Date (Oldest)</option>
+                  <option value="created">Recently Created</option>
+                </select>
+              </label>
+            </div>
+            <div className="chapter-filter-panel-footer">
+              <span>
+                {filteredPlans.length === 0
+                  ? "No plans match your filters"
+                  : `${filteredPlans.length} ${
+                      filteredPlans.length === 1 ? "plan" : "plans"
+                    } shown`}
+              </span>
+              <button type="button" onClick={() => setFiltersOpen(false)}>
+                Done
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {filteredPlans.length ? (
         <section
           className={`plan-card-grid ${selectMode ? "is-bulk-selecting" : ""}`}
           aria-label="Plans"
         >
-          {activePlans.map((plan) => {
+          {filteredPlans.map((plan) => {
             const isSelected = selectedIds.has(plan.id);
             return (
             <article
@@ -296,6 +478,11 @@ export default function PlansHub({
             );
           })}
         </section>
+      ) : activePlans.length > 0 ? (
+        <div className="empty-card">
+          <p>No plans match these filters.</p>
+          <span>Clear a filter to see more plans.</span>
+        </div>
       ) : (
         <section className="plan-empty-state plan-hub-empty">
           <p className="plan-kicker">Start with the plan</p>
@@ -321,11 +508,11 @@ export default function PlansHub({
       {selectMode && (
         <BulkActionBar
           selectedCount={selectedIds.size}
-          totalCount={activePlans.length}
+          totalCount={filteredPlans.length}
           entityLabel="plans"
           busy={bulkDeleting}
           onSelectAll={() =>
-            setSelectedIds(new Set(activePlans.map((plan) => plan.id)))
+            setSelectedIds(new Set(filteredPlans.map((plan) => plan.id)))
           }
           onClear={() => setSelectedIds(new Set())}
           onCancel={exitSelectMode}

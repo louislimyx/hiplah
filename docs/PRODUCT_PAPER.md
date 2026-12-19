@@ -4,7 +4,7 @@
 
 - **Product:** hiplah (`https://www.hiplah.com`)
 - **Contact:** `admin@hiplah.com`
-- **Status:** Live Friends Beta (Chapters Live · Plan Beta · Finance Beta)
+- **Status:** Live Friends Beta (Chapters Live · Plan Live · Finance Beta)
 - **Jurisdiction:** Republic of Singapore
 - **Document Purpose:** Strategic product blueprint, verified engineering ground truth, unit economics, security audit, and phased roadmap for builders and investors.
 
@@ -75,12 +75,12 @@ This broader positioning solves a critical structural weakness of pure travel ap
 
 ## 3. Product Suite & Feature Architecture
 
-The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan [BETA]`, and `hiplah Finance [BETA]`).
+The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan`, and `hiplah Finance [BETA]`).
 
 | Pillar | Status | Primary Routes | Core Purpose |
 | :--- | :--- | :--- | :--- |
 | **hiplah Chapters** | Live (Centerpiece) | `/dashboard`, `/dashboard/chapters/[id]`, `/c/[shareToken]`, `/u/[username]`, `/demo` | Ad-free widescreen photo chapters, subchapters, HD downloads, and zero-login guest interactions. |
-| **hiplah Plan** | Live Beta | `/dashboard/plans`, `/dashboard/plans/[id]`, `/dashboard/plans/[id]/edit`, `/plan/[planToken]` | Mobile-first itinerary builder, Overview + Day Sheet viewer, PIN companion collaboration, BYO AI import, and chapter sync. |
+| **hiplah Plan** | Live | `/dashboard/plans`, `/dashboard/plans/[id]`, `/dashboard/plans/[id]/edit`, `/plan/[planToken]` | Mobile-first itinerary builder, Overview + Day Sheet viewer, PIN companion collaboration, BYO AI import, and chapter sync. |
 | **hiplah Finance** | Live Beta (Pass 1 & 2) | `/dashboard/finance`, `/dashboard/finance/[id]`, `/finance/[financeToken]` | Multi-currency group expense tracker, cached FX converter, PIN companion access, bulk delete, minimum-transfer settlements, and 3-way Plan/Chapter linking. |
 
 ---
@@ -118,10 +118,10 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 
 ---
 
-### 3.2 hiplah Plan [BETA] (Live Beta)
+### 3.2 hiplah Plan (Live)
 
 #### Plans Hub (`/dashboard/plans`)
-- Mirrors `/dashboard` chapter card geometry, header proportions, and multi-select bulk deletion (`POST /api/plans/bulk-delete`, leaving linked photo chapters untouched), pulling live cover thumbnails from the linked photo chapter (falling back to a matte editorial emblem when standalone or photo-less).
+- Mirrors `/dashboard` chapter card geometry, header proportions, collapsible `Filters` bar (search, country, link status, companion PIN status, sort), and multi-select bulk deletion (`POST /api/plans/bulk-delete`, leaving linked photo chapters untouched), pulling live cover thumbnails from the linked photo chapter (falling back to a matte editorial emblem when standalone or photo-less).
 - Supports creating a standalone plan, linking an existing unlinked chapter via searchable `ChapterSelect`, or checking `Also create a photo chapter` with upfront `Itinerary on chapter` (`Private` vs. `Show on chapter`) selection.
 - Exposes a single `+ New Plan` CTA in the header opening the unified Create Plan modal (`Start manually` | `Import from AI`), with `Import from AI` also available inside the Plan Editor for existing plans.
 
@@ -160,7 +160,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 
 Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`, `/dashboard/finance/[id]`, and `/finance/[financeToken]`. Built to complete the shared-moment lifecycle without turning hiplah into a bloated accounting app:
 
-- **Finance Hub (`/dashboard/finance`, `FinanceHub.tsx`):** Mirrors `/dashboard` and `/dashboard/plans` header and card geometry, adds a persistent preferred base currency selector (`PATCH /api/finance/preferences`), a collapsible `QuickCurrencyConverter` backed by a 12-hour cached FX endpoint (`GET /api/finance/rates` with `localStorage` offline fallback), multi-select bulk deletion (`POST /api/finance/bulk-delete` leaving linked plans and chapters untouched), and `CreateExpenseTrackerModal` with smart 3-way Plan/Chapter auto-pairing (`?linkPlan=` / `?linkChapter=` deep links).
+- **Finance Hub (`/dashboard/finance`, `FinanceHub.tsx`):** Mirrors `/dashboard` and `/dashboard/plans` header, card geometry, and collapsible `Filters` bar (search, base currency, link status, companion PIN status, sort), adds a persistent preferred base currency selector (`PATCH /api/finance/preferences`), a collapsible `QuickCurrencyConverter` backed by a 12-hour cached FX endpoint (`GET /api/finance/rates` with `localStorage` offline fallback), multi-select bulk deletion (`POST /api/finance/bulk-delete` leaving linked plans and chapters untouched), and `CreateExpenseTrackerModal` with smart 3-way Plan/Chapter auto-pairing (`?linkPlan=` / `?linkChapter=` deep links).
 - **Option C Expense Tracker Workspace (`/dashboard/finance/[id]`, `ExpenseTrackerWorkspace.tsx`):** Clean 3-tab layout (`Expenses`, `Balances`, `Settings & Sharing`) with an in-page hero header (`FX` converter shortcut + `+ Add Expense`), optional Plan Day spend switcher, multi-select bulk entry deletion with `Shift + Click` range support (`POST /api/finance/[id]/entries/bulk-delete`), exact integer minor-unit math (`src/lib/financeMath.ts`) across 21 curated currencies, equal/exact/shares/settlement splits (`ExpenseEntryModal.tsx`), greedy minimum-transfer settlement suggestions with 1-tap `Record settlement`, and custom per-tracker FX overrides.
 - **Zero-Account Companion Access (`/finance/[financeToken]`, `FinanceCompanionClient.tsx`):** 1-step owner PIN setup (`PATCH /api/finance/[id]/companion`), `noindex` companion route using HMAC-SHA256 `HttpOnly` session cookies invalidated immediately on PIN change/disable/link reset via `pin_version`, durable IP+token rate limiting, a sticky `Logging as` member bar, and narrow `service_role`-only `SECURITY DEFINER` RPCs (migration `020`). Expense trackers remain strictly private and are never exposed on public `/c/[shareToken]` chapters or companion `/plan/[planToken]` views.
 - **3-Way Cross-Pillar Navigation:** Owner-only `Open Finance ↗` and `+ Create Expense Tracker` jump links connect Plan View, Plan Editor, and Chapter Builder directly to Finance.

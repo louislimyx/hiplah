@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import BrandMark from "@/components/BrandMark";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
@@ -76,10 +76,88 @@ export default function FinanceHub({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkDeleteError, setBulkDeleteError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currencyFilter, setCurrencyFilter] = useState("");
+  const [linkFilter, setLinkFilter] = useState("");
+  const [companionFilter, setCompanionFilter] = useState("");
+  const [sortBy, setSortBy] = useState("updated");
 
-  const activeTrackers = initialTrackers.filter(
-    (tracker) => !deletedTrackerIds.has(tracker.id),
+  const activeTrackers = useMemo(
+    () =>
+      initialTrackers.filter((tracker) => !deletedTrackerIds.has(tracker.id)),
+    [deletedTrackerIds, initialTrackers],
   );
+  const currencies = useMemo(
+    () =>
+      Array.from(
+        new Set(activeTrackers.map((tracker) => tracker.base_currency)),
+      ).sort((a, b) => a.localeCompare(b)),
+    [activeTrackers],
+  );
+  const filteredTrackers = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    const list = activeTrackers.filter((tracker) => {
+      if (query) {
+        const haystack = [
+          tracker.title,
+          tracker.base_currency,
+          tracker.linked_plan?.title ?? "",
+          tracker.linked_chapter?.title ?? "",
+        ]
+          .join(" ")
+          .toLocaleLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      if (currencyFilter && tracker.base_currency !== currencyFilter) {
+        return false;
+      }
+      const isLinked = Boolean(tracker.linked_plan || tracker.linked_chapter);
+      if (linkFilter === "linked" && !isLinked) return false;
+      if (linkFilter === "standalone" && isLinked) return false;
+      if (companionFilter === "enabled" && !tracker.companion_enabled) {
+        return false;
+      }
+      if (companionFilter === "private" && tracker.companion_enabled) {
+        return false;
+      }
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (sortBy === "spend-high") {
+        return b.total_spent_minor - a.total_spent_minor;
+      }
+      if (sortBy === "spend-low") {
+        return a.total_spent_minor - b.total_spent_minor;
+      }
+      if (sortBy === "title") {
+        return a.title.localeCompare(b.title);
+      }
+      return b.updated_at.localeCompare(a.updated_at);
+    });
+  }, [
+    activeTrackers,
+    companionFilter,
+    currencyFilter,
+    linkFilter,
+    searchQuery,
+    sortBy,
+  ]);
+  const activeFilterCount =
+    (searchQuery.trim() ? 1 : 0) +
+    (currencyFilter ? 1 : 0) +
+    (linkFilter ? 1 : 0) +
+    (companionFilter ? 1 : 0);
+  const filtersActive = activeFilterCount > 0 || sortBy !== "updated";
+
+  function resetFilters() {
+    setSearchQuery("");
+    setCurrencyFilter("");
+    setLinkFilter("");
+    setCompanionFilter("");
+    setSortBy("updated");
+  }
+
   const hubTitle = formatOwnerCollectionTitle(displayName, "Finance");
 
   function openCreateModal() {
@@ -195,16 +273,39 @@ export default function FinanceHub({
           </div>
 
           {activeTrackers.length > 0 && (
-            <button
-              className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
-              type="button"
-              aria-pressed={selectMode}
-              onClick={() =>
-                selectMode ? exitSelectMode() : setSelectMode(true)
-              }
-            >
-              {selectMode ? "Done" : "Select"}
-            </button>
+            <div className="dashboard-filter-toolbar">
+              <button
+                className="dashboard-filter-toggle"
+                type="button"
+                aria-expanded={filtersOpen}
+                aria-controls="finance-filter-panel"
+                onClick={() => setFiltersOpen((current) => !current)}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 5h14M5.5 10h9M8 15h4" />
+                </svg>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </button>
+              <button
+                className={`dashboard-filter-toggle ${selectMode ? "is-active" : ""}`}
+                type="button"
+                aria-pressed={selectMode}
+                onClick={() =>
+                  selectMode ? exitSelectMode() : setSelectMode(true)
+                }
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
+              {filtersActive && (
+                <button
+                  className="dashboard-filter-reset"
+                  type="button"
+                  onClick={resetFilters}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           )}
 
           <button
@@ -219,6 +320,88 @@ export default function FinanceHub({
           </button>
         </div>
       </div>
+
+      {activeTrackers.length > 0 && filtersOpen && (
+        <div className="dashboard-filters">
+          <section
+            className="chapter-filter-panel"
+            id="finance-filter-panel"
+            aria-label="Filter and sort expense trackers"
+          >
+            <div className="chapter-filter-bar">
+              <label className="chapter-search-field">
+                Search
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search trackers..."
+                />
+              </label>
+              <label>
+                Currency
+                <select
+                  value={currencyFilter}
+                  onChange={(event) => setCurrencyFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  {currencies.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Link
+                <select
+                  value={linkFilter}
+                  onChange={(event) => setLinkFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="linked">Linked</option>
+                  <option value="standalone">Standalone</option>
+                </select>
+              </label>
+              <label>
+                Companion
+                <select
+                  value={companionFilter}
+                  onChange={(event) => setCompanionFilter(event.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="enabled">PIN Active</option>
+                  <option value="private">Private</option>
+                </select>
+              </label>
+              <label>
+                Sort
+                <select
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value)}
+                >
+                  <option value="updated">Recently Updated</option>
+                  <option value="spend-high">Highest Spend</option>
+                  <option value="spend-low">Lowest Spend</option>
+                  <option value="title">Title (A-Z)</option>
+                </select>
+              </label>
+            </div>
+            <div className="chapter-filter-panel-footer">
+              <span>
+                {filteredTrackers.length === 0
+                  ? "No expense trackers match your filters"
+                  : `${filteredTrackers.length} ${
+                      filteredTrackers.length === 1 ? "tracker" : "trackers"
+                    } shown`}
+              </span>
+              <button type="button" onClick={() => setFiltersOpen(false)}>
+                Done
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <section
         className="finance-converter-section"
@@ -264,12 +447,12 @@ export default function FinanceHub({
         )}
       </section>
 
-      {activeTrackers.length > 0 ? (
+      {filteredTrackers.length > 0 ? (
         <section
           className={`plan-card-grid ${selectMode ? "is-bulk-selecting" : ""}`}
           aria-label="Expense trackers"
         >
-          {activeTrackers.map((tracker) => {
+          {filteredTrackers.map((tracker) => {
             const isSelected = selectedIds.has(tracker.id);
             return (
               <article
@@ -406,6 +589,11 @@ export default function FinanceHub({
             );
           })}
         </section>
+      ) : activeTrackers.length > 0 ? (
+        <div className="empty-card">
+          <p>No expense trackers match these filters.</p>
+          <span>Clear a filter to see more trackers.</span>
+        </div>
       ) : (
         <section className="plan-empty-state">
           <p className="plan-kicker">HIPLAH FINANCE</p>
@@ -429,11 +617,11 @@ export default function FinanceHub({
       {selectMode && (
         <BulkActionBar
           selectedCount={selectedIds.size}
-          totalCount={activeTrackers.length}
+          totalCount={filteredTrackers.length}
           entityLabel="expense trackers"
           busy={bulkDeleting}
           onSelectAll={() =>
-            setSelectedIds(new Set(activeTrackers.map((t) => t.id)))
+            setSelectedIds(new Set(filteredTrackers.map((t) => t.id)))
           }
           onClear={() => setSelectedIds(new Set())}
           onCancel={exitSelectMode}
