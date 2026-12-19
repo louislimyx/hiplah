@@ -1,5 +1,14 @@
 import type { Chapter, Photo } from "@/types/chapter";
 
+export type PlateShape = "portrait" | "square" | "landscape";
+
+export type BookSlot =
+  | "right-edge"
+  | "left-indented"
+  | "center-right"
+  | "left-edge"
+  | "centered";
+
 export type BookPlate = {
   photo: Photo;
   sectionId: string;
@@ -7,42 +16,28 @@ export type BookPlate = {
   plateNumber: number;
   globalIndex: number;
   ratio: number;
+  shape: PlateShape;
   cssAspectRatio: string;
   width: number;
   height: number;
+  /** Mobile fallback staggered slot when a desktop 2-up spread collapses on < 900px */
+  mobileSlot: BookSlot;
 };
 
-export type BookRowAlignment = "full" | "left" | "right" | "center";
-export type DiptychVariant =
-  | "stagger-right"
-  | "stagger-left"
-  | "wide-left"
-  | "wide-right";
+export type DiptychStagger = "step-right" | "step-left";
 
 export type BookRow =
   | {
-      kind: "hero";
+      kind: "solo";
       key: string;
       plate: BookPlate;
-      align: BookRowAlignment;
+      slot: BookSlot;
     }
   | {
-      kind: "square";
-      key: string;
-      plate: BookPlate;
-      align: Exclude<BookRowAlignment, "full">;
-    }
-  | {
-      kind: "portrait-solo";
-      key: string;
-      plate: BookPlate;
-      align: Exclude<BookRowAlignment, "full">;
-    }
-  | {
-      kind: "diptych";
+      kind: "spread";
       key: string;
       plates: [BookPlate, BookPlate];
-      variant: DiptychVariant;
+      stagger: DiptychStagger;
     };
 
 export type BookSection = {
@@ -65,30 +60,24 @@ export type BookStructure = {
   totalPhotographs: number;
 };
 
-const DIPTYCH_MAX_CAPTION_LEN = 140;
+const DIPTYCH_MAX_CAPTION_LEN = 120;
 
-const HERO_ALIGN_CYCLE: readonly BookRowAlignment[] = [
-  "left",
-  "full",
-  "right",
-  "left",
-  "center",
-  "right",
+// Pic-Time inspired airy staggered horizontal cycle
+const PORTRAIT_SLOT_CYCLE: readonly BookSlot[] = [
+  "right-edge",
+  "left-indented",
+  "center-right",
+  "left-edge",
+  "right-edge",
+  "left-indented",
 ];
 
-const OFFSET_ALIGN_CYCLE: readonly Exclude<BookRowAlignment, "full">[] = [
-  "left",
-  "right",
-  "center",
-  "right",
-  "left",
-];
-
-const DIPTYCH_VARIANT_CYCLE: readonly DiptychVariant[] = [
-  "stagger-right",
-  "wide-left",
-  "stagger-left",
-  "wide-right",
+const LANDSCAPE_SLOT_CYCLE: readonly BookSlot[] = [
+  "left-edge",
+  "right-edge",
+  "centered",
+  "left-indented",
+  "right-edge",
 ];
 
 export function parsePhotoAspectRatio(
@@ -127,10 +116,17 @@ export function parsePhotoAspectRatio(
   return photo.orientation === "portrait" ? 0.75 : 1.5;
 }
 
+export function classifyPlateShape(ratio: number): PlateShape {
+  if (ratio < 0.95) return "portrait";
+  if (ratio <= 1.15) return "square";
+  return "landscape";
+}
+
 export function getPhotoDimensions(
   photo: Pick<Photo, "aspectRatio" | "orientation" | "width" | "height">,
 ) {
   const ratio = parsePhotoAspectRatio(photo);
+  const shape = classifyPlateShape(ratio);
   const width =
     typeof photo.width === "number" && photo.width > 0 ? photo.width : 1200;
   const height =
@@ -138,62 +134,37 @@ export function getPhotoDimensions(
       ? photo.height
       : Math.max(1, Math.round(width / ratio));
   const cssAspectRatio = `${width} / ${height}`;
-  return { width, height, ratio, cssAspectRatio };
+  return { width, height, ratio, shape, cssAspectRatio };
 }
 
-function isPortraitPlate(plate: BookPlate): boolean {
-  return plate.ratio < 0.95;
-}
-
-function canPairInDiptych(
+function canPairInSpread(
   plate: BookPlate,
   photoIdsWithNotes?: Set<string>,
 ): boolean {
-  if (!isPortraitPlate(plate)) return false;
+  if (plate.shape !== "portrait") return false;
   if (plate.photo.caption.trim().length > DIPTYCH_MAX_CAPTION_LEN) return false;
-  // Give photos with guest margin notes their own solo spread so notes shine in the open margin
   if (photoIdsWithNotes?.has(plate.photo.id)) return false;
   return true;
 }
 
-function pickSideAlign(
-  seed: number,
-  lastAlign: BookRowAlignment | null,
-): "left" | "right" {
-  const preferred = seed % 2 === 0 ? "left" : "right";
-  if (preferred === lastAlign) {
-    return preferred === "left" ? "right" : "left";
-  }
-  return preferred;
-}
-
-function pickNextHeroAlign(
+function pickNextSlot(
+  shape: PlateShape,
   step: number,
-  lastAlign: BookRowAlignment | null,
+  lastSlot: BookSlot | null,
   hasNotes: boolean,
-): BookRowAlignment {
-  // Photos with guest notes always get an asymmetric left/right spread so notes sit in the margin
+): BookSlot {
+  // Annotated photos stay on left-edge or right-edge so margin notes sit cleanly beside them
   if (hasNotes) {
-    return pickSideAlign(step, lastAlign);
+    if (lastSlot === "left-edge") return "right-edge";
+    if (lastSlot === "right-edge") return "left-edge";
+    return step % 2 === 0 ? "left-edge" : "right-edge";
   }
-  let candidate = HERO_ALIGN_CYCLE[step % HERO_ALIGN_CYCLE.length];
-  if (candidate === lastAlign) {
-    candidate = HERO_ALIGN_CYCLE[(step + 1) % HERO_ALIGN_CYCLE.length];
-  }
-  return candidate;
-}
 
-function pickNextOffsetAlign(
-  step: number,
-  lastAlign: BookRowAlignment | null,
-  hasNotes: boolean,
-): Exclude<BookRowAlignment, "full"> {
-  if (hasNotes) {
-    return pickSideAlign(step, lastAlign);
-  }
-  let candidate = OFFSET_ALIGN_CYCLE[step % OFFSET_ALIGN_CYCLE.length];
-  if (candidate === lastAlign) {
-    candidate = OFFSET_ALIGN_CYCLE[(step + 1) % OFFSET_ALIGN_CYCLE.length];
+  const cycle =
+    shape === "landscape" ? LANDSCAPE_SLOT_CYCLE : PORTRAIT_SLOT_CYCLE;
+  let candidate = cycle[step % cycle.length];
+  if (candidate === lastSlot) {
+    candidate = cycle[(step + 1) % cycle.length];
   }
   return candidate;
 }
@@ -208,73 +179,57 @@ export function groupPlatesIntoRows(
   const rows: BookRow[] = [];
   const photoIdsWithNotes = options?.photoIdsWithNotes;
   let i = 0;
-  let rowIndex = options?.sectionSeed ?? 0;
-  let diptychIndex = options?.sectionSeed ?? 0;
-  let lastAlign: BookRowAlignment | null = null;
+  let step = options?.sectionSeed ?? 0;
+  let spreadCount = options?.sectionSeed ?? 0;
+  let solosSinceSpread = 1; // start with a solo staggered beat before pairing
+  let lastSlot: BookSlot | null = null;
 
   while (i < plates.length) {
     const current = plates[i];
+    const next = plates[i + 1];
     const hasNotes = Boolean(photoIdsWithNotes?.has(current.photo.id));
 
-    if (current.ratio >= 1.15) {
-      const align = pickNextHeroAlign(rowIndex, lastAlign, hasNotes);
-      rows.push({
-        kind: "hero",
-        key: `hero-${current.photo.id}`,
-        plate: current,
-        align,
-      });
-      lastAlign = align;
-      rowIndex += 1;
-      i += 1;
-      continue;
-    }
-
-    if (current.ratio >= 0.95) {
-      const align = pickNextOffsetAlign(rowIndex, lastAlign, hasNotes);
-      rows.push({
-        kind: "square",
-        key: `square-${current.photo.id}`,
-        plate: current,
-        align,
-      });
-      lastAlign = align;
-      rowIndex += 1;
-      i += 1;
-      continue;
-    }
-
-    // Portrait (< 0.95): pair consecutive portraits when neither has long captions or margin notes
-    const next = plates[i + 1];
+    // Occasionally pair 2 consecutive portraits on desktop after at least 1 solo plate
     if (
+      solosSinceSpread >= 1 &&
       next &&
-      canPairInDiptych(current, photoIdsWithNotes) &&
-      canPairInDiptych(next, photoIdsWithNotes)
+      canPairInSpread(current, photoIdsWithNotes) &&
+      canPairInSpread(next, photoIdsWithNotes)
     ) {
-      const variant =
-        DIPTYCH_VARIANT_CYCLE[diptychIndex % DIPTYCH_VARIANT_CYCLE.length];
+      const firstSlot = pickNextSlot("portrait", step, lastSlot, false);
+      const secondSlot = pickNextSlot("portrait", step + 1, firstSlot, false);
+      current.mobileSlot = firstSlot;
+      next.mobileSlot = secondSlot;
+
+      const stagger: DiptychStagger =
+        spreadCount % 2 === 0 ? "step-right" : "step-left";
       rows.push({
-        kind: "diptych",
-        key: `diptych-${current.photo.id}-${next.photo.id}`,
+        kind: "spread",
+        key: `spread-${current.photo.id}-${next.photo.id}`,
         plates: [current, next],
-        variant,
+        stagger,
       });
-      lastAlign = null;
-      diptychIndex += 1;
-      rowIndex += 1;
+
+      lastSlot = secondSlot;
+      spreadCount += 1;
+      solosSinceSpread = 0;
+      step += 2;
       i += 2;
       continue;
     }
 
-    const align = pickNextOffsetAlign(rowIndex, lastAlign, hasNotes);
+    const slot = pickNextSlot(current.shape, step, lastSlot, hasNotes);
+    current.mobileSlot = slot;
     rows.push({
-      kind: "portrait-solo",
-      key: `portrait-${current.photo.id}`,
+      kind: "solo",
+      key: `solo-${current.photo.id}`,
       plate: current,
-      align,
+      slot,
     });
-    lastAlign = align;
-    rowIndex += 1;
+
+    lastSlot = slot;
+    solosSinceSpread += 1;
+    step += 1;
     i += 1;
   }
 
@@ -336,9 +291,11 @@ export function buildBookStructure(
       plateNumber: plateCounter,
       globalIndex: allPlates.length,
       ratio: dims.ratio,
+      shape: dims.shape,
       cssAspectRatio: dims.cssAspectRatio,
       width: dims.width,
       height: dims.height,
+      mobileSlot: "right-edge",
     };
     allPlates.push(plate);
     return plate;
@@ -361,9 +318,11 @@ export function buildBookStructure(
         plateNumber: 0,
         globalIndex: -1,
         ratio: dims.ratio,
+        shape: dims.shape,
         cssAspectRatio: dims.cssAspectRatio,
         width: dims.width,
         height: dims.height,
+        mobileSlot: "right-edge",
       };
     }
   }

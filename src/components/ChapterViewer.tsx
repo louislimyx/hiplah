@@ -766,82 +766,68 @@ export default function ChapterViewer({
             : ""
       }`}
     >
-      <div className="viewer-mode-bar">
-        <div className="viewer-mode-bar-left">
-          {viewMode === "gallery" && creatorProfile && (
-            <Link
-              className="viewer-creator-attribution"
-              href={`/u/${creatorProfile.username}`}
-              title={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
-              aria-label={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
-            >
-              <span className="viewer-creator-avatar">
-                {creatorProfile.avatarUrl ? (
-                  <Image
-                    src={creatorProfile.avatarUrl}
-                    alt=""
-                    width={24}
-                    height={24}
-                    unoptimized
-                  />
-                ) : (
-                  <span aria-hidden="true">
-                    {(creatorProfile.displayName || creatorProfile.username)
-                      .replace(/^@/, "")
-                      .charAt(0)
-                      .toUpperCase()}
-                  </span>
-                )}
-              </span>
-              <span>By {creatorProfile.displayName || `@${creatorProfile.username}`}</span>
-            </Link>
-          )}
-        </div>
-
-        <div className="viewer-mode-bar-right">
-          {viewMode === "book" &&
-            (ownerPlanHref ? (
-              <Link className="viewer-itinerary-button" href={ownerPlanHref}>
-                Itinerary
-              </Link>
-            ) : publicItinerary?.days.length ? (
-              <button
-                className="viewer-itinerary-button"
-                type="button"
-                onClick={() => setItineraryOpen(true)}
+      {viewMode === "gallery" && (
+        <div className="viewer-mode-bar">
+          <div className="viewer-mode-bar-left">
+            {creatorProfile && (
+              <Link
+                className="viewer-creator-attribution"
+                href={`/u/${creatorProfile.username}`}
+                title={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
+                aria-label={`View more chapters by ${creatorProfile.displayName || `@${creatorProfile.username}`}`}
               >
-                Itinerary
-              </button>
-            ) : null)}
+                <span className="viewer-creator-avatar">
+                  {creatorProfile.avatarUrl ? (
+                    <Image
+                      src={creatorProfile.avatarUrl}
+                      alt=""
+                      width={24}
+                      height={24}
+                      unoptimized
+                    />
+                  ) : (
+                    <span aria-hidden="true">
+                      {(creatorProfile.displayName || creatorProfile.username)
+                        .replace(/^@/, "")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </span>
+                  )}
+                </span>
+                <span>By {creatorProfile.displayName || `@${creatorProfile.username}`}</span>
+              </Link>
+            )}
+          </div>
 
-          <div
-            className="viewer-mode-toggle"
-            role="tablist"
-            aria-label="Chapter view mode"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "gallery"}
-              className={viewMode === "gallery" ? "is-active" : ""}
-              onClick={() => switchViewMode("gallery")}
+          <div className="viewer-mode-bar-right">
+            <div
+              className="viewer-mode-toggle"
+              role="tablist"
+              aria-label="Chapter view mode"
             >
-              Gallery
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "book"}
-              className={viewMode === "book" ? "is-active" : ""}
-              onMouseEnter={() => void loadChapterBookView()}
-              onFocus={() => void loadChapterBookView()}
-              onClick={() => switchViewMode("book")}
-            >
-              Book
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={true}
+                className="is-active"
+                onClick={() => switchViewMode("gallery")}
+              >
+                Gallery
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={false}
+                onMouseEnter={() => void loadChapterBookView()}
+                onFocus={() => void loadChapterBookView()}
+                onClick={() => switchViewMode("book")}
+              >
+                Book
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {viewMode === "book" ? (
         <ChapterBookView
@@ -883,6 +869,47 @@ export default function ChapterViewer({
           onConfirmDeleteNote={(noteId) => void deleteNote(noteId)}
           onCopyBookLink={() => void copyBookLink()}
           bookLinkCopied={bookLinkCopied}
+          floatingRightControls={
+            <>
+              {ownerPlanHref ? (
+                <Link className="viewer-itinerary-button book-floating-itinerary" href={ownerPlanHref}>
+                  Itinerary
+                </Link>
+              ) : publicItinerary?.days.length ? (
+                <button
+                  className="viewer-itinerary-button book-floating-itinerary"
+                  type="button"
+                  onClick={() => setItineraryOpen(true)}
+                >
+                  Itinerary
+                </button>
+              ) : null}
+
+              <div
+                className="viewer-mode-toggle book-floating-toggle"
+                role="tablist"
+                aria-label="Chapter view mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => switchViewMode("gallery")}
+                >
+                  Gallery
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={true}
+                  className="is-active"
+                  onClick={() => switchViewMode("book")}
+                >
+                  Book
+                </button>
+              </div>
+            </>
+          }
           renderDownloadAllButton={
             downloadsAvailable && (shareToken || !interactionsEnabled)
               ? () => (

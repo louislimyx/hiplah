@@ -63,6 +63,7 @@ export type ChapterBookViewProps = {
   onConfirmDeleteNote: (noteId: string) => void;
   onCopyBookLink: () => void;
   bookLinkCopied: boolean;
+  floatingRightControls?: ReactNode;
   renderDownloadAllButton?: () => ReactNode;
   scrollToSectionId?: string | null;
   onScrolledToSection?: () => void;
@@ -103,6 +104,7 @@ export default function ChapterBookView({
   onConfirmDeleteNote,
   onCopyBookLink,
   bookLinkCopied,
+  floatingRightControls,
   renderDownloadAllButton,
   scrollToSectionId,
   onScrolledToSection,
@@ -134,6 +136,7 @@ export default function ChapterBookView({
   const [lightboxExifOpen, setLightboxExifOpen] = useState(false);
 
   const touchStartRef = useRef({ x: 0, y: 0 });
+  const gotoMenuRef = useRef<HTMLDivElement>(null);
   const hasSubchapters = book.sections.some((s) => s.kind === "subchapter");
 
   const leadPhotoId =
@@ -189,9 +192,10 @@ export default function ChapterBookView({
     return items;
   }, [book.sections, notes.length]);
 
-  const activeSectionLabel = useMemo(() => {
+  const activeGotoLabel = useMemo(() => {
+    if (activeAnchorId === "book-cover") return "Go to";
     return (
-      tocItems.find((item) => item.id === activeAnchorId)?.label ?? "Contents"
+      tocItems.find((item) => item.id === activeAnchorId)?.label ?? "Go to"
     );
   }, [activeAnchorId, tocItems]);
 
@@ -223,7 +227,6 @@ export default function ChapterBookView({
 
   // Track active section via IntersectionObserver
   useEffect(() => {
-    if (!hasSubchapters) return;
     const anchorIds = tocItems.map((item) => item.id);
     const elements = anchorIds
       .map((id) => document.getElementById(id))
@@ -251,7 +254,23 @@ export default function ChapterBookView({
 
     for (const el of elements) observer.observe(el);
     return () => observer.disconnect();
-  }, [hasSubchapters, tocItems]);
+  }, [tocItems]);
+
+  // Close Go to dropdown when clicking outside
+  useEffect(() => {
+    if (!tocOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        gotoMenuRef.current &&
+        event.target instanceof Node &&
+        !gotoMenuRef.current.contains(event.target)
+      ) {
+        setTocOpen(false);
+      }
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [tocOpen]);
 
   // Smooth scroll to subchapter when triggered from Itinerary modal ("View Day Photos")
   useEffect(() => {
@@ -341,6 +360,63 @@ export default function ChapterBookView({
         />
       </div>
 
+      {/* Minimal Floating Reading Chrome (Top-Left Go to Pill + Top-Right Mode Switch) */}
+      <div className="book-floating-chrome">
+        <div className="book-goto-wrap" ref={gotoMenuRef}>
+          <button
+            type="button"
+            className={`book-goto-pill ${tocOpen ? "is-open" : ""}`}
+            aria-expanded={tocOpen}
+            aria-controls="book-goto-menu"
+            onClick={() => setTocOpen((v) => !v)}
+          >
+            <span>{activeGotoLabel}</span>
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 6l4 4 4-4" />
+            </svg>
+          </button>
+
+          {tocOpen && (
+            <nav
+              id="book-goto-menu"
+              className="book-goto-menu"
+              aria-label="Jump to book section"
+            >
+              <ol className="book-toc-list">
+                {tocItems.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={activeAnchorId === item.id ? "is-active" : ""}
+                      onClick={() => scrollToAnchor(item.id)}
+                    >
+                      <span>{item.label}</span>
+                      {typeof item.count === "number" && (
+                        <small>{item.count}</small>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+        </div>
+
+        {floatingRightControls && (
+          <div className="book-floating-right">{floatingRightControls}</div>
+        )}
+      </div>
+
       {/* 1. Opening Title Spread (Book Cover) */}
       <header id="book-cover" className="book-cover-spread">
         <div className="book-cover-copy">
@@ -401,7 +477,9 @@ export default function ChapterBookView({
         </div>
 
         {book.coverPlate && (
-          <figure className="book-cover-plate-wrap">
+          <figure
+            className={`book-cover-plate-wrap is-shape-${book.coverPlate.shape}`}
+          >
             <button
               type="button"
               className="book-plate-trigger book-cover-plate-trigger"
@@ -414,9 +492,7 @@ export default function ChapterBookView({
               aria-label={`Inspect cover photograph: ${book.coverPlate.photo.caption || chapter.title}`}
             >
               <div
-                className={`book-plate-frame ${
-                  book.coverPlate.ratio < 0.95 ? "is-portrait-frame" : ""
-                }`}
+                className="book-plate-frame"
                 style={{ aspectRatio: book.coverPlate.cssAspectRatio }}
               >
                 <Image
@@ -424,7 +500,7 @@ export default function ChapterBookView({
                   alt={book.coverPlate.photo.alt}
                   width={book.coverPlate.width}
                   height={book.coverPlate.height}
-                  sizes="(min-width: 1120px) 1040px, 100vw"
+                  sizes="(min-width: 900px) 620px, 80vw"
                   priority
                   loading="eager"
                   decoding="async"
@@ -433,10 +509,7 @@ export default function ChapterBookView({
               </div>
             </button>
             {book.coverPlate.photo.caption && (
-              <figcaption className="book-plate-caption book-cover-caption">
-                <span className="book-plate-num">
-                  {String(book.coverPlate.plateNumber || 1).padStart(2, "0")}
-                </span>
+              <figcaption className="book-plate-caption">
                 <p>{book.coverPlate.photo.caption}</p>
               </figcaption>
             )}
@@ -499,18 +572,17 @@ export default function ChapterBookView({
 
             <div className="book-rows">
               {section.rows.map((row) => {
-                if (row.kind === "diptych") {
+                if (row.kind === "spread") {
                   return (
                     <div
                       key={row.key}
-                      className={`book-row book-row-diptych is-${row.variant}`}
+                      className={`book-row book-row-spread is-${row.stagger}`}
                     >
                       {row.plates.map((plate, plateIdx) => (
                         <BookPlateFigure
                           key={plate.photo.id}
                           plate={plate}
-                          variant="diptych"
-                          diptychPosition={plateIdx === 0 ? "first" : "second"}
+                          spreadPosition={plateIdx === 0 ? "first" : "second"}
                           onOpen={() => {
                             setLightboxExifOpen(false);
                             setLightboxIndex(plate.globalIndex);
@@ -527,13 +599,12 @@ export default function ChapterBookView({
                 return (
                   <div
                     key={row.key}
-                    className={`book-row book-row-${row.kind} is-align-${row.align} ${
+                    className={`book-row book-row-solo is-slot-${row.slot} is-shape-${row.plate.shape} ${
                       hasNotes ? "has-margin-notes" : ""
                     }`}
                   >
                     <BookPlateFigure
                       plate={row.plate}
-                      variant={row.kind}
                       onOpen={() => {
                         setLightboxExifOpen(false);
                         setLightboxIndex(row.plate.globalIndex);
@@ -828,69 +899,6 @@ export default function ChapterBookView({
         )}
       </footer>
 
-      {/* 4. Floating Contents Pill & Drawer (only when subchapters exist) */}
-      {hasSubchapters && (
-        <>
-          <button
-            type="button"
-            className="book-contents-pill"
-            aria-expanded={tocOpen}
-            aria-controls="book-contents-drawer"
-            onClick={() => setTocOpen((v) => !v)}
-          >
-            <span className="book-contents-kicker">Contents</span>
-            <strong>{activeSectionLabel}</strong>
-          </button>
-
-          {tocOpen && (
-            <div
-              className="book-toc-backdrop"
-              role="presentation"
-              onMouseDown={(event) => {
-                if (event.target === event.currentTarget) setTocOpen(false);
-              }}
-            >
-              <nav
-                id="book-contents-drawer"
-                className="book-toc-drawer"
-                aria-label="Book table of contents"
-              >
-                <div className="book-toc-head">
-                  <div>
-                    <p className="book-kicker">CONTENTS</p>
-                    <h3>{chapter.title}</h3>
-                  </div>
-                  <button
-                    type="button"
-                    className="book-toc-close"
-                    aria-label="Close contents"
-                    onClick={() => setTocOpen(false)}
-                  >
-                    ×
-                  </button>
-                </div>
-                <ol className="book-toc-list">
-                  {tocItems.map((item) => (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className={activeAnchorId === item.id ? "is-active" : ""}
-                        onClick={() => scrollToAnchor(item.id)}
-                      >
-                        <span>{item.label}</span>
-                        {typeof item.count === "number" && (
-                          <small>{item.count}</small>
-                        )}
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            </div>
-          )}
-        </>
-      )}
-
       {/* 5. Tap-to-Inspect Lightbox */}
       {lightboxPlate && lightboxIndex !== null && (
         <section
@@ -1087,43 +1095,37 @@ function BookMarginNotesBlock({
 
 function BookPlateFigure({
   plate,
-  variant,
-  diptychPosition,
+  spreadPosition,
   onOpen,
 }: {
   plate: BookPlate;
-  variant: "hero" | "square" | "portrait-solo" | "diptych";
-  diptychPosition?: "first" | "second";
+  spreadPosition?: "first" | "second";
   onOpen: () => void;
 }) {
   const eager = plate.globalIndex < 2;
   const sizes =
-    variant === "diptych"
-      ? "(min-width: 900px) 520px, 100vw"
-      : variant === "portrait-solo"
-        ? "(min-width: 900px) 680px, 100vw"
-        : variant === "square"
-          ? "(min-width: 900px) 820px, 100vw"
-          : "(min-width: 1120px) 1080px, 100vw";
+    plate.shape === "landscape"
+      ? "(min-width: 900px) 640px, 80vw"
+      : "(min-width: 900px) 440px, 58vw";
 
   return (
     <figure
-      className={`book-plate book-plate-${variant} ${
-        diptychPosition ? `is-diptych-${diptychPosition}` : ""
+      className={`book-plate is-shape-${plate.shape} ${
+        spreadPosition
+          ? `is-spread-${spreadPosition} is-mobile-slot-${plate.mobileSlot}`
+          : ""
       }`}
     >
       <button
         type="button"
         className="book-plate-trigger"
         onClick={onOpen}
-        aria-label={`Inspect plate ${String(plate.plateNumber).padStart(2, "0")}${
+        aria-label={`Inspect photograph${
           plate.photo.caption ? `: ${plate.photo.caption}` : ""
         }`}
       >
         <div
-          className={`book-plate-frame ${
-            variant === "portrait-solo" ? "is-portrait-solo-frame" : ""
-          }`}
+          className="book-plate-frame"
           style={{ aspectRatio: plate.cssAspectRatio }}
         >
           <Image
@@ -1139,12 +1141,11 @@ function BookPlateFigure({
         </div>
       </button>
 
-      <figcaption className="book-plate-caption">
-        <span className="book-plate-num">
-          {String(plate.plateNumber).padStart(2, "0")}
-        </span>
-        {plate.photo.caption && <p>{plate.photo.caption}</p>}
-      </figcaption>
+      {plate.photo.caption && (
+        <figcaption className="book-plate-caption">
+          <p>{plate.photo.caption}</p>
+        </figcaption>
+      )}
     </figure>
   );
 }
