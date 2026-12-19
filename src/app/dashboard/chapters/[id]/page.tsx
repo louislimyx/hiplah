@@ -168,6 +168,24 @@ async function BuilderContent({
     linkedPlanDays = dayRows ?? [];
   }
 
+  const { data: financeTrackers } = linkedTripPlan
+    ? await supabase
+        .from("expense_trackers")
+        .select("id, title, chapter_id")
+        .eq("owner_id", user.id)
+        .or(`chapter_id.eq.${chapter.id},plan_id.eq.${linkedTripPlan.id}`)
+        .limit(2)
+    : await supabase
+        .from("expense_trackers")
+        .select("id, title, chapter_id")
+        .eq("owner_id", user.id)
+        .eq("chapter_id", chapter.id)
+        .limit(1);
+  const linkedFinanceTracker =
+    (financeTrackers ?? []).find((t) => t.chapter_id === chapter.id) ??
+    financeTrackers?.[0] ??
+    null;
+
   return (
     <ChapterBuilder
       chapter={chapter as ChapterRow}
@@ -192,6 +210,11 @@ async function BuilderContent({
           : null
       }
       initialLinkedPlanDays={linkedPlanDays}
+      initialLinkedFinanceTracker={
+        linkedFinanceTracker
+          ? { id: linkedFinanceTracker.id, title: linkedFinanceTracker.title }
+          : null
+      }
       standaloneTripPlans={(
         standaloneTripPlans ?? []
       ).map((plan) => ({

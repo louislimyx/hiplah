@@ -12,6 +12,7 @@ export default function WorkspaceMenu() {
     pathname === "/dashboard" ||
     pathname.startsWith("/dashboard/chapters/");
   const planActive = pathname.startsWith("/dashboard/plans");
+  const financeActive = pathname.startsWith("/dashboard/finance");
 
   useEffect(() => {
     queueMicrotask(() => setOpen(false));
@@ -80,12 +81,17 @@ export default function WorkspaceMenu() {
             onClick={() => setOpen(false)}
           >
             <span>hiplah Plan</span>
+          </Link>
+          <Link
+            role="menuitem"
+            href="/dashboard/finance"
+            className={financeActive ? "workspace-menu-active" : undefined}
+            aria-current={financeActive ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span>hiplah Finance</span>
             <small className="workspace-menu-beta">BETA</small>
           </Link>
-          <div className="workspace-menu-disabled" aria-disabled="true">
-            <span>hiplah Finance</span>
-            <small className="workspace-menu-soon">SOON</small>
-          </div>
         </div>
       )}
     </div>

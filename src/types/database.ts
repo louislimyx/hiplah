@@ -113,6 +113,8 @@ export type Database = {
           bio: string | null;
           avatar_key: string | null;
           favorite_countries: string[];
+          preferred_currency: string;
+          quick_converter_currency: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -123,6 +125,8 @@ export type Database = {
           bio?: string | null;
           avatar_key?: string | null;
           favorite_countries?: string[];
+          preferred_currency?: string;
+          quick_converter_currency?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -132,6 +136,8 @@ export type Database = {
           bio?: string | null;
           avatar_key?: string | null;
           favorite_countries?: string[];
+          preferred_currency?: string;
+          quick_converter_currency?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -555,6 +561,228 @@ export type Database = {
         };
         Relationships: [];
       };
+      expense_trackers: {
+        Row: {
+          id: string;
+          owner_id: string;
+          title: string;
+          base_currency: string;
+          fx_rates: Json;
+          chapter_id: string | null;
+          plan_id: string | null;
+          share_token: string;
+          companion_enabled: boolean;
+          pin_version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          title: string;
+          base_currency?: string;
+          fx_rates?: Json;
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          share_token: string;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          owner_id?: string;
+          title?: string;
+          base_currency?: string;
+          fx_rates?: Json;
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          share_token?: string;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expense_trackers_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expense_trackers_chapter_id_fkey";
+            columns: ["chapter_id"];
+            isOneToOne: true;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expense_trackers_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: true;
+            referencedRelation: "trip_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      expense_tracker_members: {
+        Row: {
+          id: string;
+          tracker_id: string;
+          name: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          tracker_id: string;
+          name: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          tracker_id?: string;
+          name?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expense_tracker_members_tracker_id_fkey";
+            columns: ["tracker_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_trackers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      expense_entries: {
+        Row: {
+          id: string;
+          tracker_id: string;
+          client_tx_id: string | null;
+          entry_type: "expense" | "settlement";
+          title: string;
+          category: string;
+          amount_minor: number;
+          currency: string;
+          fx_rate: number;
+          base_amount_minor: number;
+          paid_by_member_id: string;
+          split_type: "equal" | "exact" | "shares" | "settlement";
+          plan_day_id: string | null;
+          expense_date: string | null;
+          notes: string | null;
+          added_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          tracker_id: string;
+          client_tx_id?: string | null;
+          entry_type?: "expense" | "settlement";
+          title: string;
+          category?: string;
+          amount_minor: number;
+          currency: string;
+          fx_rate: number;
+          base_amount_minor: number;
+          paid_by_member_id: string;
+          split_type?: "equal" | "exact" | "shares" | "settlement";
+          plan_day_id?: string | null;
+          expense_date?: string | null;
+          notes?: string | null;
+          added_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          tracker_id?: string;
+          client_tx_id?: string | null;
+          entry_type?: "expense" | "settlement";
+          title?: string;
+          category?: string;
+          amount_minor?: number;
+          currency?: string;
+          fx_rate?: number;
+          base_amount_minor?: number;
+          paid_by_member_id?: string;
+          split_type?: "equal" | "exact" | "shares" | "settlement";
+          plan_day_id?: string | null;
+          expense_date?: string | null;
+          notes?: string | null;
+          added_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expense_entries_tracker_id_fkey";
+            columns: ["tracker_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_trackers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expense_entries_paid_by_member_id_fkey";
+            columns: ["paid_by_member_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_tracker_members";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expense_entries_plan_day_id_fkey";
+            columns: ["plan_day_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_plan_days";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      expense_entry_splits: {
+        Row: {
+          id: string;
+          entry_id: string;
+          member_id: string;
+          share_value: number | null;
+          amount_minor: number;
+          base_amount_minor: number;
+        };
+        Insert: {
+          id?: string;
+          entry_id: string;
+          member_id: string;
+          share_value?: number | null;
+          amount_minor: number;
+          base_amount_minor: number;
+        };
+        Update: {
+          entry_id?: string;
+          member_id?: string;
+          share_value?: number | null;
+          amount_minor?: number;
+          base_amount_minor?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "expense_entry_splits_entry_id_fkey";
+            columns: ["entry_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_entries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "expense_entry_splits_member_id_fkey";
+            columns: ["member_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_tracker_members";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -745,6 +973,65 @@ export type Database = {
           top_level_chapter_count: number;
           total_storage_bytes: number;
         }[];
+      };
+      owner_set_finance_companion: {
+        Args: {
+          p_tracker_id: string;
+          p_companion_enabled: boolean;
+          p_pin_hash?: string | null;
+          p_pin_salt?: string | null;
+          p_share_token?: string | null;
+        };
+        Returns: Array<{
+          share_token: string;
+          companion_enabled: boolean;
+          has_pin: boolean;
+          pin_version: number;
+        }>;
+      };
+      get_finance_companion_auth: {
+        Args: { p_share_token: string };
+        Returns: Array<{
+          tracker_id: string;
+          title: string;
+          companion_enabled: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+        }>;
+      };
+      get_finance_companion_tracker: {
+        Args: { p_tracker_id: string };
+        Returns: Json;
+      };
+      upsert_finance_companion_entry: {
+        Args: {
+          p_tracker_id: string;
+          p_entry_id: string | null;
+          p_client_tx_id: string | null;
+          p_entry_type: string;
+          p_title: string;
+          p_category: string;
+          p_amount_minor: number;
+          p_currency: string;
+          p_fx_rate: number;
+          p_base_amount_minor: number;
+          p_paid_by_member_id: string;
+          p_split_type: string;
+          p_plan_day_id: string | null;
+          p_expense_date: string | null;
+          p_notes: string | null;
+          p_added_by: string | null;
+          p_splits: Json;
+        };
+        Returns: Json;
+      };
+      delete_finance_companion_entry: {
+        Args: {
+          p_tracker_id: string;
+          p_entry_id: string;
+        };
+        Returns: boolean;
       };
     };
     Enums: Record<string, never>;

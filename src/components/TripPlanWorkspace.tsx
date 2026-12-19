@@ -1266,6 +1266,34 @@ export default function TripPlanWorkspace({
               </div>
             )}
 
+            {!companionMode && (
+              <div className="plan-linked-chapter-panel finance-cross-link-panel">
+                <div className="plan-linked-chapter-row">
+                  <div>
+                    <span className="plan-link-label">hiplah Finance</span>
+                    <strong>
+                      {detail.linkedFinanceTracker
+                        ? detail.linkedFinanceTracker.title
+                        : "No expense tracker linked"}
+                    </strong>
+                  </div>
+                  <div className="plan-link-actions">
+                    {detail.linkedFinanceTracker ? (
+                      <Link
+                        href={`/dashboard/finance/${detail.linkedFinanceTracker.id}`}
+                      >
+                        Open Finance ↗
+                      </Link>
+                    ) : (
+                      <Link href={`/dashboard/finance?linkPlan=${plan.id}`}>
+                        + Create Expense Tracker
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <label className="plan-field plan-visibility-select">
               <span>Itinerary on chapter</span>
               <select

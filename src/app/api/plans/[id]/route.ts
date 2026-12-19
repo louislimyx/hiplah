@@ -96,13 +96,35 @@ export async function GET(_request: Request, context: Context) {
     return Response.json({ error: linkedPlanError.message }, { status: 500 });
   }
   const serviceSupabase = createServiceClient();
-  const { data: companionAuth, error: companionError } = await serviceSupabase.rpc(
-    "get_trip_plan_companion_auth",
-    { p_share_token: owned.plan.share_token },
-  );
+  const [
+    { data: companionAuth, error: companionError },
+    { data: financeTrackers, error: financeError },
+  ] = await Promise.all([
+    serviceSupabase.rpc("get_trip_plan_companion_auth", {
+      p_share_token: owned.plan.share_token,
+    }),
+    linkedChapterId
+      ? owned.supabase
+          .from("expense_trackers")
+          .select("id, title, plan_id")
+          .eq("owner_id", owned.user.id)
+          .or(`plan_id.eq.${owned.plan.id},chapter_id.eq.${linkedChapterId}`)
+          .limit(2)
+      : owned.supabase
+          .from("expense_trackers")
+          .select("id, title, plan_id")
+          .eq("owner_id", owned.user.id)
+          .eq("plan_id", owned.plan.id)
+          .limit(1),
+  ]);
   if (companionError) {
     return Response.json({ error: companionError.message }, { status: 500 });
   }
+  const linkedFinanceRow = financeError
+    ? null
+    : (financeTrackers ?? []).find((t) => t.plan_id === owned.plan.id) ??
+      financeTrackers?.[0] ??
+      null;
   const unavailableIds = new Set(
     (linkedPlans ?? [])
       .map((item) => item.chapter_id)
@@ -147,6 +169,9 @@ export async function GET(_request: Request, context: Context) {
     unlinkedChapters: (chapters ?? []).filter(
       (chapter) => !unavailableIds.has(chapter.id),
     ),
+    linkedFinanceTracker: linkedFinanceRow
+      ? { id: linkedFinanceRow.id, title: linkedFinanceRow.title }
+      : null,
   });
 }
 

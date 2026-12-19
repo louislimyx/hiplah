@@ -139,6 +139,15 @@ export default function PlanViewClient({
                 ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
                 : undefined
             }
+            heroActions={
+              detail.linkedFinanceTracker ? (
+                <Link
+                  href={`/dashboard/finance/${detail.linkedFinanceTracker.id}`}
+                >
+                  Open Finance ↗
+                </Link>
+              ) : undefined
+            }
             backLink={{ href: "/dashboard/plans", label: "← Plans" }}
           />
         </>
