@@ -4352,6 +4352,45 @@ a:focus-visible,
   color: var(--paper);
 }
 
+.viewer-header-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 82px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--paper-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 200ms ease, background 200ms ease, color 200ms ease;
+}
+
+.viewer-header-share svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.viewer-header-share:hover,
+.viewer-header-share.is-copied {
+  border-color: rgba(232, 223, 200, 0.42);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+}
+
 .landing-shell {
   width: min(100%, 1500px);
   margin: 0 auto;
@@ -15236,12 +15275,24 @@ a:focus-visible,
   color: var(--accent-bright);
 }
 
+.site-header {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.chapter-shell {
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
 .chapter-shell-book {
   display: block;
   width: 100%;
   max-width: 100%;
+  box-sizing: border-box;
   overflow-x: clip;
-  padding-bottom: 110px;
+  padding: 20px clamp(16px, 4vw, 64px) 110px;
 }
 
 .chapter-shell-book .viewer-mode-bar {
@@ -15281,12 +15332,15 @@ a:focus-visible,
 /* Minimal Floating Reading Chrome (Top-Left Go to Pill + Top-Right Controls) */
 .book-floating-chrome {
   position: sticky;
-  top: 14px;
-  z-index: 75;
+  top: 98px;
+  z-index: 55;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   pointer-events: none;
   margin-bottom: 8px;
 }
@@ -15395,11 +15449,13 @@ a:focus-visible,
 
 .book-cover-meta {
   margin: 0;
+  max-width: 100%;
   font-family: var(--font-sans);
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--paper-muted);
+  overflow-wrap: anywhere;
 }
 
 .book-cover-title {
@@ -16408,16 +16464,21 @@ a:focus-visible,
     width: 76%;
   }
 
-  /* Asymmetric mobile horizontal offset cycle */
+  /* Asymmetric mobile horizontal offset cycle (strictly offset + width <= 100%) */
   .book-row-solo.is-slot-right-edge .book-plate,
   .book-plate.is-mobile-slot-right-edge {
     margin-left: auto;
-    margin-right: 4px;
+    margin-right: 0;
   }
 
   .book-row-solo.is-slot-left-indented .book-plate,
   .book-plate.is-mobile-slot-left-indented {
     margin-left: 14%;
+    margin-right: auto;
+  }
+
+  .book-row-solo.is-shape-landscape.is-slot-left-indented .book-plate {
+    margin-left: 12%;
     margin-right: auto;
   }
 
@@ -16427,14 +16488,19 @@ a:focus-visible,
     margin-right: auto;
   }
 
+  .book-row-solo.is-shape-square.is-slot-center-right .book-plate {
+    margin-left: 26%;
+    margin-right: auto;
+  }
+
   .book-row-solo.is-shape-landscape.is-slot-center-right .book-plate {
-    margin-left: 20%;
+    margin-left: 18%;
     margin-right: auto;
   }
 
   .book-row-solo.is-slot-left-edge .book-plate,
   .book-plate.is-mobile-slot-left-edge {
-    margin-left: 4px;
+    margin-left: 0;
     margin-right: auto;
   }
 
@@ -16455,14 +16521,15 @@ a:focus-visible,
     border-left: 1px solid rgba(214, 199, 169, 0.38);
     padding-right: 0;
     padding-left: 14px;
-    width: min(86%, 340px);
-    margin-left: 4px;
+    width: min(88%, 340px);
+    margin-left: 0;
+    margin-right: 0;
     box-sizing: border-box;
   }
 
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-notes {
     margin-left: auto;
-    margin-right: 4px;
+    margin-right: 0;
   }
 
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-quote footer {
@@ -16471,6 +16538,21 @@ a:focus-visible,
 
   .book-row-solo.has-margin-notes.is-slot-right-edge .book-margin-notes-more {
     justify-self: start;
+  }
+}
+
+@media (max-width: 767px) {
+  .viewer-mode-bar {
+    padding-inline: 16px;
+    box-sizing: border-box;
+  }
+
+  .chapter-shell-book {
+    padding: 14px 16px 96px;
+  }
+
+  .book-floating-chrome {
+    top: 80px;
   }
 }
 
