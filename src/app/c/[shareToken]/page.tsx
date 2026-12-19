@@ -88,24 +88,32 @@ export async function generateMetadata({
 
 export default function SharedChapterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ shareToken: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   return (
     <Suspense fallback={<main className="route-loading">Opening chapter...</main>}>
-      <SharedChapterContent params={params} />
+      <SharedChapterContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function SharedChapterContent({
   params,
+  searchParams,
 }: {
   params: Promise<{ shareToken: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
   await connection();
 
-  const { shareToken } = await params;
+  const [{ shareToken }, resolvedSearch] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const initialViewMode = resolvedSearch.view === "book" ? "book" : "gallery";
   const supabase = await createClient();
   const user = await getCachedUser();
 
@@ -275,6 +283,7 @@ async function SharedChapterContent({
           shareToken={shareToken}
           creatorProfile={creatorProfile}
           publicItinerary={publicItinerary}
+          initialViewMode={initialViewMode}
           {...(ownerPlanHref ? { ownerPlanHref } : {})}
         />
       )}

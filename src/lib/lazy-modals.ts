@@ -17,3 +17,5 @@ export const loadExpenseEntryModal = () =>
   import("@/components/ExpenseEntryModal");
 export const loadFinanceAiImportModal = () =>
   import("@/components/FinanceAiImportModal");
+export const loadChapterBookView = () =>
+  import("@/components/ChapterBookView");

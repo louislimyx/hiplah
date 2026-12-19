@@ -205,6 +205,7 @@ export default function ChapterBuilder({
   const [deletingChapter, setDeletingChapter] = useState(false);
   const [chapterId, setChapterId] = useState(chapter.id);
   const [chapterShareToken, setChapterShareToken] = useState(chapter.share_token);
+  const [bookLinkCopied, setBookLinkCopied] = useState(false);
   const [isDraft, setIsDraft] = useState(draft);
   const [subchapters, setSubchapters] = useState(initialSubchapters);
   const subchaptersRef = useRef(subchapters);
@@ -2725,6 +2726,21 @@ export default function ChapterBuilder({
                   }
                 >
                   Copy Link &amp; QR Card
+                </button>
+                <button
+                  type="button"
+                  className="plan-quiet-button"
+                  onClick={async () => {
+                    const ok = await copyText(
+                      `${window.location.origin}/c/${chapterShareToken}?view=book`,
+                    );
+                    if (ok) {
+                      setBookLinkCopied(true);
+                      window.setTimeout(() => setBookLinkCopied(false), 2000);
+                    }
+                  }}
+                >
+                  {bookLinkCopied ? "Book link copied" : "Copy Book link"}
                 </button>
               </div>
             )}
