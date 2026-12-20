@@ -37,6 +37,7 @@ import {
   listFinanceOutboxForScope,
   listTripPacks,
   putFinanceOutboxItem,
+  resetOfflineStorage,
   type FinanceOutboxItem,
   type TripPackRecord,
 } from "@/lib/offline/db";
@@ -105,20 +106,38 @@ interface PackDownloadErrorInfo {
   rawMessage: string;
 }
 
+function isStorageRelatedError(error: PackDownloadErrorInfo): boolean {
+  const combined =
+    `${error.step} ${error.reason} ${error.rawMessage}`.toLowerCase();
+  return (
+    combined.includes("storage") ||
+    combined.includes("indexeddb") ||
+    combined.includes("database") ||
+    combined.includes("blocked") ||
+    combined.includes("quota") ||
+    combined.includes("saving ")
+  );
+}
+
 function OfflinePackErrorBox({
   error,
   disabled,
+  resettingStorage,
   expanded,
   onToggleDetails,
   onRetry,
+  onResetStorage,
 }: {
   error: PackDownloadErrorInfo;
   disabled: boolean;
+  resettingStorage: boolean;
   expanded: boolean;
   onToggleDetails: () => void;
   onRetry: () => void;
+  onResetStorage: () => void;
 }) {
   const diag = expanded ? getOfflineEnvironmentDiagnostics() : null;
+  const showResetStorage = isStorageRelatedError(error);
 
   return (
     <div className="offline-pack-error-box" role="alert">
@@ -129,11 +148,21 @@ function OfflinePackErrorBox({
         <button
           type="button"
           className="plan-secondary-button offline-pack-error-btn"
-          disabled={disabled}
+          disabled={disabled || resettingStorage}
           onClick={onRetry}
         >
           Retry
         </button>
+        {showResetStorage && (
+          <button
+            type="button"
+            className="plan-secondary-button offline-pack-error-btn"
+            disabled={disabled || resettingStorage}
+            onClick={onResetStorage}
+          >
+            {resettingStorage ? "Resetting..." : "Reset offline storage"}
+          </button>
+        )}
         <button
           type="button"
           className="offline-pack-details-toggle"
@@ -266,6 +295,8 @@ function OfflinePacksHub({
   const [expandedErrorPackId, setExpandedErrorPackId] = useState<string | null>(
     null,
   );
+  const [resettingStorage, setResettingStorage] = useState(false);
+  const [resetNotice, setResetNotice] = useState("");
 
   const refreshLocalState = useCallback(async () => {
     const [packs, outbox] = await Promise.all([
@@ -354,6 +385,7 @@ function OfflinePacksHub({
     if (busyPackId || !online) return;
     setBusyPackId(pack.packId);
     setProgressLabel("Preparing pack...");
+    setResetNotice("");
     setPackErrors((prev) => {
       if (!prev[pack.packId]) return prev;
       const next = { ...prev };
@@ -387,6 +419,21 @@ function OfflinePacksHub({
     } finally {
       setBusyPackId(null);
       setProgressLabel("");
+    }
+  }
+
+  async function handleResetOfflineStorage() {
+    if (resettingStorage || busyPackId) return;
+    setResettingStorage(true);
+    setResetNotice("");
+    try {
+      await resetOfflineStorage();
+      setPackErrors({});
+      setExpandedErrorPackId(null);
+      await refreshLocalState();
+      setResetNotice("Offline storage reset. Tap Download offline to try again.");
+    } finally {
+      setResettingStorage(false);
     }
   }
 
@@ -480,6 +527,14 @@ function OfflinePacksHub({
           </div>
         </section>
       </div>
+
+      {resetNotice && (
+        <div className="offline-container">
+          <p className="vault-hint" role="status">
+            {resetNotice}
+          </p>
+        </div>
+      )}
 
       <section className="offline-container" aria-label="Downloaded offline packs">
         <span className="vault-section-kicker">DOWNLOADED ON THIS DEVICE</span>
@@ -608,6 +663,7 @@ function OfflinePacksHub({
                     <OfflinePackErrorBox
                       error={packErrors[pack.packId]}
                       disabled={Boolean(busyPackId) || !online}
+                      resettingStorage={resettingStorage}
                       expanded={expandedErrorPackId === pack.packId}
                       onToggleDetails={() =>
                         setExpandedErrorPackId((cur) =>
@@ -615,6 +671,7 @@ function OfflinePacksHub({
                         )
                       }
                       onRetry={() => void handleDownload(pack)}
+                      onResetStorage={() => void handleResetOfflineStorage()}
                     />
                   )}
 
@@ -714,6 +771,7 @@ function OfflinePacksHub({
                       <OfflinePackErrorBox
                         error={packErrors[pack.packId]}
                         disabled={Boolean(busyPackId) || !online}
+                        resettingStorage={resettingStorage}
                         expanded={expandedErrorPackId === pack.packId}
                         onToggleDetails={() =>
                           setExpandedErrorPackId((cur) =>
@@ -721,6 +779,7 @@ function OfflinePacksHub({
                           )
                         }
                         onRetry={() => void handleDownload(pack)}
+                        onResetStorage={() => void handleResetOfflineStorage()}
                       />
                     )}
                   </article>

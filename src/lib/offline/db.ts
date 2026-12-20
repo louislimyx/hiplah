@@ -5,9 +5,11 @@ import {
   evictSwUrl,
 } from "@/lib/offline/registerSw";
 
-const DB_NAME = "hiplah_offline_v1";
-const DB_VERSION = 2;
+const DB_NAME = "hiplah_offline_v2";
+const LEGACY_DB_NAME = "hiplah_offline_v1";
+const DB_VERSION = 1;
 const IDB_TIMEOUT_MS = 10_000;
+const IDB_DELETE_TIMEOUT_MS = 4_000;
 
 export type OfflineMode = "owner" | "companion";
 
@@ -105,15 +107,24 @@ const STORES = {
 
 let cachedDb: IDBDatabase | null = null;
 let cachedDbPromise: Promise<IDBDatabase> | null = null;
+let legacyCleanupTriggered = false;
 
 function withTimeout<T>(
   promise: Promise<T>,
   ms: number,
-  timeoutMessage: string,
+  timeoutMessage: string | (() => string),
+  onTimeout?: () => void,
 ): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
-      reject(new Error(timeoutMessage));
+      try {
+        onTimeout?.();
+      } catch {
+        // ignore cleanup errors
+      }
+      const msg =
+        typeof timeoutMessage === "function" ? timeoutMessage() : timeoutMessage;
+      reject(new Error(msg));
     }, ms);
     promise.then(
       (value) => {
@@ -140,6 +151,40 @@ function closeCachedDb() {
   cachedDbPromise = null;
 }
 
+function deleteDatabaseWithTimeout(
+  dbName: string,
+  timeoutMs: number = IDB_DELETE_TIMEOUT_MS,
+): Promise<boolean> {
+  if (typeof window === "undefined" || !("indexedDB" in window)) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
+    try {
+      const req = window.indexedDB.deleteDatabase(dbName);
+      req.onsuccess = () => finish(true);
+      req.onerror = () => finish(false);
+      req.onblocked = () => finish(false);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+function scheduleLegacyDbCleanup() {
+  if (legacyCleanupTriggered) return;
+  legacyCleanupTriggered = true;
+  // Fire-and-forget best-effort cleanup of old hiplah_offline_v1 database
+  void deleteDatabaseWithTimeout(LEGACY_DB_NAME, IDB_DELETE_TIMEOUT_MS);
+}
+
 function openOfflineDbStrict(): Promise<IDBDatabase> {
   if (typeof window === "undefined" || !("indexedDB" in window)) {
     return Promise.reject(
@@ -153,11 +198,16 @@ function openOfflineDbStrict(): Promise<IDBDatabase> {
     return cachedDbPromise;
   }
 
+  const lifecycleEvents: string[] = [];
+  let settled = false;
+
   const openPromise = new Promise<IDBDatabase>((resolve, reject) => {
     let request: IDBOpenDBRequest;
     try {
       request = window.indexedDB.open(DB_NAME, DB_VERSION);
     } catch (err) {
+      settled = true;
+      cachedDbPromise = null;
       reject(
         err instanceof Error
           ? err
@@ -166,7 +216,9 @@ function openOfflineDbStrict(): Promise<IDBDatabase> {
       return;
     }
 
+    // Strictly synchronous schema creation (zero awaits) for older Android Chromium
     request.onupgradeneeded = () => {
+      lifecycleEvents.push("upgradeneeded");
       const db = request.result;
       if (!db.objectStoreNames.contains(STORES.tripPacks)) {
         db.createObjectStore(STORES.tripPacks, { keyPath: "packId" });
@@ -199,45 +251,82 @@ function openOfflineDbStrict(): Promise<IDBDatabase> {
     };
 
     request.onblocked = () => {
+      lifecycleEvents.push("blocked");
+      if (settled) return;
+      settled = true;
       closeCachedDb();
       reject(
         new Error(
-          "Storage is busy in another tab. Close other hiplah tabs and try again.",
+          `Storage is busy in another tab (events: ${lifecycleEvents.join(",")}). Close other hiplah tabs and try again.`,
         ),
       );
     };
 
     request.onsuccess = () => {
+      lifecycleEvents.push("opened");
       const db = request.result;
+      if (settled) {
+        // Timed out earlier: close late-arriving handle so it never leaks or locks future opens
+        try {
+          db.close();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+      settled = true;
       cachedDb = db;
       db.onversionchange = () => {
         closeCachedDb();
       };
       db.onclose = () => {
-        cachedDb = null;
+        if (cachedDb === db) {
+          cachedDb = null;
+        }
         cachedDbPromise = null;
       };
+      scheduleLegacyDbCleanup();
       resolve(db);
     };
 
     request.onerror = () => {
+      lifecycleEvents.push("error");
+      if (settled) return;
+      settled = true;
       cachedDbPromise = null;
+      const baseMsg =
+        request.error?.message ||
+        "Unable to open offline storage on this device.";
       reject(
-        request.error ?? new Error("Unable to open offline storage on this device."),
+        new Error(`${baseMsg} (events: ${lifecycleEvents.join(",")})`),
       );
     };
   });
 
-  cachedDbPromise = withTimeout(
+  const trackedPromise = withTimeout(
     openPromise,
     IDB_TIMEOUT_MS,
-    "Offline storage timed out while opening. Close other hiplah tabs and try again.",
+    () => {
+      const trace =
+        lifecycleEvents.length > 0 ? lifecycleEvents.join(",") : "none";
+      return `Offline storage timed out while opening (events: ${trace}).`;
+    },
+    () => {
+      settled = true;
+      if (cachedDbPromise === trackedPromise) {
+        cachedDbPromise = null;
+      }
+    },
   ).catch((err) => {
-    closeCachedDb();
+    settled = true;
+    if (cachedDbPromise === trackedPromise) {
+      cachedDbPromise = null;
+    }
     throw err;
   });
 
-  return cachedDbPromise;
+  cachedDbPromise = trackedPromise;
+  return trackedPromise;
 }
 
 async function openOfflineDbSafe(): Promise<IDBDatabase | null> {
@@ -484,7 +573,26 @@ export async function clearAllOfflineData(): Promise<void> {
       // ignore
     }
   }
-  await clearPrivateSwCaches();
+  closeCachedDb();
+  await Promise.all([
+    deleteDatabaseWithTimeout(DB_NAME, IDB_DELETE_TIMEOUT_MS),
+    deleteDatabaseWithTimeout(LEGACY_DB_NAME, IDB_DELETE_TIMEOUT_MS),
+    clearPrivateSwCaches(),
+  ]);
+}
+
+/**
+ * 1-tap recovery for stuck IndexedDB instances on older mobile browsers:
+ * closes any cached handle, deletes both v2 and legacy v1 databases with a 4s
+ * timeout so it can never hang, and clears private SW caches.
+ */
+export async function resetOfflineStorage(): Promise<void> {
+  closeCachedDb();
+  await Promise.all([
+    deleteDatabaseWithTimeout(DB_NAME, IDB_DELETE_TIMEOUT_MS),
+    deleteDatabaseWithTimeout(LEGACY_DB_NAME, IDB_DELETE_TIMEOUT_MS),
+    clearPrivateSwCaches(),
+  ]);
 }
 
 export async function clearCompanionScope(

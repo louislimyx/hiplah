@@ -34,6 +34,9 @@ function simplifyErrorReason(
   fallbackReason: string,
 ): string {
   const lower = rawMessage.toLowerCase();
+  if (lower.includes("offline storage timed out") || (lower.includes("storage") && lower.includes("timed out"))) {
+    return "Offline storage timed out";
+  }
   if (rawName === "TimeoutError" || rawName === "AbortError" || lower.includes("timed out")) {
     return "Request timed out";
   }
