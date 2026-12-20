@@ -6,9 +6,27 @@ import {
 } from "@/lib/offline/registerSw";
 
 const DB_NAME = "hiplah_offline_v1";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export type OfflineMode = "owner" | "companion";
+
+export type TripPackRecord = {
+  packId: string;
+  title: string;
+  subtitle: string | null;
+  dateRange: string | null;
+  savedAt: string;
+  planId: string | null;
+  vaultId: string | null;
+  trackerId: string | null;
+  summary: {
+    planDays?: number;
+    vaultBookings?: number;
+    vaultFiles?: number;
+    financeCurrency?: string;
+  };
+  totalBytes: number;
+};
 
 export type VaultSnapshotRecord<TPayload = unknown> = {
   scopeKey: string; // owner:${vaultId} | companion:${vaultToken}
@@ -75,6 +93,7 @@ export type FxRatesCacheRecord = {
 };
 
 const STORES = {
+  tripPacks: "trip_packs",
   vaultSnapshots: "vault_snapshots",
   vaultBlobs: "vault_blobs",
   planSnapshots: "plan_snapshots",
@@ -96,6 +115,9 @@ function openOfflineDb(): Promise<IDBDatabase | null> {
       const request = window.indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = () => {
         const db = request.result;
+        if (!db.objectStoreNames.contains(STORES.tripPacks)) {
+          db.createObjectStore(STORES.tripPacks, { keyPath: "packId" });
+        }
         if (!db.objectStoreNames.contains(STORES.vaultSnapshots)) {
           db.createObjectStore(STORES.vaultSnapshots, { keyPath: "scopeKey" });
         }
@@ -234,6 +256,19 @@ async function deleteByIndex(
     // ignore
   }
 }
+
+// Trip packs
+export const getTripPack = (packId: string) =>
+  getRecord<TripPackRecord>(STORES.tripPacks, packId);
+
+export const putTripPack = (record: TripPackRecord) =>
+  putRecord(STORES.tripPacks, record);
+
+export const listTripPacks = () =>
+  getAllFromStore<TripPackRecord>(STORES.tripPacks);
+
+export const deleteTripPack = (packId: string) =>
+  deleteRecord(STORES.tripPacks, packId);
 
 // Vault snapshots & blobs
 export const getVaultSnapshot = <T = unknown>(scopeKey: string) =>

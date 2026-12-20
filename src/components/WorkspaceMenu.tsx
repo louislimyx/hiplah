@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useOnlineStatus } from "@/components/OfflineProvider";
 import SignOutButton from "@/components/SignOutButton";
 import {
   formatBytes,
@@ -31,6 +32,7 @@ export default function WorkspaceMenu({
   quota,
 }: WorkspaceMenuProps) {
   const pathname = usePathname();
+  const online = useOnlineStatus();
   const [open, setOpen] = useState(false);
   const [fetchedQuota, setFetchedQuota] = useState<AccountQuotaUsage | null>(null);
   const quotaFetchedRef = useRef(false);
@@ -42,6 +44,7 @@ export default function WorkspaceMenu({
   const planActive = pathname.startsWith("/dashboard/plans");
   const financeActive = pathname.startsWith("/dashboard/finance");
   const vaultActive = pathname.startsWith("/dashboard/vault");
+  const offlineActive = pathname.startsWith("/offline");
   const profileActive = pathname.startsWith("/dashboard/profile");
 
   const resolvedQuota = quota ?? fetchedQuota;
@@ -138,27 +141,48 @@ export default function WorkspaceMenu({
           <Link
             role="menuitem"
             href="/dashboard"
-            className={photoActive ? "workspace-menu-active" : undefined}
+            className={`${photoActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
             aria-current={photoActive ? "page" : undefined}
-            onClick={() => setOpen(false)}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>hiplah Chapters</span>
           </Link>
           <Link
             role="menuitem"
             href="/dashboard/plans"
-            className={planActive ? "workspace-menu-active" : undefined}
+            className={`${planActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
             aria-current={planActive ? "page" : undefined}
-            onClick={() => setOpen(false)}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>hiplah Plan</span>
           </Link>
           <Link
             role="menuitem"
             href="/dashboard/finance"
-            className={financeActive ? "workspace-menu-active" : undefined}
+            className={`${financeActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
             aria-current={financeActive ? "page" : undefined}
-            onClick={() => setOpen(false)}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>hiplah Finance</span>
             <small className="workspace-menu-beta">BETA</small>
@@ -166,12 +190,29 @@ export default function WorkspaceMenu({
           <Link
             role="menuitem"
             href="/dashboard/vault"
-            className={vaultActive ? "workspace-menu-active" : undefined}
+            className={`${vaultActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
             aria-current={vaultActive ? "page" : undefined}
-            onClick={() => setOpen(false)}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>hiplah Vault</span>
             <small className="workspace-menu-beta">BETA</small>
+          </Link>
+          <Link
+            role="menuitem"
+            href="/offline"
+            className={offlineActive || !online ? "workspace-menu-active" : undefined}
+            aria-current={offlineActive ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span>Offline Packs</span>
+            {!online && <small className="workspace-menu-beta">READY</small>}
           </Link>
 
           <div className="workspace-menu-divider" role="separator" />
@@ -232,9 +273,16 @@ export default function WorkspaceMenu({
           <Link
             role="menuitem"
             href="/dashboard/profile"
-            className={profileActive ? "workspace-menu-active" : undefined}
+            className={`${profileActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
             aria-current={profileActive ? "page" : undefined}
-            onClick={() => setOpen(false)}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>Profile Settings</span>
           </Link>
@@ -242,7 +290,15 @@ export default function WorkspaceMenu({
             <Link
               role="menuitem"
               href={`/u/${username}`}
-              onClick={() => setOpen(false)}
+              className={!online ? "is-offline-muted" : undefined}
+              aria-disabled={!online || undefined}
+              onClick={(e) => {
+                if (!online) {
+                  e.preventDefault();
+                  return;
+                }
+                setOpen(false);
+              }}
             >
               <span>View Public Profile</span>
             </Link>
@@ -250,7 +306,15 @@ export default function WorkspaceMenu({
           <Link
             role="menuitem"
             href="/install"
-            onClick={() => setOpen(false)}
+            className={!online ? "is-offline-muted" : undefined}
+            aria-disabled={!online || undefined}
+            onClick={(e) => {
+              if (!online) {
+                e.preventDefault();
+                return;
+              }
+              setOpen(false);
+            }}
           >
             <span>Install on Mobile</span>
           </Link>

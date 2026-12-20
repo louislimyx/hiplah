@@ -82,7 +82,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 | **hiplah Chapters** | Live (Centerpiece) | `/dashboard`, `/dashboard/chapters/[id]`, `/c/[shareToken]`, `/u/[username]`, `/demo` | Ad-free widescreen photo chapters, subchapters, HD downloads, and zero-login guest interactions. |
 | **hiplah Plan** | Live | `/dashboard/plans`, `/dashboard/plans/[id]`, `/dashboard/plans/[id]/edit`, `/plan/[planToken]` | Mobile-first itinerary builder, Overview + Day Sheet viewer, PIN companion collaboration, BYO AI import, and chapter sync. |
 | **hiplah Finance** | Live Beta (Pass 1 & 2) | `/dashboard/finance`, `/dashboard/finance/[id]`, `/finance/[financeToken]` | Multi-currency group expense tracker, cached FX converter, PIN companion access, bulk delete, minimum-transfer settlements, and 4-way cross-pillar linking. |
-| **hiplah Vault** | Live Beta (Pass 1, 2 & 3) | `/dashboard/vault`, `/dashboard/vault/[id]`, `/vault/[vaultToken]` | Private, offline-ready booking organizer for flights, stays, tickets, PNR copy, local-script taxi cards, BYO AI extraction, private R2 PDF/image streaming, Plan/Finance push, read-only Shared companion PIN access, and unified Offline PWA mode (shared with Plan and Finance). |
+| **hiplah Vault** | Live Beta (Pass 1, 2 & 3) | `/dashboard/vault`, `/dashboard/vault/[id]`, `/vault/[vaultToken]`, `/offline` | Private, offline-ready booking organizer for flights, stays, tickets, PNR copy, local-script taxi cards, in-app PDF.js canvas rendering, BYO AI extraction, private R2 streaming, Plan/Finance push, read-only Shared companion PIN access, and centralized Offline Packs (`/offline`) across Vault, Plan, and Finance. |
 
 ---
 
@@ -215,7 +215,7 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Database & Auth** | Supabase (`@supabase/supabase-js` `2.120.0`, `@supabase/ssr` `0.12.7`) - PostgreSQL, RLS, `SECURITY DEFINER` RPCs, Google OAuth |
 | **Object Storage** | Cloudflare R2 via `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (`hiplah-dev` staging, `hiplah` production) |
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
-| **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`) + IndexedDB (`hiplah_offline_v1`) unified offline mode across Vault, Plan, and Finance |
+| **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`), self-hosted `pdfjs-dist` worker (`public/pdf.worker.min.mjs`), and IndexedDB (`hiplah_offline_v1`) centralized Offline Packs (`/offline`) across Vault, Plan, and Finance |
 
 ### 6.2 Core Relational Schema (`supabase/migrations/001` through `022`)
 

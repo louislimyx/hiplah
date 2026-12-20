@@ -1,6 +1,6 @@
 # hiplah Vault [BETA] - Architecture & UX Design Blueprint
 
-- **Status:** Pass 1, Pass 2 & Pass 3 (Unified Offline PWA across Vault, Plan, and Finance) Complete on `dev`
+- **Status:** Complete on `dev` (Passes 1-3 + Centralized Offline Packs `/offline` + In-App PDF.js Canvas Viewer)
 - **Target Branch:** `dev` (staging first, then `dev` -> `main` release)
 - **Migrations Planned:** `021_hiplah_vault.sql` (Pass 1), `022_hiplah_vault_companion_rpcs.sql` (Pass 2)
 - **Confirmed Decisions:**

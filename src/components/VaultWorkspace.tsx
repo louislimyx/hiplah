@@ -3,25 +3,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
-import SaveOfflineControl, {
-  type LinkedOfflineTarget,
-} from "@/components/SaveOfflineControl";
 import VaultBookingCard from "@/components/VaultBookingCard";
 import VaultBookingDrawer from "@/components/VaultBookingDrawer";
-import { getVaultSnapshot } from "@/lib/offline/db";
-import {
-  removeVaultOffline,
-  saveFinanceOfflineById,
-  savePlanOfflineById,
-  saveVaultOffline,
-} from "@/lib/offline/tripOffline";
 import {
   loadPushToFinanceModal,
   loadPushToPlanModal,
@@ -137,109 +127,8 @@ export default function VaultWorkspace({
   const [companionMessage, setCompanionMessage] = useState("");
   const [companionCopied, setCompanionCopied] = useState(false);
 
-  // Offline PWA state
   const online = useOnlineStatus();
   const vaultScopeKey = `owner:${vault.id}`;
-  const vaultRouteUrl = `/dashboard/vault/${vault.id}`;
-  const [offlineMeta, setOfflineMeta] = useState<{
-    savedAt: string;
-    attachmentCount: number;
-    totalBytes: number;
-  } | null>(null);
-  const [savingOffline, setSavingOffline] = useState(false);
-  const [offlineProgress, setOfflineProgress] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void getVaultSnapshot<VaultDetail>(vaultScopeKey).then((snap) => {
-      if (!active || !snap) return;
-      setOfflineMeta({
-        savedAt: snap.savedAt,
-        attachmentCount: snap.attachmentCount,
-        totalBytes: snap.totalBytes,
-      });
-    });
-    return () => {
-      active = false;
-    };
-  }, [vaultScopeKey]);
-
-  async function handleSaveVaultOffline() {
-    if (savingOffline || !online) return;
-    setSavingOffline(true);
-    setOfflineProgress("Saving...");
-    try {
-      const result = await saveVaultOffline({
-        scopeKey: vaultScopeKey,
-        vaultId: vault.id,
-        mode: "owner",
-        title: vault.title,
-        routeUrl: vaultRouteUrl,
-        payload: vault,
-        bookings: vault.bookings,
-        attachmentBaseUrl: "/api/vault/attachments",
-        onProgress: (done, total) => {
-          setOfflineProgress(
-            total > 0 ? `Saving ${done}/${total} files...` : "Saving...",
-          );
-        },
-      });
-      setOfflineMeta({
-        savedAt: new Date().toISOString(),
-        attachmentCount: result.attachmentCount,
-        totalBytes: result.totalBytes,
-      });
-    } finally {
-      setSavingOffline(false);
-      setOfflineProgress(null);
-    }
-  }
-
-  async function handleRemoveVaultOffline() {
-    await removeVaultOffline(vaultScopeKey, vaultRouteUrl);
-    setOfflineMeta(null);
-  }
-
-  // Quietly keep offline snapshot fresh after online edits if already saved offline
-  useEffect(() => {
-    if (!offlineMeta || !online || savingOffline) return;
-    const timer = window.setTimeout(() => {
-      void saveVaultOffline({
-        scopeKey: vaultScopeKey,
-        vaultId: vault.id,
-        mode: "owner",
-        title: vault.title,
-        routeUrl: vaultRouteUrl,
-        payload: vault,
-        bookings: vault.bookings,
-        attachmentBaseUrl: "/api/vault/attachments",
-      }).then((result) => {
-        setOfflineMeta({
-          savedAt: new Date().toISOString(),
-          attachmentCount: result.attachmentCount,
-          totalBytes: result.totalBytes,
-        });
-      });
-    }, 800);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault.bookings, vault.title, online]);
-
-  const linkedOfflineTargets = useMemo<LinkedOfflineTarget[]>(() => {
-    const targets: LinkedOfflineTarget[] = [];
-    if (vault.linked_plan) {
-      const planId = vault.linked_plan.id;
-      targets.push({ label: "Plan", onSave: () => savePlanOfflineById(planId) });
-    }
-    if (vault.linked_finance) {
-      const finId = vault.linked_finance.id;
-      targets.push({
-        label: "Finance",
-        onSave: () => saveFinanceOfflineById(finId),
-      });
-    }
-    return targets;
-  }, [vault.linked_finance, vault.linked_plan]);
 
   // Bulk select
   const [selectMode, setSelectMode] = useState(false);
@@ -659,17 +548,6 @@ export default function VaultWorkspace({
           </div>
 
           <div className="vault-hero-actions">
-            <SaveOfflineControl
-              savedAt={offlineMeta?.savedAt ?? null}
-              fileCount={offlineMeta?.attachmentCount}
-              totalBytes={offlineMeta?.totalBytes}
-              online={online}
-              saving={savingOffline}
-              progressLabel={offlineProgress}
-              onSave={handleSaveVaultOffline}
-              onRemove={handleRemoveVaultOffline}
-              linkedTargets={linkedOfflineTargets}
-            />
             <button
               type="button"
               className="plan-secondary-button"
@@ -698,14 +576,8 @@ export default function VaultWorkspace({
         {!online && (
           <div className="offline-status-banner" role="status">
             <div className="offline-status-banner-copy">
-              Offline mode
-              {offlineMeta?.savedAt
-                ? ` · Saved ${new Date(offlineMeta.savedAt).toLocaleTimeString(
-                    [],
-                    { hour: "2-digit", minute: "2-digit" },
-                  )}`
-                : ""}{" "}
-              · Viewing saved bookings, PNR codes, taxi cards, and tickets
+              Offline mode · Open <Link href="/offline">Offline Packs</Link> for
+              saved airplane-mode access
             </div>
           </div>
         )}

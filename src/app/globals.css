@@ -18401,3 +18401,458 @@ a:focus-visible,
     left: 0;
   }
 }
+
+/* Centralized Offline Packs (/offline), PDF Canvas Viewer & Vault Cosmetic Parity */
+.workspace-menu-panel a.is-offline-muted {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.vault-hub-heading-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vault-empty-panel {
+  max-width: 1160px;
+  margin: 12px auto 48px;
+  padding: 40px 24px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  text-align: center;
+}
+
+.vault-empty-panel h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.vault-empty-panel p {
+  margin: 0 auto;
+  max-width: 480px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--paper-muted);
+}
+
+/* Ticket Viewer Header Alignment & PDF.js Canvas Stage */
+.vault-ticket-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal-raised);
+}
+
+.vault-ticket-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vault-ticket-heading {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.vault-ticket-heading h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.vault-ticket-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vault-ticket-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.vault-ticket-ctrl-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.vault-ticket-pnr-btn {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+  text-transform: none;
+  letter-spacing: 0.04em;
+}
+
+.vault-ticket-pnr-btn code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.vault-ticket-pnr-btn.is-copied {
+  background: var(--accent);
+  color: var(--charcoal);
+}
+
+.vault-ticket-close-btn {
+  flex: 0 0 auto;
+}
+
+.vault-pdf-viewer-shell {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  background: #1a1a18;
+}
+
+.vault-pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #141413;
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.vault-pdf-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vault-pdf-zoom-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.vault-pdf-zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vault-pdf-zoom-readout {
+  min-width: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--paper);
+}
+
+.vault-pdf-scroll-area {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 16px 12px 28px;
+  background: #242422;
+}
+
+.vault-pdf-loading-state {
+  text-align: center;
+  padding: 36px 16px;
+  font-size: 13px;
+  color: var(--paper-muted);
+}
+
+.vault-pdf-pages-host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.vault-pdf-page-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.vault-pdf-canvas {
+  display: block;
+  background: #ffffff;
+  max-width: 100%;
+  height: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.vault-pdf-page-label {
+  font-size: 11px;
+  color: var(--paper-muted);
+}
+
+.vault-pdf-fallback {
+  margin: auto;
+  max-width: 420px;
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--paper-muted);
+}
+
+.vault-pdf-fallback-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Centralized Offline Packs Hub & Sandboxed Reader */
+.offline-shell {
+  overflow-x: clip;
+}
+
+.offline-container {
+  max-width: 1160px;
+  margin: 0 auto 28px;
+}
+
+.offline-available-section {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.offline-header-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(214, 199, 169, 0.45);
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--accent-bright);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.offline-empty-box {
+  padding: 28px 20px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.offline-empty-box h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.offline-empty-box p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--paper-muted);
+  max-width: 600px;
+}
+
+.offline-pack-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.offline-pack-card {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.offline-pack-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.offline-pack-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.offline-pack-sub {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.offline-pack-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.offline-pack-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.offline-pack-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.offline-pack-open-btn,
+.offline-pack-btn {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+.offline-pack-bookmark-tip,
+.offline-ios-tip {
+  margin: 4px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--paper-faint);
+}
+
+.offline-ios-tip a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.offline-reader-topbar {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.offline-back-btn {
+  border: 0;
+  padding: 6px 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.offline-back-btn:hover {
+  color: var(--accent-bright);
+}
+
+.offline-reader-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.offline-reader-hero {
+  max-width: 1160px;
+  margin: 0 auto 20px;
+}
+
+.offline-reader-hero h1 {
+  margin: 4px 0 6px;
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 4vw, 34px);
+  font-weight: 500;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.offline-finance-view {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.offline-finance-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+}
+
+.offline-finance-total {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+.offline-finance-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .offline-pack-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .offline-pack-actions > button {
+    flex: 1 1 auto;
+  }
+}

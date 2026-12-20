@@ -203,113 +203,125 @@ export default function VaultHub({
         quota={quota}
       />
 
-      <section className="plan-hub-hero vault-hub-hero">
-        <div className="plan-hub-hero-copy">
-          <div className="vault-kicker-row">
-            <span className="plan-kicker">VAULT</span>
+      <div className="dashboard-title-row plan-hub-title-row vault-hub-title-row">
+        <section className="dashboard-title">
+          <div className="vault-hub-heading-line">
+            <h1>{hubTitle}</h1>
             <span className="workspace-menu-beta">BETA</span>
           </div>
-          <h1>{hubTitle}</h1>
-          <p className="plan-hub-subtitle">
-            Private booking confirmations, PNR codes, local addresses, and
-            ticket PDFs ready at the counter.
-          </p>
-        </div>
+          <div className="dashboard-count-row">
+            <p className="dashboard-heading-count">
+              {activeVaults.length}{" "}
+              {activeVaults.length === 1 ? "vault" : "vaults"}
+            </p>
+            {activeVaults.length > 0 && (
+              <button
+                type="button"
+                className={`bulk-select-utility-btn ${
+                  selectMode ? "is-active" : ""
+                }`}
+                aria-pressed={selectMode}
+                onClick={() => {
+                  if (selectMode) exitSelectMode();
+                  else setSelectMode(true);
+                }}
+              >
+                {selectMode ? "Done" : "Select"}
+              </button>
+            )}
+          </div>
+        </section>
 
-        <div className="plan-hub-hero-actions">
+        <div className="dashboard-header-controls">
+          {activeVaults.length > 0 && (
+            <div className="dashboard-filter-toolbar">
+              <button
+                type="button"
+                className="dashboard-filter-toggle"
+                aria-expanded={filtersOpen}
+                aria-controls="vault-filter-panel"
+                onClick={() => setFiltersOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M3 5h14M5.5 10h9M8 15h4" />
+                </svg>
+                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+              </button>
+              {filtersActive && (
+                <button
+                  type="button"
+                  className="dashboard-filter-reset"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setLinkFilter("");
+                    setSortBy("upcoming");
+                  }}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
-            className="plan-primary-button"
+            className="new-chapter-toggle"
             onMouseEnter={() => void loadCreateVaultModal()}
             onFocus={() => void loadCreateVaultModal()}
             onClick={openCreateModal}
           >
-            + New Vault
+            <span aria-hidden="true">+</span>
+            New Vault
           </button>
         </div>
-      </section>
+      </div>
 
-      <section className="vault-hub-toolbar" aria-label="Vault list controls">
-        <div className="vault-hub-count-group">
-          <span className="vault-hub-count">
-            {filteredVaults.length}{" "}
-            {filteredVaults.length === 1 ? "vault" : "vaults"}
-          </span>
-          {filteredVaults.length > 0 && (
-            <button
-              type="button"
-              className={`bulk-select-utility-btn ${
-                selectMode ? "is-active" : ""
-              }`}
-              onClick={() => {
-                if (selectMode) exitSelectMode();
-                else setSelectMode(true);
-              }}
-            >
-              {selectMode ? "Done" : "Select"}
-            </button>
-          )}
+      {activeVaults.length > 0 && filtersOpen && (
+        <div className="dashboard-filters">
+          <section
+            className="chapter-filter-panel"
+            id="vault-filter-panel"
+            aria-label="Filter and sort vaults"
+          >
+            <div className="chapter-filter-bar">
+              <label className="chapter-search-field">
+                Search
+                <input
+                  type="search"
+                  placeholder="Search vaults, country, or booking..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </label>
+              <label>
+                Link
+                <select
+                  value={linkFilter}
+                  onChange={(e) => setLinkFilter(e.target.value)}
+                >
+                  <option value="">All links</option>
+                  <option value="linked">Linked to hiplah</option>
+                  <option value="standalone">Standalone</option>
+                </select>
+              </label>
+              <label>
+                Sort
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                >
+                  <option value="upcoming">Upcoming first</option>
+                  <option value="updated">Recently updated</option>
+                  <option value="title">Title (A-Z)</option>
+                </select>
+              </label>
+            </div>
+          </section>
         </div>
-
-        <button
-          type="button"
-          className={`plan-secondary-button vault-filter-toggle ${
-            filtersOpen || filtersActive ? "is-active" : ""
-          }`}
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen((open) => !open)}
-        >
-          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
-        </button>
-      </section>
-
-      {filtersOpen && (
-        <section className="vault-filter-bar" aria-label="Filter vaults">
-          <input
-            type="search"
-            className="vault-filter-search"
-            placeholder="Search vaults, country, or next booking..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <select
-            className="vault-select"
-            aria-label="Filter by link status"
-            value={linkFilter}
-            onChange={(e) => setLinkFilter(e.target.value)}
-          >
-            <option value="">All links</option>
-            <option value="linked">Linked to hiplah</option>
-            <option value="standalone">Standalone</option>
-          </select>
-          <select
-            className="vault-select"
-            aria-label="Sort vaults"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-          >
-            <option value="upcoming">Upcoming first</option>
-            <option value="updated">Recently updated</option>
-            <option value="title">Title (A-Z)</option>
-          </select>
-          {filtersActive && (
-            <button
-              type="button"
-              className="plan-secondary-button"
-              onClick={() => {
-                setSearchQuery("");
-                setLinkFilter("");
-                setSortBy("upcoming");
-              }}
-            >
-              Reset
-            </button>
-          )}
-        </section>
       )}
 
       {filteredVaults.length === 0 ? (
-        <section className="plan-empty-card vault-empty-card">
+        <section className="vault-empty-panel">
           <h2>
             {activeVaults.length === 0
               ? "No booking vaults yet"
@@ -317,18 +329,9 @@ export default function VaultHub({
           </h2>
           <p>
             {activeVaults.length === 0
-              ? "Keep flight PNRs, hotel confirmations, local taxi addresses, and original ticket PDFs organized for your next trip or event."
+              ? "Store flight PNRs, hotel confirmations, local taxi addresses, and original ticket PDFs ready at the counter."
               : "Try clearing your search or filter selections."}
           </p>
-          {activeVaults.length === 0 && (
-            <button
-              type="button"
-              className="plan-primary-button"
-              onClick={openCreateModal}
-            >
-              + Create your first Vault
-            </button>
-          )}
         </section>
       ) : (
         <section className="vault-card-grid" aria-label="Your vaults">

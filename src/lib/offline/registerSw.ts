@@ -41,6 +41,7 @@ export async function clearPrivateSwCaches(): Promise<void> {
   await postMessageToSw({ type: "CLEAR_PRIVATE_CACHES" });
   if (typeof window !== "undefined" && "caches" in window) {
     try {
+      await window.caches.delete("hiplah-pages-v2");
       await window.caches.delete("hiplah-pages-v1");
     } catch {
       // Ignore direct cache API errors
@@ -52,7 +53,7 @@ export async function evictSwUrl(url: string): Promise<void> {
   await postMessageToSw({ type: "EVICT_URL", url });
   if (typeof window !== "undefined" && "caches" in window) {
     try {
-      const cache = await window.caches.open("hiplah-pages-v1");
+      const cache = await window.caches.open("hiplah-pages-v2");
       const parsed = new URL(url, window.location.origin);
       await cache.delete(parsed.pathname);
       await cache.delete(parsed.href);

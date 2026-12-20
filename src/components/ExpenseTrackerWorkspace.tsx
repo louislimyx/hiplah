@@ -9,9 +9,6 @@ import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
-import SaveOfflineControl, {
-  type LinkedOfflineTarget,
-} from "@/components/SaveOfflineControl";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import {
   calculateSettlementSplits,
@@ -21,10 +18,6 @@ import {
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
 import { useFinanceOffline } from "@/lib/offline/useFinanceOffline";
-import {
-  savePlanOfflineById,
-  saveVaultOfflineById,
-} from "@/lib/offline/tripOffline";
 import { fetchLiveFxRates } from "@/lib/financeClientRates";
 import {
   loadExpenseEntryModal,
@@ -161,12 +154,9 @@ export default function ExpenseTrackerWorkspace({
   const {
     online,
     savedAt: offlineSavedAt,
-    savingOffline,
     outboxItems,
     syncingOutbox,
     mergedView,
-    handleSaveOffline,
-    handleRemoveOffline,
     queueOfflineExpense,
     discardPendingItem,
     syncNow,
@@ -190,22 +180,6 @@ export default function ExpenseTrackerWorkspace({
     () => mergedView?.pendingIds ?? new Set<string>(),
     [mergedView?.pendingIds],
   );
-
-  const linkedOfflineTargets = useMemo<LinkedOfflineTarget[]>(() => {
-    const targets: LinkedOfflineTarget[] = [];
-    if (detail.linked_plan) {
-      const planId = detail.linked_plan.id;
-      targets.push({ label: "Plan", onSave: () => savePlanOfflineById(planId) });
-    }
-    if (linkedVault) {
-      const vaultId = linkedVault.id;
-      targets.push({
-        label: "Vault",
-        onSave: () => saveVaultOfflineById(vaultId),
-      });
-    }
-    return targets;
-  }, [detail.linked_plan, linkedVault]);
 
   const memberNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -845,14 +819,6 @@ export default function ExpenseTrackerWorkspace({
           </div>
 
           <div className="finance-hero-actions">
-            <SaveOfflineControl
-              savedAt={offlineSavedAt}
-              online={online}
-              saving={savingOffline}
-              onSave={handleSaveOffline}
-              onRemove={handleRemoveOffline}
-              linkedTargets={linkedOfflineTargets}
-            />
             <button
               type="button"
               className={`finance-secondary-btn ${fxModalOpen ? "is-active" : ""}`}
