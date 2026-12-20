@@ -95,7 +95,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 - **Editorial Calendar View (`ChaptersCalendarModal`):** Lazy-loaded monthly timeline assigning non-overlapping tracks using hiplah's 6-color editorial palette (`Warm Sand`, `Terracotta Clay`, `Slate Blue`, `Sage Moss`, `Dusty Plum`, `Antique Ochre`).
 - **Branded QR Share Cards (`ShareQrModal`):** Client-side `1080x1320` warm-paper PNG QR card generator supporting Web Share API file sharing or PNG download (ideal for wedding table cards, event signage, or instant phone scans).
 - **Public Creator Bookshelf (`/u/[username]`):** Optional public profile unlocked once a creator sets a `@username` in `/dashboard/profile`. Displays avatar, bio, and only chapters explicitly set to `On Profile`.
-- **Interactive Sample Chapter (`/demo`):** Public unauthenticated demo showcasing the widescreen viewer and cinema mode before signup.
+- **Interactive Multi-Pillar Samples (`/demo`, `/demo?view=book`, `/demo/plan`, `/demo/finance`, `/demo/vault`):** Public, strictly read-only, zero-login previews backed by curated static demo data (`src/lib/demoSamples.ts`) with a shared `DemoPreviewBar` switcher across Chapters Gallery, Book Mode, Plan, Expense Tracker + FX, and Vault (PNR copy, Show to Driver taxi card, and Ticket viewer), surfaced directly from `/` and `/about`.
 
 #### Chapter Builder & Resilient Upload Pipeline (`/dashboard/chapters/[id]`)
 - **Hierarchy:** Top-level chapters with up to 30 ordered subchapters (organized by day, city, or event segment), each with drag/reorder support and independent titles/dates.

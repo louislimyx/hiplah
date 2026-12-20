@@ -21,6 +21,7 @@ export type QuickCurrencyConverterProps = {
   initialForeignCurrency?: string | null;
   customRates?: Record<string, number>;
   compact?: boolean;
+  demoRates?: FxRatesResponse;
   onBaseCurrencyChange?: (code: string) => void;
   onUseInExpense?: (payload: {
     amount: string;
@@ -41,6 +42,7 @@ export default function QuickCurrencyConverter({
   initialForeignCurrency,
   customRates,
   compact = false,
+  demoRates,
   onBaseCurrencyChange,
   onUseInExpense,
   onForeignCurrencyChange,
@@ -48,7 +50,7 @@ export default function QuickCurrencyConverter({
   const [foreignCurrency, setForeignCurrency] = useState<string>(() => {
     const candidate =
       initialForeignCurrency ||
-      readStoredQuickForeignCurrency(null) ||
+      (!demoRates ? readStoredQuickForeignCurrency(null) : null) ||
       defaultForeignFor(baseCurrency);
     return candidate === baseCurrency ? defaultForeignFor(baseCurrency) : candidate;
   });
@@ -57,19 +59,23 @@ export default function QuickCurrencyConverter({
   const [customRateInput, setCustomRateInput] = useState("");
   const [showCustomRate, setShowCustomRate] = useState(false);
   const [ratesData, setRatesData] = useState<FxRatesResponse | null>(() =>
-    readCachedFxRates(),
+    demoRates ?? readCachedFxRates(),
   );
-  const [loadingRates, setLoadingRates] = useState(() => readCachedFxRates() === null);
+  const [loadingRates, setLoadingRates] = useState(
+    () => !demoRates && readCachedFxRates() === null,
+  );
   const [offlineFallback, setOfflineFallback] = useState(false);
   const online = useOnlineStatus();
 
   useEffect(() => {
+    if (demoRates) return;
     if (online) {
       void flushPendingCurrencyPreferences();
     }
-  }, [online]);
+  }, [demoRates, online]);
 
   useEffect(() => {
+    if (demoRates) return;
     let active = true;
     fetchLiveFxRates(false)
       .then(({ data, fromCache }) => {
@@ -83,7 +89,7 @@ export default function QuickCurrencyConverter({
     return () => {
       active = false;
     };
-  }, []);
+  }, [demoRates]);
 
   const fromCurrency = swapped ? baseCurrency : foreignCurrency;
   const toCurrency = swapped ? foreignCurrency : baseCurrency;
@@ -139,7 +145,9 @@ export default function QuickCurrencyConverter({
     setForeignCurrency(nextCode);
     setCustomRateInput("");
     onForeignCurrencyChange?.(nextCode);
-    void saveCurrencyPreferences({ quick_converter_currency: nextCode });
+    if (!demoRates) {
+      void saveCurrencyPreferences({ quick_converter_currency: nextCode });
+    }
   }
 
   function handleBaseChange(nextCode: string) {
@@ -149,7 +157,9 @@ export default function QuickCurrencyConverter({
         baseCurrency !== nextCode ? baseCurrency : defaultForeignFor(nextCode);
       setForeignCurrency(nextForeign);
       onForeignCurrencyChange?.(nextForeign);
-      void saveCurrencyPreferences({ quick_converter_currency: nextForeign });
+      if (!demoRates) {
+        void saveCurrencyPreferences({ quick_converter_currency: nextForeign });
+      }
     }
     setCustomRateInput("");
     onBaseCurrencyChange(nextCode);
@@ -332,19 +342,21 @@ export default function QuickCurrencyConverter({
         <div className="finance-fx-meta-actions">
           <button
             type="button"
-            className="finance-text-btn"
+            className={`finance-fx-utility-btn ${showCustomRate ? "is-active" : ""}`}
             onClick={() => setShowCustomRate((v) => !v)}
           >
             {showCustomRate ? "Hide custom rate" : "Custom rate"}
           </button>
-          <button
-            type="button"
-            className="finance-text-btn"
-            disabled={loadingRates}
-            onClick={handleRefreshRates}
-          >
-            {loadingRates ? "Refreshing..." : "Refresh"}
-          </button>
+          {!demoRates && (
+            <button
+              type="button"
+              className="finance-fx-utility-btn"
+              disabled={loadingRates}
+              onClick={handleRefreshRates}
+            >
+              {loadingRates ? "Refreshing..." : "Refresh"}
+            </button>
+          )}
           {onUseInExpense && (
             <button
               type="button"

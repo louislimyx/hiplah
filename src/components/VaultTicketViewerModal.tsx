@@ -20,12 +20,14 @@ export default function VaultTicketViewerModal({
   initialAttachmentId,
   attachmentBaseUrl = "/api/vault/attachments",
   offlineScopeKey,
+  resolveAttachmentUrl,
   onClose,
 }: {
   booking: VaultBooking | null;
   initialAttachmentId?: string | null;
   attachmentBaseUrl?: string;
   offlineScopeKey?: string;
+  resolveAttachmentUrl?: (att: VaultAttachment) => string | null;
   onClose: () => void;
 }) {
   const online = useOnlineStatus();
@@ -104,9 +106,10 @@ export default function VaultTicketViewerModal({
 
   if (!booking || !activeAttachment) return null;
 
+  const resolvedStaticUrl = resolveAttachmentUrl?.(activeAttachment) ?? null;
   const networkUrl = `${attachmentBaseUrl}/${activeAttachment.id}/file`;
-  const fileUrl = blobObjectUrl ?? networkUrl;
-  const downloadUrl = blobObjectUrl ?? `${networkUrl}?download=1`;
+  const fileUrl = resolvedStaticUrl ?? blobObjectUrl ?? networkUrl;
+  const downloadUrl = resolvedStaticUrl ?? blobObjectUrl ?? `${networkUrl}?download=1`;
   const isPdf = activeAttachment.mime_type === "application/pdf";
 
   async function handleCopyCode() {

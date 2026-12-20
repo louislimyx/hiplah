@@ -513,7 +513,7 @@ function OfflinePacksHub({
         />
       </section>
 
-      <div className="dashboard-title-row plan-hub-title-row">
+      <div className="dashboard-title-row plan-hub-title-row offline-hub-title-row">
         <section className="dashboard-title">
           <h1>Offline Packs</h1>
           <div className="dashboard-count-row">
@@ -557,16 +557,17 @@ function OfflinePacksHub({
               const pendingCount = pack.trackerId
                 ? pendingByTracker.get(pack.trackerId) ?? 0
                 : 0;
+              const bookingCount = pack.summary.vaultBookings ?? 0;
+              const fileCount = pack.summary.vaultFiles ?? 0;
+              const dayCount = pack.summary.planDays ?? 0;
               const moduleLabels = [
                 pack.planId
-                  ? `Plan · ${pack.summary.planDays ?? 0} ${
-                      pack.summary.planDays === 1 ? "day" : "days"
-                    }`
+                  ? `Plan · ${dayCount} ${dayCount === 1 ? "day" : "days"}`
                   : null,
                 pack.vaultId
-                  ? `Vault · ${pack.summary.vaultBookings ?? 0} bookings · ${
-                      pack.summary.vaultFiles ?? 0
-                    } files`
+                  ? `Vault · ${bookingCount} ${
+                      bookingCount === 1 ? "booking" : "bookings"
+                    } · ${fileCount} ${fileCount === 1 ? "file" : "files"}`
                   : null,
                 pack.trackerId
                   ? `Finance · ${pack.summary.financeCurrency ?? "USD"}`
@@ -608,7 +609,7 @@ function OfflinePacksHub({
                       : ""}
                   </p>
 
-                  <div className="offline-pack-actions">
+                  <div className="offline-pack-actions-stack">
                     <button
                       type="button"
                       className="plan-primary-button offline-pack-open-btn"
@@ -616,47 +617,57 @@ function OfflinePacksHub({
                     >
                       Open Offline View
                     </button>
-                    <button
-                      type="button"
-                      className="plan-secondary-button offline-pack-btn"
-                      onClick={() => void handleCopyOfflineLink(pack.packId)}
-                    >
-                      {copiedPackId === pack.packId
-                        ? "Copied ✓"
-                        : "Copy offline link"}
-                    </button>
+
                     {online && pendingCount > 0 && pack.trackerId && (
                       <button
                         type="button"
-                        className="plan-secondary-button offline-pack-btn"
+                        className="plan-secondary-button offline-pack-sync-btn"
                         disabled={syncingTrackerId === pack.trackerId}
                         onClick={() =>
                           void handleSyncPackExpenses(pack.trackerId!)
                         }
                       >
                         {syncingTrackerId === pack.trackerId
-                          ? "Syncing..."
-                          : `Sync ${pendingCount}`}
+                          ? "Syncing expenses..."
+                          : `Sync ${pendingCount} ${
+                              pendingCount === 1 ? "expense" : "expenses"
+                            }`}
                       </button>
                     )}
-                    {online && (
+
+                    <div
+                      className={`offline-pack-utility-row ${
+                        online ? "is-three-col" : "is-two-col"
+                      }`}
+                    >
                       <button
                         type="button"
-                        className="plan-secondary-button offline-pack-btn"
-                        disabled={Boolean(busyPackId)}
-                        onClick={() => void handleDownload(pack)}
+                        className="offline-pack-utility-btn"
+                        onClick={() => void handleCopyOfflineLink(pack.packId)}
                       >
-                        {isBusy ? progressLabel || "Updating..." : "Update"}
+                        {copiedPackId === pack.packId
+                          ? "Copied ✓"
+                          : "Copy link"}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      className="plan-secondary-button offline-pack-btn vault-danger-text"
-                      disabled={Boolean(busyPackId)}
-                      onClick={() => void handleRemove(pack)}
-                    >
-                      Remove
-                    </button>
+                      {online && (
+                        <button
+                          type="button"
+                          className="offline-pack-utility-btn"
+                          disabled={Boolean(busyPackId)}
+                          onClick={() => void handleDownload(pack)}
+                        >
+                          {isBusy ? progressLabel || "Updating..." : "Update"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="offline-pack-utility-btn offline-pack-remove-btn"
+                        disabled={Boolean(busyPackId)}
+                        onClick={() => void handleRemove(pack)}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
 
                   {packErrors[pack.packId] && (
@@ -754,7 +765,7 @@ function OfflinePacksHub({
                       ))}
                     </div>
 
-                    <div className="offline-pack-actions">
+                    <div className="offline-pack-actions-stack">
                       <button
                         type="button"
                         className="plan-primary-button offline-pack-open-btn"

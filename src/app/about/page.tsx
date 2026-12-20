@@ -13,7 +13,7 @@ import {
 export const metadata: Metadata = {
   title: "About",
   description:
-    "A quieter home for ad-free photo chapters and simple planning tools for trips, celebrations, and milestones.",
+    "A quieter home for ad-free photo chapters, itineraries, private booking vaults, multi-currency expense tracking, and offline trip packs.",
 };
 
 export default function AboutPage() {
@@ -40,10 +40,11 @@ export default function AboutPage() {
         </div>
 
         <div className="terms-intro">
-          hiplah brings together ad-free, widescreen-first photo chapters and
-          lightweight planning tools for trips, celebrations, and milestones.
-          No app downloads, no guest accounts, and no crushed chat-app
-          compression.
+          hiplah brings together ad-free, widescreen-first photo chapters,
+          continuous Book Mode monographs, multi-day itineraries, private
+          booking vaults, multi-currency expense tracking, and offline trip
+          packs for trips, celebrations, and milestones. No app-store clutter,
+          no guest accounts, and no crushed chat-app compression.
         </div>
 
         <div className="terms-list about-list">
@@ -51,23 +52,50 @@ export default function AboutPage() {
             <h2>Why we built it</h2>
             <p>
               Most photos either end up buried in chat threads that strip away
-              quality or in cluttered cloud folders. The plans behind those
-              moments often end up scattered across clunky spreadsheets and
-              group chats.
+              quality or in cluttered cloud folders. Meanwhile, the logistics
+              behind those moments end up scattered across spreadsheets, group
+              chats, PDF attachments, and currency apps that fail the moment you
+              lose signal.
             </p>
             <p>
-              hiplah connects both halves cleanly. Map out days and stops in{" "}
-              <strong>hiplah Plan</strong>, optionally collaborate with friends
-              through a private link and PIN, then turn those days straight into{" "}
-              <strong>hiplah Chapters</strong> and subchapters so your photos
-              have an organized home from day one. Chapters stay front and
-              center, with full-resolution photos, short captions, and
-              zero-login guest margin notes.
+              hiplah brings the entire arc together into one calm, ad-free place
+              without forcing sign-ups on friends and family.{" "}
+              <strong>hiplah Chapters</strong> stays at the heart of the
+              experience: full-resolution widescreen galleries, mobile
+              Rotate-to-Cinema, continuous vertical Book Mode, optional HD or
+              ZIP downloads, and zero-login guest reactions and margin notes.
             </p>
             <p>
-              <strong>hiplah Finance</strong> is on the way for simple group
-              expense splitting and exchange rates.
+              Around Chapters, three optional companion tools handle the rest of
+              the journey cleanly: <strong>hiplah Plan</strong> maps out days,
+              stays, and transport; <strong>hiplah Vault</strong> keeps private
+              confirmations, PNR codes, local-language taxi cards, and original
+              ticket PDFs one tap away (with zero email OAuth and complete
+              isolation from public Chapters); and{" "}
+              <strong>hiplah Finance</strong> provides a multi-currency Expense
+              Tracker with live FX rates, group splits, and simplified
+              settlements.
             </p>
+            <p>
+              Before boarding, <strong>Offline Packs</strong> lets you download
+              a linked trip&apos;s Plan, Vault tickets, Expense Tracker, and FX
+              converter directly to your phone so everything opens reliably in
+              airplane mode.
+            </p>
+          </section>
+
+          <section>
+            <h2>Explore Live Samples</h2>
+            <p>
+              Try every part of the suite right away with no account required:
+            </p>
+            <div className="about-sample-pills">
+              <Link href="/demo">Sample Chapter (Gallery)</Link>
+              <Link href="/demo?view=book">Sample Book Mode</Link>
+              <Link href="/demo/plan">Sample Plan</Link>
+              <Link href="/demo/finance">Sample Expense Tracker</Link>
+              <Link href="/demo/vault">Sample Vault</Link>
+            </div>
           </section>
 
           <section>
@@ -76,9 +104,10 @@ export default function AboutPage() {
               <div>
                 <dt>Supported Uploads</dt>
                 <dd>
-                  JPEG (.jpg, .jpeg), PNG (.png), WebP (.webp), and iPhone
-                  HEIC / HEIF (.heic, .heif). HEIC and HEIF files are
-                  automatically converted in-browser before upload.
+                  Chapters: JPEG (.jpg, .jpeg), PNG (.png), WebP (.webp), and
+                  iPhone HEIC / HEIF (.heic, .heif), converted in-browser before
+                  upload. Vault attachments: PDF, JPEG, PNG, WebP, and HEIC up
+                  to 10 MB per file.
                 </dd>
               </div>
               <div>
@@ -91,20 +120,19 @@ export default function AboutPage() {
                   Three-tier processing creates fast thumbnails, crisp
                   widescreen display views, and full HD originals available for
                   single-photo download or one-click bulk ZIP download.
-                  Subchapter photos are organized into matching ZIP folders,
-                  and chapter owners can control who sees download buttons.
+                  Subchapter photos are organized into matching ZIP folders, and
+                  chapter owners can control who sees download buttons.
                 </dd>
               </div>
               <div>
-                <dt>Privacy &amp; EXIF</dt>
+                <dt>Privacy &amp; Security</dt>
                 <dd>
                   Thumbnails and widescreen display views have embedded file
                   metadata stripped during WebP processing, while original HD
                   files kept for download retain their original camera metadata
-                  (except HEIC / HEIF files converted before upload). Camera
-                  details including camera, lens, aperture, shutter speed, ISO,
-                  and GPS coordinates (when present) are preserved for optional
-                  EXIF display in chapters.
+                  (except HEIC / HEIF files converted before upload). Vault
+                  bookings and PDFs live in private storage, default to Personal
+                  (owner-only), and are never exposed on public Chapter links.
                 </dd>
               </div>
               <div>
@@ -114,8 +142,9 @@ export default function AboutPage() {
                   {MAX_SUBCHAPTERS_PER_CHAPTER} subchapters per chapter,{" "}
                   {MAX_PHOTOS_PER_CHAPTER} photos per chapter or subchapter,
                   files up to {formatBytes(MAX_FILE_SIZE_BYTES)}, and{" "}
-                  {formatBytes(MAX_STORAGE_BYTES_PER_USER)} total storage per
-                  creator during Friends Beta.
+                  {formatBytes(MAX_STORAGE_BYTES_PER_USER)} unified storage per
+                  creator during Friends Beta (shared across Chapters and Vault
+                  attachments).
                 </dd>
               </div>
             </dl>
@@ -123,8 +152,9 @@ export default function AboutPage() {
         </div>
 
         <nav className="about-footer-links" aria-label="About page links">
-          <Link href="/demo">View Sample Chapter</Link>
-          <Link href="/login">Start a Chapter</Link>
+          <Link href="/demo">Explore Samples</Link>
+          <Link href="/login">Get Started</Link>
+          <Link href="/install">Install on Mobile</Link>
           <Link href="/terms">Terms &amp; Conditions</Link>
         </nav>
       </main>
