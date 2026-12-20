@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { createSafeUuid } from "@/lib/offline/fetchUtils";
 import {
   calculateEqualSplits,
   calculateExactSplits,
@@ -71,10 +72,7 @@ const EXPENSE_ONLY_CATEGORIES = EXPENSE_CATEGORIES.filter(
 );
 
 function createClientTxId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return createSafeUuid();
 }
 
 export default function ExpenseEntryModal({

@@ -40,10 +40,16 @@ import {
   type FinanceOutboxItem,
   type TripPackRecord,
 } from "@/lib/offline/db";
+import {
+  OfflinePackStepError,
+  createSafeUuid,
+  fetchWithTimeout,
+} from "@/lib/offline/fetchUtils";
 import { syncFinanceOutboxForScope } from "@/lib/offline/financeSync";
 import { downloadTripPack, removeTripPack } from "@/lib/offline/packDownload";
 import {
   cacheOfflineUrls,
+  getOfflineEnvironmentDiagnostics,
   isIosSafariNonStandalone,
 } from "@/lib/offline/registerSw";
 import type { PlanDetail } from "@/lib/plan-types";
@@ -89,10 +95,84 @@ function formatDetailKey(key: string): string {
 }
 
 function createOfflineTxId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `offline-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return createSafeUuid();
+}
+
+interface PackDownloadErrorInfo {
+  step: string;
+  reason: string;
+  rawName: string;
+  rawMessage: string;
+}
+
+function OfflinePackErrorBox({
+  error,
+  disabled,
+  expanded,
+  onToggleDetails,
+  onRetry,
+}: {
+  error: PackDownloadErrorInfo;
+  disabled: boolean;
+  expanded: boolean;
+  onToggleDetails: () => void;
+  onRetry: () => void;
+}) {
+  const diag = expanded ? getOfflineEnvironmentDiagnostics() : null;
+
+  return (
+    <div className="offline-pack-error-box" role="alert">
+      <p className="offline-pack-error-msg">
+        Stopped at: {error.step} · {error.reason}
+      </p>
+      <div className="offline-pack-error-actions">
+        <button
+          type="button"
+          className="plan-secondary-button offline-pack-error-btn"
+          disabled={disabled}
+          onClick={onRetry}
+        >
+          Retry
+        </button>
+        <button
+          type="button"
+          className="offline-pack-details-toggle"
+          aria-expanded={expanded}
+          onClick={onToggleDetails}
+        >
+          {expanded ? "Hide details" : "Details"}
+        </button>
+      </div>
+      {expanded && diag && (
+        <dl className="offline-pack-error-details">
+          <div>
+            <dt>Service Worker</dt>
+            <dd>
+              {diag.serviceWorkerSupported
+                ? diag.serviceWorkerControlled
+                  ? "Active (controlled)"
+                  : "Supported (not yet controlling)"
+                : "Not supported"}
+            </dd>
+          </div>
+          <div>
+            <dt>IndexedDB</dt>
+            <dd>{diag.indexedDbSupported ? "Available" : "Unavailable"}</dd>
+          </div>
+          <div>
+            <dt>Network</dt>
+            <dd>{diag.online ? "Online" : "Offline"}</dd>
+          </div>
+          <div>
+            <dt>Raw error</dt>
+            <dd>
+              {error.rawName}: {error.rawMessage}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </div>
+  );
 }
 
 export default function OfflinePacksClient() {
@@ -180,7 +260,12 @@ function OfflinePacksHub({
     () => new Map(),
   );
   const [syncingTrackerId, setSyncingTrackerId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState("");
+  const [packErrors, setPackErrors] = useState<
+    Record<string, PackDownloadErrorInfo>
+  >({});
+  const [expandedErrorPackId, setExpandedErrorPackId] = useState<string | null>(
+    null,
+  );
 
   const refreshLocalState = useCallback(async () => {
     const [packs, outbox] = await Promise.all([
@@ -223,7 +308,11 @@ function OfflinePacksHub({
     queueMicrotask(() => {
       if (active) setLoadingAvailable(true);
     });
-    void fetch("/api/offline/packs", { credentials: "include" })
+    void fetchWithTimeout(
+      "/api/offline/packs",
+      { credentials: "include", cache: "no-store" },
+      20_000,
+    )
       .then(async (res) => {
         if (!active) return;
         if (res.status === 401) {
@@ -231,6 +320,10 @@ function OfflinePacksHub({
           return;
         }
         if (!res.ok) return;
+        const contentType = (
+          res.headers.get("content-type") || ""
+        ).toLowerCase();
+        if (!contentType.includes("application/json")) return;
         const payload = (await res.json()) as {
           packs?: AvailableOfflinePack[];
         };
@@ -261,14 +354,36 @@ function OfflinePacksHub({
     if (busyPackId || !online) return;
     setBusyPackId(pack.packId);
     setProgressLabel("Preparing pack...");
-    setActionError("");
+    setPackErrors((prev) => {
+      if (!prev[pack.packId]) return prev;
+      const next = { ...prev };
+      delete next[pack.packId];
+      return next;
+    });
+    if (expandedErrorPackId === pack.packId) {
+      setExpandedErrorPackId(null);
+    }
     try {
       await downloadTripPack(pack, (label) => setProgressLabel(label));
       await refreshLocalState();
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Unable to download offline pack.",
-      );
+      const stepErr =
+        err instanceof OfflinePackStepError
+          ? err
+          : new OfflinePackStepError(
+              "Downloading pack",
+              err,
+              "Unable to download offline pack.",
+            );
+      setPackErrors((prev) => ({
+        ...prev,
+        [pack.packId]: {
+          step: stepErr.step,
+          reason: stepErr.reason,
+          rawName: stepErr.rawName,
+          rawMessage: stepErr.rawMessage,
+        },
+      }));
     } finally {
       setBusyPackId(null);
       setProgressLabel("");
@@ -365,14 +480,6 @@ function OfflinePacksHub({
           </div>
         </section>
       </div>
-
-      {actionError && (
-        <div className="offline-container">
-          <p className="plan-error" role="alert">
-            {actionError}
-          </p>
-        </div>
-      )}
 
       <section className="offline-container" aria-label="Downloaded offline packs">
         <span className="vault-section-kicker">DOWNLOADED ON THIS DEVICE</span>
@@ -497,6 +604,20 @@ function OfflinePacksHub({
                     </button>
                   </div>
 
+                  {packErrors[pack.packId] && (
+                    <OfflinePackErrorBox
+                      error={packErrors[pack.packId]}
+                      disabled={Boolean(busyPackId) || !online}
+                      expanded={expandedErrorPackId === pack.packId}
+                      onToggleDetails={() =>
+                        setExpandedErrorPackId((cur) =>
+                          cur === pack.packId ? null : pack.packId,
+                        )
+                      }
+                      onRetry={() => void handleDownload(pack)}
+                    />
+                  )}
+
                   <p className="offline-pack-bookmark-tip">
                     Bookmark or save this link on this device to open straight
                     in airplane mode.
@@ -588,6 +709,20 @@ function OfflinePacksHub({
                           : "Download offline"}
                       </button>
                     </div>
+
+                    {packErrors[pack.packId] && (
+                      <OfflinePackErrorBox
+                        error={packErrors[pack.packId]}
+                        disabled={Boolean(busyPackId) || !online}
+                        expanded={expandedErrorPackId === pack.packId}
+                        onToggleDetails={() =>
+                          setExpandedErrorPackId((cur) =>
+                            cur === pack.packId ? null : pack.packId,
+                          )
+                        }
+                        onRetry={() => void handleDownload(pack)}
+                      />
+                    )}
                   </article>
                 );
               })}

@@ -119,8 +119,8 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
         savedAt: nowIso,
         payload: detail,
       });
-      await cacheOfflineUrls([companionRouteUrl]);
-      await requestPersistentStorage();
+      await cacheOfflineUrls([companionRouteUrl]).catch(() => false);
+      requestPersistentStorage();
       setOfflineSavedAt(nowIso);
     } finally {
       setSavingOffline(false);

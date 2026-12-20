@@ -17,6 +17,7 @@ import {
   formatMinorAmount,
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
+import { createSafeUuid } from "@/lib/offline/fetchUtils";
 import { useFinanceOffline } from "@/lib/offline/useFinanceOffline";
 import { fetchLiveFxRates } from "@/lib/financeClientRates";
 import {
@@ -51,10 +52,7 @@ export type ExpenseTrackerWorkspaceProps = {
 };
 
 function createSettlementTxId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return `settle-${Date.now()}`;
+  return createSafeUuid();
 }
 
 export default function ExpenseTrackerWorkspace({

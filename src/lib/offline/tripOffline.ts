@@ -6,11 +6,17 @@ import {
   listVaultBlobsForScope,
   putFinanceSnapshot,
   putPlanSnapshot,
-  putVaultBlob,
-  putVaultSnapshot,
+  putVaultBlobStrict,
+  putVaultSnapshotStrict,
   requestPersistentStorage,
   type OfflineMode,
 } from "@/lib/offline/db";
+import {
+  BINARY_FETCH_TIMEOUT_MS,
+  JSON_FETCH_TIMEOUT_MS,
+  fetchJsonWithTimeout,
+  fetchWithTimeout,
+} from "@/lib/offline/fetchUtils";
 import { cacheOfflineUrls, evictSwUrl } from "@/lib/offline/registerSw";
 import type { VaultBooking } from "@/lib/vault-types";
 
@@ -23,6 +29,7 @@ export async function saveVaultOffline(params: {
   payload: unknown;
   bookings: VaultBooking[];
   attachmentBaseUrl: string;
+  skipSwWarm?: boolean;
   onProgress?: (done: number, total: number) => void;
 }): Promise<{ attachmentCount: number; totalBytes: number; failedCount: number }> {
   const {
@@ -34,6 +41,7 @@ export async function saveVaultOffline(params: {
     payload,
     bookings,
     attachmentBaseUrl,
+    skipSwWarm = false,
     onProgress,
   } = params;
 
@@ -65,15 +73,19 @@ export async function saveVaultOffline(params: {
     }
 
     try {
-      const res = await fetch(`${attachmentBaseUrl}/${att.id}/file`, {
-        credentials: "include",
-        cache: "no-store",
-      });
+      const res = await fetchWithTimeout(
+        `${attachmentBaseUrl}/${att.id}/file`,
+        {
+          credentials: "include",
+          cache: "no-store",
+        },
+        BINARY_FETCH_TIMEOUT_MS,
+      );
       if (!res.ok) {
         failedCount += 1;
       } else {
         const blob = await res.blob();
-        const saved = await putVaultBlob({
+        await putVaultBlobStrict({
           blobKey: `${scopeKey}:${att.id}`,
           scopeKey,
           attachmentId: att.id,
@@ -83,11 +95,7 @@ export async function saveVaultOffline(params: {
           blob,
           savedAt: new Date().toISOString(),
         });
-        if (saved) {
-          totalBytes += blob.size || att.file_size_bytes;
-        } else {
-          failedCount += 1;
-        }
+        totalBytes += blob.size || att.file_size_bytes;
       }
     } catch {
       failedCount += 1;
@@ -99,7 +107,7 @@ export async function saveVaultOffline(params: {
   const finalBlobs = await listVaultBlobsForScope(scopeKey);
   const storedBytes = finalBlobs.reduce((sum, b) => sum + b.sizeBytes, 0);
 
-  await putVaultSnapshot({
+  await putVaultSnapshotStrict({
     scopeKey,
     vaultId,
     mode,
@@ -110,8 +118,10 @@ export async function saveVaultOffline(params: {
     totalBytes: storedBytes || totalBytes,
   });
 
-  await cacheOfflineUrls([routeUrl]);
-  await requestPersistentStorage();
+  if (!skipSwWarm) {
+    await cacheOfflineUrls([routeUrl]).catch(() => false);
+  }
+  requestPersistentStorage();
 
   return {
     attachmentCount: finalBlobs.length,
@@ -127,9 +137,11 @@ export async function removeVaultOffline(scopeKey: string, routeUrl: string) {
 
 export async function savePlanOfflineById(planId: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/plans/${planId}`, { credentials: "include" });
-    if (!res.ok) return false;
-    const payload = (await res.json()) as { plan?: { title?: string } };
+    const payload = await fetchJsonWithTimeout<{ plan?: { title?: string } }>(
+      `/api/plans/${planId}`,
+      { credentials: "include", cache: "no-store" },
+      JSON_FETCH_TIMEOUT_MS,
+    );
     if (!payload.plan) return false;
     await putPlanSnapshot({
       scopeKey: `owner:${planId}`,
@@ -139,8 +151,8 @@ export async function savePlanOfflineById(planId: string): Promise<boolean> {
       savedAt: new Date().toISOString(),
       payload,
     });
-    await cacheOfflineUrls([`/dashboard/plans/${planId}`]);
-    await requestPersistentStorage();
+    await cacheOfflineUrls([`/dashboard/plans/${planId}`]).catch(() => false);
+    requestPersistentStorage();
     return true;
   } catch {
     return false;
@@ -151,11 +163,11 @@ export async function saveFinanceOfflineById(
   trackerId: string,
 ): Promise<boolean> {
   try {
-    const res = await fetch(`/api/finance/${trackerId}`, {
-      credentials: "include",
-    });
-    if (!res.ok) return false;
-    const payload = (await res.json()) as { tracker?: { title?: string } };
+    const payload = await fetchJsonWithTimeout<{ tracker?: { title?: string } }>(
+      `/api/finance/${trackerId}`,
+      { credentials: "include", cache: "no-store" },
+      JSON_FETCH_TIMEOUT_MS,
+    );
     if (!payload.tracker) return false;
     await putFinanceSnapshot({
       scopeKey: `owner:${trackerId}`,
@@ -165,8 +177,11 @@ export async function saveFinanceOfflineById(
       savedAt: new Date().toISOString(),
       payload,
     });
-    await cacheOfflineUrls([`/dashboard/finance/${trackerId}`, "/dashboard/finance"]);
-    await requestPersistentStorage();
+    await cacheOfflineUrls([
+      `/dashboard/finance/${trackerId}`,
+      "/dashboard/finance",
+    ]).catch(() => false);
+    requestPersistentStorage();
     return true;
   } catch {
     return false;
@@ -175,13 +190,15 @@ export async function saveFinanceOfflineById(
 
 export async function saveVaultOfflineById(vaultId: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/vault/${vaultId}`, { credentials: "include" });
-    if (!res.ok) return false;
-    const payload = (await res.json()) as {
+    const payload = await fetchJsonWithTimeout<{
       id?: string;
       title?: string;
       bookings?: VaultBooking[];
-    };
+    }>(
+      `/api/vault/${vaultId}`,
+      { credentials: "include", cache: "no-store" },
+      JSON_FETCH_TIMEOUT_MS,
+    );
     if (!payload.id) return false;
     await saveVaultOffline({
       scopeKey: `owner:${vaultId}`,

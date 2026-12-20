@@ -6,12 +6,17 @@ import {
   deletePlanSnapshot,
   deleteTripPack,
   deleteVaultSnapshotAndBlobs,
-  putFinanceSnapshot,
-  putPlanSnapshot,
-  putTripPack,
+  putFinanceSnapshotStrict,
+  putPlanSnapshotStrict,
+  putTripPackStrict,
   requestPersistentStorage,
   type TripPackRecord,
 } from "@/lib/offline/db";
+import {
+  JSON_FETCH_TIMEOUT_MS,
+  OfflinePackStepError,
+  fetchJsonWithTimeout,
+} from "@/lib/offline/fetchUtils";
 import { cacheOfflineUrls } from "@/lib/offline/registerSw";
 import { saveVaultOffline } from "@/lib/offline/tripOffline";
 import type { VaultDetail } from "@/lib/vault-types";
@@ -27,23 +32,33 @@ export async function downloadTripPack(
   let vaultFilesCount = pack.summary.vaultFiles;
   let financeCurrency = pack.summary.financeCurrency;
 
+  // Fire-and-forget persistent storage hint (never await in download path)
+  requestPersistentStorage();
+
   // 1. Download linked Plan snapshot
   if (pack.planId) {
     onProgress?.("Downloading itinerary...");
-    const res = await fetch(`/api/plans/${pack.planId}`, {
-      credentials: "include",
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const payload = (await res.json()) as {
+    let payload: { plan?: { title?: string }; days?: unknown[] };
+    try {
+      payload = await fetchJsonWithTimeout<{
         plan?: { title?: string };
         days?: unknown[];
-      };
-      if (payload.plan) {
-        planDaysCount = Array.isArray(payload.days)
-          ? payload.days.length
-          : planDaysCount;
-        await putPlanSnapshot({
+      }>(
+        `/api/plans/${pack.planId}`,
+        { credentials: "include", cache: "no-store" },
+        JSON_FETCH_TIMEOUT_MS,
+      );
+    } catch (err) {
+      throw new OfflinePackStepError("Downloading itinerary", err);
+    }
+
+    if (payload.plan) {
+      planDaysCount = Array.isArray(payload.days)
+        ? payload.days.length
+        : planDaysCount;
+      onProgress?.("Saving itinerary to device...");
+      try {
+        await putPlanSnapshotStrict({
           scopeKey: `owner:${pack.planId}`,
           planId: pack.planId,
           mode: "owner",
@@ -51,6 +66,8 @@ export async function downloadTripPack(
           savedAt: new Date().toISOString(),
           payload,
         });
+      } catch (err) {
+        throw new OfflinePackStepError("Saving itinerary to device", err);
       }
     }
   }
@@ -58,14 +75,20 @@ export async function downloadTripPack(
   // 2. Download linked Vault snapshot + all attachment Blobs
   if (pack.vaultId) {
     onProgress?.("Downloading bookings...");
-    const res = await fetch(`/api/vault/${pack.vaultId}`, {
-      credentials: "include",
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const detail = (await res.json()) as VaultDetail;
-      if (detail?.id) {
-        vaultBookingsCount = detail.bookings.length;
+    let detail: VaultDetail;
+    try {
+      detail = await fetchJsonWithTimeout<VaultDetail>(
+        `/api/vault/${pack.vaultId}`,
+        { credentials: "include", cache: "no-store" },
+        JSON_FETCH_TIMEOUT_MS,
+      );
+    } catch (err) {
+      throw new OfflinePackStepError("Downloading bookings", err);
+    }
+
+    if (detail?.id) {
+      vaultBookingsCount = detail.bookings.length;
+      try {
         const result = await saveVaultOffline({
           scopeKey: `owner:${pack.vaultId}`,
           vaultId: pack.vaultId,
@@ -75,16 +98,19 @@ export async function downloadTripPack(
           payload: detail,
           bookings: detail.bookings,
           attachmentBaseUrl: "/api/vault/attachments",
+          skipSwWarm: true,
           onProgress: (done, total) => {
             onProgress?.(
               total > 0
                 ? `Downloading ${done}/${total} files...`
-                : "Saving bookings...",
+                : "Saving bookings to device...",
             );
           },
         });
         vaultFilesCount = result.attachmentCount;
         totalBytes += result.totalBytes;
+      } catch (err) {
+        throw new OfflinePackStepError("Saving bookings to device", err);
       }
     }
   }
@@ -92,17 +118,26 @@ export async function downloadTripPack(
   // 3. Download linked Expense Tracker snapshot
   if (pack.trackerId) {
     onProgress?.("Downloading expenses...");
-    const res = await fetch(`/api/finance/${pack.trackerId}`, {
-      credentials: "include",
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const payload = (await res.json()) as {
+    let payload: {
+      tracker?: { title?: string; base_currency?: string };
+    };
+    try {
+      payload = await fetchJsonWithTimeout<{
         tracker?: { title?: string; base_currency?: string };
-      };
-      if (payload.tracker) {
-        financeCurrency = payload.tracker.base_currency ?? financeCurrency;
-        await putFinanceSnapshot({
+      }>(
+        `/api/finance/${pack.trackerId}`,
+        { credentials: "include", cache: "no-store" },
+        JSON_FETCH_TIMEOUT_MS,
+      );
+    } catch (err) {
+      throw new OfflinePackStepError("Downloading expenses", err);
+    }
+
+    if (payload.tracker) {
+      financeCurrency = payload.tracker.base_currency ?? financeCurrency;
+      onProgress?.("Saving expenses to device...");
+      try {
+        await putFinanceSnapshotStrict({
           scopeKey: `owner:${pack.trackerId}`,
           trackerId: pack.trackerId,
           mode: "owner",
@@ -110,15 +145,16 @@ export async function downloadTripPack(
           savedAt: new Date().toISOString(),
           payload,
         });
+      } catch (err) {
+        throw new OfflinePackStepError("Saving expenses to device", err);
       }
     }
   }
 
-  // 4. Refresh FX rates cache & warm /offline + pdf.worker.min.mjs
+  // 4. Refresh FX rates cache (best-effort, bounded) & warm /offline + pdf.worker.min.mjs (best-effort, 3s bounded)
   onProgress?.("Updating FX rates...");
-  await fetchLiveFxRates(false);
-  await cacheOfflineUrls(["/offline", "/pdf.worker.min.mjs"]);
-  await requestPersistentStorage();
+  await fetchLiveFxRates(false).catch(() => null);
+  await cacheOfflineUrls(["/offline", "/pdf.worker.min.mjs"]).catch(() => false);
 
   const savedRecord: TripPackRecord = {
     packId: pack.packId,
@@ -142,7 +178,13 @@ export async function downloadTripPack(
     totalBytes,
   };
 
-  await putTripPack(savedRecord);
+  onProgress?.("Saving pack to device...");
+  try {
+    await putTripPackStrict(savedRecord);
+  } catch (err) {
+    throw new OfflinePackStepError("Saving pack to device", err);
+  }
+
   return savedRecord;
 }
 

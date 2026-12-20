@@ -1,8 +1,37 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  BINARY_FETCH_TIMEOUT_MS,
+  fetchWithTimeout,
+} from "@/lib/offline/fetchUtils";
 
 type PdfRenderStatus = "loading" | "ready" | "error";
+
+/**
+ * Polyfill Promise.withResolvers for older Android Chrome (< 119) / WebViews
+ * before loading PDF.js legacy build.
+ */
+function ensurePromiseWithResolvers(): void {
+  const PromiseCtor = Promise as typeof Promise & {
+    withResolvers?: <T>() => {
+      promise: Promise<T>;
+      resolve: (value: T | PromiseLike<T>) => void;
+      reject: (reason?: unknown) => void;
+    };
+  };
+  if (typeof PromiseCtor.withResolvers !== "function") {
+    PromiseCtor.withResolvers = function withResolvers<T>() {
+      let resolve!: (value: T | PromiseLike<T>) => void;
+      let reject!: (reason?: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+  }
+}
 
 export default function VaultPdfCanvasViewer({
   blob,
@@ -34,17 +63,22 @@ export default function VaultPdfCanvasViewer({
       setPageCount(0);
 
       try {
-        const pdfjsLib = await import("pdfjs-dist");
+        ensurePromiseWithResolvers();
+        const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
         let data: ArrayBuffer;
         if (blob) {
           data = await blob.arrayBuffer();
         } else {
-          const response = await fetch(fileUrl, {
-            credentials: "same-origin",
-            cache: "no-store",
-          });
+          const response = await fetchWithTimeout(
+            fileUrl,
+            {
+              credentials: "same-origin",
+              cache: "no-store",
+            },
+            BINARY_FETCH_TIMEOUT_MS,
+          );
           if (!response.ok) {
             throw new Error("Unable to load PDF file.");
           }

@@ -1,50 +1,78 @@
 "use client";
 
+const SW_OP_TIMEOUT_MS = 3_000;
+
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null;
+
+function raceTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const timer = window.setTimeout(() => resolve(fallback), ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      () => {
+        window.clearTimeout(timer);
+        resolve(fallback);
+      },
+    );
+  });
+}
 
 export function registerOfflineServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
     return Promise.resolve(null);
   }
   if (!swRegistrationPromise) {
-    swRegistrationPromise = navigator.serviceWorker
+    const reg = navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .catch(() => null);
+    swRegistrationPromise = raceTimeout(reg, SW_OP_TIMEOUT_MS, null);
   }
   return swRegistrationPromise;
 }
 
-async function postMessageToSw(message: Record<string, unknown>): Promise<void> {
-  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+async function postMessageToSw(message: Record<string, unknown>): Promise<boolean> {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return false;
+  }
   try {
-    const registration = await registerOfflineServiceWorker();
+    const registration = await raceTimeout(
+      registerOfflineServiceWorker(),
+      SW_OP_TIMEOUT_MS,
+      null,
+    );
     const target =
-      navigator.serviceWorker.controller ??
-      registration?.active ??
-      registration?.waiting ??
-      registration?.installing;
+      navigator.serviceWorker.controller ||
+      (registration && registration.active) ||
+      (registration && registration.waiting) ||
+      (registration && registration.installing) ||
+      null;
     if (target) {
       target.postMessage(message);
+      return true;
     }
   } catch {
-    // Ignore SW messaging failures
+    // Best-effort only; never block downloads
   }
+  return false;
 }
 
-export async function cacheOfflineUrls(urls: string[]): Promise<void> {
-  if (urls.length === 0) return;
-  await postMessageToSw({ type: "CACHE_URLS", urls });
+export async function cacheOfflineUrls(urls: string[]): Promise<boolean> {
+  if (urls.length === 0) return false;
+  return postMessageToSw({ type: "CACHE_URLS", urls });
 }
 
 export async function clearPrivateSwCaches(): Promise<void> {
   await postMessageToSw({ type: "CLEAR_PRIVATE_CACHES" });
   if (typeof window !== "undefined" && "caches" in window) {
     try {
-      await window.caches.delete("hiplah-pages-v2");
-      await window.caches.delete("hiplah-pages-v1");
+      await raceTimeout(window.caches.delete("hiplah-pages-v2"), SW_OP_TIMEOUT_MS, false);
+      await raceTimeout(window.caches.delete("hiplah-pages-v1"), SW_OP_TIMEOUT_MS, false);
     } catch {
-      // Ignore direct cache API errors
+      // ignore
     }
   }
 }
@@ -53,12 +81,18 @@ export async function evictSwUrl(url: string): Promise<void> {
   await postMessageToSw({ type: "EVICT_URL", url });
   if (typeof window !== "undefined" && "caches" in window) {
     try {
-      const cache = await window.caches.open("hiplah-pages-v2");
-      const parsed = new URL(url, window.location.origin);
-      await cache.delete(parsed.pathname);
-      await cache.delete(parsed.href);
+      const cache = await raceTimeout(
+        window.caches.open("hiplah-pages-v2"),
+        SW_OP_TIMEOUT_MS,
+        null,
+      );
+      if (cache) {
+        const parsed = new URL(url, window.location.origin);
+        await cache.delete(parsed.pathname);
+        await cache.delete(parsed.href);
+      }
     } catch {
-      // Ignore direct cache API errors
+      // ignore
     }
   }
 }
@@ -70,8 +104,32 @@ export function isIosSafariNonStandalone(): boolean {
   const ua = navigator.userAgent;
   const isIos = /iPhone|iPad|iPod/i.test(ua);
   if (!isIos) return false;
+  const nav = navigator as Navigator & { standalone?: boolean };
   const isStandalone =
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    Boolean(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    nav.standalone === true;
   return !isStandalone;
+}
+
+export function getOfflineEnvironmentDiagnostics(): {
+  serviceWorkerSupported: boolean;
+  serviceWorkerControlled: boolean;
+  indexedDbSupported: boolean;
+  online: boolean;
+} {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return {
+      serviceWorkerSupported: false,
+      serviceWorkerControlled: false,
+      indexedDbSupported: false,
+      online: true,
+    };
+  }
+  const swSupported = "serviceWorker" in navigator;
+  return {
+    serviceWorkerSupported: swSupported,
+    serviceWorkerControlled: swSupported && Boolean(navigator.serviceWorker.controller),
+    indexedDbSupported: "indexedDB" in window,
+    online: navigator.onLine,
+  };
 }

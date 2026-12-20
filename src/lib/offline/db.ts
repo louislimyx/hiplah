@@ -7,6 +7,7 @@ import {
 
 const DB_NAME = "hiplah_offline_v1";
 const DB_VERSION = 2;
+const IDB_TIMEOUT_MS = 10_000;
 
 export type OfflineMode = "owner" | "companion";
 
@@ -29,7 +30,7 @@ export type TripPackRecord = {
 };
 
 export type VaultSnapshotRecord<TPayload = unknown> = {
-  scopeKey: string; // owner:${vaultId} | companion:${vaultToken}
+  scopeKey: string;
   vaultId: string;
   mode: OfflineMode;
   title: string;
@@ -40,7 +41,7 @@ export type VaultSnapshotRecord<TPayload = unknown> = {
 };
 
 export type VaultBlobRecord = {
-  blobKey: string; // ${scopeKey}:${attachmentId}
+  blobKey: string;
   scopeKey: string;
   attachmentId: string;
   filename: string;
@@ -51,7 +52,7 @@ export type VaultBlobRecord = {
 };
 
 export type PlanSnapshotRecord<TPayload = unknown> = {
-  scopeKey: string; // owner:${planId} | companion:${planToken}
+  scopeKey: string;
   planId: string;
   mode: OfflineMode;
   title: string;
@@ -60,7 +61,7 @@ export type PlanSnapshotRecord<TPayload = unknown> = {
 };
 
 export type FinanceSnapshotRecord<TPayload = unknown> = {
-  scopeKey: string; // owner:${trackerId} | companion:${financeToken}
+  scopeKey: string;
   trackerId: string;
   mode: OfflineMode;
   title: string;
@@ -102,95 +103,200 @@ const STORES = {
   fxRatesCache: "fx_rates_cache",
 } as const;
 
-let dbPromise: Promise<IDBDatabase | null> | null = null;
+let cachedDb: IDBDatabase | null = null;
+let cachedDbPromise: Promise<IDBDatabase> | null = null;
 
-function openOfflineDb(): Promise<IDBDatabase | null> {
-  if (typeof window === "undefined" || !("indexedDB" in window)) {
-    return Promise.resolve(null);
-  }
-  if (dbPromise) return dbPromise;
-
-  dbPromise = new Promise((resolve) => {
-    try {
-      const request = window.indexedDB.open(DB_NAME, DB_VERSION);
-      request.onupgradeneeded = () => {
-        const db = request.result;
-        if (!db.objectStoreNames.contains(STORES.tripPacks)) {
-          db.createObjectStore(STORES.tripPacks, { keyPath: "packId" });
-        }
-        if (!db.objectStoreNames.contains(STORES.vaultSnapshots)) {
-          db.createObjectStore(STORES.vaultSnapshots, { keyPath: "scopeKey" });
-        }
-        if (!db.objectStoreNames.contains(STORES.vaultBlobs)) {
-          const blobStore = db.createObjectStore(STORES.vaultBlobs, {
-            keyPath: "blobKey",
-          });
-          blobStore.createIndex("scopeKey", "scopeKey", { unique: false });
-        }
-        if (!db.objectStoreNames.contains(STORES.planSnapshots)) {
-          db.createObjectStore(STORES.planSnapshots, { keyPath: "scopeKey" });
-        }
-        if (!db.objectStoreNames.contains(STORES.financeSnapshots)) {
-          db.createObjectStore(STORES.financeSnapshots, { keyPath: "scopeKey" });
-        }
-        if (!db.objectStoreNames.contains(STORES.financeOutbox)) {
-          const outboxStore = db.createObjectStore(STORES.financeOutbox, {
-            keyPath: "clientTxId",
-          });
-          outboxStore.createIndex("scopeKey", "scopeKey", { unique: false });
-          outboxStore.createIndex("status", "status", { unique: false });
-        }
-        if (!db.objectStoreNames.contains(STORES.fxRatesCache)) {
-          db.createObjectStore(STORES.fxRatesCache, { keyPath: "key" });
-        }
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => {
-        dbPromise = null;
-        resolve(null);
-      };
-    } catch {
-      dbPromise = null;
-      resolve(null);
-    }
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  timeoutMessage: string,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
   });
-  return dbPromise;
+}
+
+function closeCachedDb() {
+  if (cachedDb) {
+    try {
+      cachedDb.close();
+    } catch {
+      // ignore close errors
+    }
+    cachedDb = null;
+  }
+  cachedDbPromise = null;
+}
+
+function openOfflineDbStrict(): Promise<IDBDatabase> {
+  if (typeof window === "undefined" || !("indexedDB" in window)) {
+    return Promise.reject(
+      new Error("Offline storage (IndexedDB) is not available in this browser."),
+    );
+  }
+  if (cachedDb) {
+    return Promise.resolve(cachedDb);
+  }
+  if (cachedDbPromise) {
+    return cachedDbPromise;
+  }
+
+  const openPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    let request: IDBOpenDBRequest;
+    try {
+      request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      reject(
+        err instanceof Error
+          ? err
+          : new Error("Unable to open offline storage."),
+      );
+      return;
+    }
+
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORES.tripPacks)) {
+        db.createObjectStore(STORES.tripPacks, { keyPath: "packId" });
+      }
+      if (!db.objectStoreNames.contains(STORES.vaultSnapshots)) {
+        db.createObjectStore(STORES.vaultSnapshots, { keyPath: "scopeKey" });
+      }
+      if (!db.objectStoreNames.contains(STORES.vaultBlobs)) {
+        const blobStore = db.createObjectStore(STORES.vaultBlobs, {
+          keyPath: "blobKey",
+        });
+        blobStore.createIndex("scopeKey", "scopeKey", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORES.planSnapshots)) {
+        db.createObjectStore(STORES.planSnapshots, { keyPath: "scopeKey" });
+      }
+      if (!db.objectStoreNames.contains(STORES.financeSnapshots)) {
+        db.createObjectStore(STORES.financeSnapshots, { keyPath: "scopeKey" });
+      }
+      if (!db.objectStoreNames.contains(STORES.financeOutbox)) {
+        const outboxStore = db.createObjectStore(STORES.financeOutbox, {
+          keyPath: "clientTxId",
+        });
+        outboxStore.createIndex("scopeKey", "scopeKey", { unique: false });
+        outboxStore.createIndex("status", "status", { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORES.fxRatesCache)) {
+        db.createObjectStore(STORES.fxRatesCache, { keyPath: "key" });
+      }
+    };
+
+    request.onblocked = () => {
+      closeCachedDb();
+      reject(
+        new Error(
+          "Storage is busy in another tab. Close other hiplah tabs and try again.",
+        ),
+      );
+    };
+
+    request.onsuccess = () => {
+      const db = request.result;
+      cachedDb = db;
+      db.onversionchange = () => {
+        closeCachedDb();
+      };
+      db.onclose = () => {
+        cachedDb = null;
+        cachedDbPromise = null;
+      };
+      resolve(db);
+    };
+
+    request.onerror = () => {
+      cachedDbPromise = null;
+      reject(
+        request.error ?? new Error("Unable to open offline storage on this device."),
+      );
+    };
+  });
+
+  cachedDbPromise = withTimeout(
+    openPromise,
+    IDB_TIMEOUT_MS,
+    "Offline storage timed out while opening. Close other hiplah tabs and try again.",
+  ).catch((err) => {
+    closeCachedDb();
+    throw err;
+  });
+
+  return cachedDbPromise;
+}
+
+async function openOfflineDbSafe(): Promise<IDBDatabase | null> {
+  try {
+    return await openOfflineDbStrict();
+  } catch {
+    return null;
+  }
 }
 
 function wrapReq<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onerror = () => reject(req.error ?? new Error("Storage read failed."));
   });
 }
 
 function waitTx(tx: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
-  });
+  return withTimeout(
+    new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Storage write failed."));
+      tx.onabort = () =>
+        reject(tx.error ?? new Error("Storage write was aborted."));
+    }),
+    IDB_TIMEOUT_MS,
+    "Saving to device storage timed out.",
+  );
 }
 
-async function getRecord<T>(storeName: string, key: IDBValidKey): Promise<T | null> {
-  const db = await openOfflineDb();
+async function getRecord<T>(
+  storeName: string,
+  key: IDBValidKey,
+): Promise<T | null> {
+  const db = await openOfflineDbSafe();
   if (!db) return null;
   try {
     const tx = db.transaction(storeName, "readonly");
-    const result = await wrapReq<T | undefined>(tx.objectStore(storeName).get(key));
+    const result = await withTimeout(
+      wrapReq<T | undefined>(tx.objectStore(storeName).get(key)),
+      IDB_TIMEOUT_MS,
+      "Storage read timed out.",
+    );
     return result ?? null;
   } catch {
     return null;
   }
 }
 
+async function putRecordStrict<T>(storeName: string, value: T): Promise<void> {
+  const db = await openOfflineDbStrict();
+  const tx = db.transaction(storeName, "readwrite");
+  tx.objectStore(storeName).put(value);
+  await waitTx(tx);
+}
+
 async function putRecord<T>(storeName: string, value: T): Promise<boolean> {
-  const db = await openOfflineDb();
-  if (!db) return false;
   try {
-    const tx = db.transaction(storeName, "readwrite");
-    tx.objectStore(storeName).put(value);
-    await waitTx(tx);
+    await putRecordStrict(storeName, value);
     return true;
   } catch {
     return false;
@@ -198,7 +304,7 @@ async function putRecord<T>(storeName: string, value: T): Promise<boolean> {
 }
 
 async function deleteRecord(storeName: string, key: IDBValidKey): Promise<void> {
-  const db = await openOfflineDb();
+  const db = await openOfflineDbSafe();
   if (!db) return;
   try {
     const tx = db.transaction(storeName, "readwrite");
@@ -214,23 +320,31 @@ async function getAllByIndex<T>(
   indexName: string,
   value: IDBValidKey,
 ): Promise<T[]> {
-  const db = await openOfflineDb();
+  const db = await openOfflineDbSafe();
   if (!db) return [];
   try {
     const tx = db.transaction(storeName, "readonly");
     const idx = tx.objectStore(storeName).index(indexName);
-    return await wrapReq<T[]>(idx.getAll(value));
+    return await withTimeout(
+      wrapReq<T[]>(idx.getAll(value)),
+      IDB_TIMEOUT_MS,
+      "Storage read timed out.",
+    );
   } catch {
     return [];
   }
 }
 
 async function getAllFromStore<T>(storeName: string): Promise<T[]> {
-  const db = await openOfflineDb();
+  const db = await openOfflineDbSafe();
   if (!db) return [];
   try {
     const tx = db.transaction(storeName, "readonly");
-    return await wrapReq<T[]>(tx.objectStore(storeName).getAll());
+    return await withTimeout(
+      wrapReq<T[]>(tx.objectStore(storeName).getAll()),
+      IDB_TIMEOUT_MS,
+      "Storage read timed out.",
+    );
   } catch {
     return [];
   }
@@ -241,7 +355,7 @@ async function deleteByIndex(
   indexName: string,
   value: IDBValidKey,
 ): Promise<void> {
-  const db = await openOfflineDb();
+  const db = await openOfflineDbSafe();
   if (!db) return;
   try {
     const tx = db.transaction(storeName, "readwrite");
@@ -264,6 +378,9 @@ export const getTripPack = (packId: string) =>
 export const putTripPack = (record: TripPackRecord) =>
   putRecord(STORES.tripPacks, record);
 
+export const putTripPackStrict = (record: TripPackRecord) =>
+  putRecordStrict(STORES.tripPacks, record);
+
 export const listTripPacks = () =>
   getAllFromStore<TripPackRecord>(STORES.tripPacks);
 
@@ -277,7 +394,13 @@ export const getVaultSnapshot = <T = unknown>(scopeKey: string) =>
 export const putVaultSnapshot = <T = unknown>(record: VaultSnapshotRecord<T>) =>
   putRecord(STORES.vaultSnapshots, record);
 
-export async function deleteVaultSnapshotAndBlobs(scopeKey: string): Promise<void> {
+export const putVaultSnapshotStrict = <T = unknown>(
+  record: VaultSnapshotRecord<T>,
+) => putRecordStrict(STORES.vaultSnapshots, record);
+
+export async function deleteVaultSnapshotAndBlobs(
+  scopeKey: string,
+): Promise<void> {
   await deleteRecord(STORES.vaultSnapshots, scopeKey);
   await deleteByIndex(STORES.vaultBlobs, "scopeKey", scopeKey);
 }
@@ -287,6 +410,9 @@ export const getVaultBlob = (scopeKey: string, attachmentId: string) =>
 
 export const putVaultBlob = (record: VaultBlobRecord) =>
   putRecord(STORES.vaultBlobs, record);
+
+export const putVaultBlobStrict = (record: VaultBlobRecord) =>
+  putRecordStrict(STORES.vaultBlobs, record);
 
 export const listVaultBlobsForScope = (scopeKey: string) =>
   getAllByIndex<VaultBlobRecord>(STORES.vaultBlobs, "scopeKey", scopeKey);
@@ -301,6 +427,10 @@ export const getPlanSnapshot = <T = unknown>(scopeKey: string) =>
 export const putPlanSnapshot = <T = unknown>(record: PlanSnapshotRecord<T>) =>
   putRecord(STORES.planSnapshots, record);
 
+export const putPlanSnapshotStrict = <T = unknown>(
+  record: PlanSnapshotRecord<T>,
+) => putRecordStrict(STORES.planSnapshots, record);
+
 export const deletePlanSnapshot = (scopeKey: string) =>
   deleteRecord(STORES.planSnapshots, scopeKey);
 
@@ -311,6 +441,10 @@ export const getFinanceSnapshot = <T = unknown>(scopeKey: string) =>
 export const putFinanceSnapshot = <T = unknown>(
   record: FinanceSnapshotRecord<T>,
 ) => putRecord(STORES.financeSnapshots, record);
+
+export const putFinanceSnapshotStrict = <T = unknown>(
+  record: FinanceSnapshotRecord<T>,
+) => putRecordStrict(STORES.financeSnapshots, record);
 
 export const deleteFinanceSnapshot = (scopeKey: string) =>
   deleteRecord(STORES.financeSnapshots, scopeKey);
@@ -337,7 +471,7 @@ export const putFxRatesCache = (record: FxRatesCacheRecord) =>
 
 // Privacy wipes & storage helpers
 export async function clearAllOfflineData(): Promise<void> {
-  const db = await openOfflineDb();
+  const db = await openOfflineDbSafe();
   if (db) {
     try {
       const storeNames = Object.values(STORES);
@@ -366,14 +500,18 @@ export async function clearCompanionScope(
   ]);
 }
 
-export async function requestPersistentStorage(): Promise<boolean> {
+/**
+ * Strictly fire-and-forget: never await in the download critical path because
+ * older Android Chrome / WebViews can stall indefinitely on storage.persist().
+ */
+export function requestPersistentStorage(): void {
   if (typeof navigator === "undefined" || !navigator.storage?.persist) {
-    return false;
+    return;
   }
   try {
-    return await navigator.storage.persist();
+    void navigator.storage.persist().catch(() => false);
   } catch {
-    return false;
+    // ignore
   }
 }
 

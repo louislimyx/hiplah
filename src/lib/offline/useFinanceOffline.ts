@@ -105,8 +105,8 @@ export function useFinanceOffline<
       });
       await cacheOfflineUrls(
         mode === "owner" ? [routeUrl, "/dashboard/finance"] : [routeUrl],
-      );
-      await requestPersistentStorage();
+      ).catch(() => false);
+      requestPersistentStorage();
       setSavedAt(nowIso);
     } finally {
       setSavingOffline(false);

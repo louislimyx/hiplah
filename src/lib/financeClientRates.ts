@@ -2,6 +2,7 @@
 
 import type { FxRatesResponse } from "@/lib/finance-types";
 import { getFxRatesCache, putFxRatesCache } from "@/lib/offline/db";
+import { fetchWithTimeout } from "@/lib/offline/fetchUtils";
 import {
   flushPendingCurrencyPreferences,
   queueCurrencyPreferencesOffline,
@@ -62,11 +63,17 @@ export async function fetchLiveFxRates(
   }
 
   if (!inFlightRatesPromise || forceRefresh) {
-    inFlightRatesPromise = fetch("/api/finance/rates", {
-      cache: forceRefresh ? "no-store" : "default",
-    })
+    inFlightRatesPromise = fetchWithTimeout(
+      "/api/finance/rates",
+      {
+        cache: forceRefresh ? "no-store" : "default",
+      },
+      15_000,
+    )
       .then(async (res) => {
         if (!res.ok) return null;
+        const contentType = (res.headers.get("content-type") || "").toLowerCase();
+        if (!contentType.includes("application/json")) return null;
         const json = (await res.json()) as FxRatesResponse;
         if (typeof window !== "undefined" && json?.rates) {
           try {
