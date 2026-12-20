@@ -1,8 +1,18 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useOnlineStatus } from "@/components/OfflineProvider";
+import SaveOfflineControl from "@/components/SaveOfflineControl";
 import TripPlanWorkspace from "@/components/TripPlanWorkspace";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
+import {
+  clearCompanionScope,
+  deletePlanSnapshot,
+  getPlanSnapshot,
+  putPlanSnapshot,
+  requestPersistentStorage,
+} from "@/lib/offline/db";
+import { cacheOfflineUrls, evictSwUrl } from "@/lib/offline/registerSw";
 import type { PlanDetail } from "@/lib/plan-types";
 
 type CompanionDetail = PlanDetail & {
@@ -20,9 +30,21 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
   const [working, setWorking] = useState(false);
   const [editingStops, setEditingStops] = useState(false);
   const apiBase = `/api/plan-share/${encodeURIComponent(planToken)}`;
+  const companionScopeKey = `companion:${planToken}`;
+  const companionRouteUrl = `/plan/${encodeURIComponent(planToken)}`;
+  const online = useOnlineStatus();
+  const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
+  const [savingOffline, setSavingOffline] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    void getPlanSnapshot<CompanionDetail>(companionScopeKey).then((snap) => {
+      if (cancelled || !snap) return;
+      setOfflineSavedAt(snap.savedAt);
+      if (!navigator.onLine) {
+        setDetail(snap.payload);
+      }
+    });
     void fetch(apiBase)
       .then(async (response) => {
         const payload = (await response.json()) as CompanionDetail & {
@@ -33,12 +55,22 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
         if (cancelled) return;
         if (response.ok) setDetail(payload);
         else {
+          if (response.status === 401 || response.status === 403 || response.status === 404) {
+            void clearCompanionScope(companionScopeKey, companionRouteUrl);
+            setOfflineSavedAt(null);
+          }
           setActive(payload.active === true);
           if (payload.title) setTitle(payload.title);
           if (payload.error && payload.active !== true) setError(payload.error);
         }
       })
-      .catch(() => {
+      .catch(async () => {
+        const snap = await getPlanSnapshot<CompanionDetail>(companionScopeKey);
+        if (!cancelled && snap) {
+          setDetail(snap.payload);
+          setOfflineSavedAt(snap.savedAt);
+          return;
+        }
         if (!cancelled) {
           setActive(true);
           setError("Unable to open this plan.");
@@ -47,7 +79,7 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
     return () => {
       cancelled = true;
     };
-  }, [apiBase]);
+  }, [apiBase, companionRouteUrl, companionScopeKey]);
 
   async function unlock(event: FormEvent) {
     event.preventDefault();
@@ -74,8 +106,37 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
     }
   }
 
+  async function handleSaveCompanionPlanOffline() {
+    if (!detail || savingOffline || !online) return;
+    setSavingOffline(true);
+    try {
+      const nowIso = new Date().toISOString();
+      await putPlanSnapshot({
+        scopeKey: companionScopeKey,
+        planId: detail.plan.id,
+        mode: "companion",
+        title: detail.plan.title,
+        savedAt: nowIso,
+        payload: detail,
+      });
+      await cacheOfflineUrls([companionRouteUrl]);
+      await requestPersistentStorage();
+      setOfflineSavedAt(nowIso);
+    } finally {
+      setSavingOffline(false);
+    }
+  }
+
+  async function handleRemoveCompanionPlanOffline() {
+    await deletePlanSnapshot(companionScopeKey);
+    await evictSwUrl(companionRouteUrl);
+    setOfflineSavedAt(null);
+  }
+
   async function lock() {
-    await fetch(`${apiBase}/lock`, { method: "POST" });
+    await clearCompanionScope(companionScopeKey, companionRouteUrl);
+    setOfflineSavedAt(null);
+    await fetch(`${apiBase}/lock`, { method: "POST" }).catch(() => {});
     setDetail(null);
     setPin("");
     setActive(true);
@@ -109,14 +170,39 @@ export default function PlanCompanion({ planToken }: { planToken: string }) {
               <button type="button" onClick={() => void lock()}>Lock</button>
             </div>
           </header>
+          {!online && (
+            <div className="offline-status-banner" role="status" style={{ maxWidth: 1160, margin: "0 auto 14px" }}>
+              <div className="offline-status-banner-copy">
+                Offline mode
+                {offlineSavedAt
+                  ? ` · Saved ${new Date(offlineSavedAt).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`
+                  : ""}{" "}
+                · Viewing saved itinerary
+              </div>
+            </div>
+          )}
           <TripPlanOptionCView
             plan={detail.plan}
             days={detail.days}
             stops={detail.stops}
             heroActions={
-              <button type="button" onClick={() => setEditingStops(true)}>
-                Edit Stops
-              </button>
+              <>
+                <SaveOfflineControl
+                  savedAt={offlineSavedAt}
+                  online={online}
+                  saving={savingOffline}
+                  onSave={handleSaveCompanionPlanOffline}
+                  onRemove={handleRemoveCompanionPlanOffline}
+                />
+                {online && (
+                  <button type="button" onClick={() => setEditingStops(true)}>
+                    Edit Stops
+                  </button>
+                )}
+              </>
             }
           />
         </main>

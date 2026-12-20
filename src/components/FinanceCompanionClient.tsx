@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
 import BrandMark from "@/components/BrandMark";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
+import SaveOfflineControl from "@/components/SaveOfflineControl";
 import { EXPENSE_CATEGORIES, formatMinorAmount } from "@/lib/financeMath";
+import { clearCompanionScope } from "@/lib/offline/db";
+import { useFinanceOffline } from "@/lib/offline/useFinanceOffline";
 import {
   loadExpenseEntryModal,
   loadFinanceAiImportModal,
@@ -89,6 +92,40 @@ export default function FinanceCompanionClient({
   const [confirmDeleteEntryId, setConfirmDeleteEntryId] = useState<
     string | null
   >(null);
+
+  const companionScopeKey = `companion:${financeToken}`;
+  const companionRouteUrl = `/finance/${encodeURIComponent(financeToken)}`;
+
+  const {
+    online,
+    savedAt: offlineSavedAt,
+    savingOffline,
+    outboxItems,
+    syncingOutbox,
+    mergedView,
+    handleSaveOffline,
+    handleRemoveOffline,
+    queueOfflineExpense,
+    syncNow,
+  } = useFinanceOffline<FinanceCompanionDetail>({
+    scopeKey: companionScopeKey,
+    trackerId: detail?.tracker.id ?? financeToken,
+    mode: "companion",
+    routeUrl: companionRouteUrl,
+    refreshUrl: `/api/finance/companion/${encodeURIComponent(financeToken)}`,
+    financeToken,
+    detail,
+    onHydratedFromServer: (fresh) => setDetail(fresh),
+    onHydratedFromOffline: (cached) => {
+      setDetail(cached);
+      setStatus("unlocked");
+    },
+    onAuthExpired: () => {
+      void clearCompanionScope(companionScopeKey, companionRouteUrl);
+      setDetail(null);
+      setStatus("locked");
+    },
+  });
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
   const [settlingKey, setSettlingKey] = useState<string | null>(null);
   const [settlementError, setSettlementError] = useState("");
@@ -109,10 +146,15 @@ export default function FinanceCompanionClient({
   const effectiveLoggingAsName =
     memberNameById.get(effectiveLoggingAsId) ?? null;
 
+  const effectiveEntries = useMemo(
+    () => mergedView?.entries ?? detail?.entries ?? [],
+    [detail?.entries, mergedView?.entries],
+  );
+
   const daySpendMap = useMemo(() => {
     const map = new Map<string, number>();
     let untagged = 0;
-    for (const entry of detail?.entries ?? []) {
+    for (const entry of effectiveEntries) {
       if (entry.entry_type !== "expense") continue;
       if (entry.plan_day_id) {
         map.set(
@@ -124,10 +166,10 @@ export default function FinanceCompanionClient({
       }
     }
     return { byDay: map, untagged };
-  }, [detail?.entries]);
+  }, [effectiveEntries]);
 
   const filteredEntries = useMemo(() => {
-    return (detail?.entries ?? []).filter((entry) => {
+    return effectiveEntries.filter((entry) => {
       if (selectedDayFilter === "untagged" && entry.plan_day_id !== null) {
         return false;
       }
@@ -149,7 +191,7 @@ export default function FinanceCompanionClient({
       }
       return true;
     });
-  }, [categoryFilter, detail?.entries, memberFilter, selectedDayFilter]);
+  }, [categoryFilter, effectiveEntries, memberFilter, selectedDayFilter]);
 
   const filteredSpendMinor = useMemo(
     () =>
@@ -219,6 +261,7 @@ export default function FinanceCompanionClient({
     if (locking) return;
     setLocking(true);
     try {
+      await clearCompanionScope(companionScopeKey, companionRouteUrl);
       await fetch(
         `/api/finance/companion/${encodeURIComponent(financeToken)}/logout`,
         { method: "POST" },
@@ -498,8 +541,51 @@ export default function FinanceCompanionClient({
               >
                 + Add Expense
               </button>
+              <SaveOfflineControl
+                savedAt={offlineSavedAt}
+                online={online}
+                saving={savingOffline}
+                onSave={handleSaveOffline}
+                onRemove={handleRemoveOffline}
+              />
             </div>
           </section>
+
+          {(!online || outboxItems.length > 0) && (
+            <div className="offline-status-banner" role="status">
+              <div className="offline-status-banner-copy">
+                {!online ? (
+                  <span>
+                    Offline mode
+                    {offlineSavedAt
+                      ? ` · Saved ${new Date(offlineSavedAt).toLocaleTimeString(
+                          [],
+                          { hour: "2-digit", minute: "2-digit" },
+                        )}`
+                      : ""}
+                    {" · "}New expenses will sync when online
+                  </span>
+                ) : (
+                  <span>
+                    {outboxItems.length}{" "}
+                    {outboxItems.length === 1
+                      ? "expense waiting to sync"
+                      : "expenses waiting to sync"}
+                  </span>
+                )}
+              </div>
+              {online && outboxItems.length > 0 && (
+                <button
+                  type="button"
+                  className="plan-secondary-button vault-small-btn"
+                  disabled={syncingOutbox}
+                  onClick={() => void syncNow()}
+                >
+                  {syncingOutbox ? "Syncing..." : "Sync now"}
+                </button>
+              )}
+            </div>
+          )}
 
           {detail.members.length > 0 && (
             <div className="finance-logging-as-bar">
@@ -1026,6 +1112,7 @@ export default function FinanceCompanionClient({
               };
             });
           }}
+          onQueueOffline={queueOfflineExpense}
         />
       )}
     </main>

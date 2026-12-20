@@ -41,6 +41,7 @@ export default function WorkspaceMenu({
     pathname.startsWith("/dashboard/chapters");
   const planActive = pathname.startsWith("/dashboard/plans");
   const financeActive = pathname.startsWith("/dashboard/finance");
+  const vaultActive = pathname.startsWith("/dashboard/vault");
   const profileActive = pathname.startsWith("/dashboard/profile");
 
   const resolvedQuota = quota ?? fetchedQuota;
@@ -160,6 +161,16 @@ export default function WorkspaceMenu({
             onClick={() => setOpen(false)}
           >
             <span>hiplah Finance</span>
+            <small className="workspace-menu-beta">BETA</small>
+          </Link>
+          <Link
+            role="menuitem"
+            href="/dashboard/vault"
+            className={vaultActive ? "workspace-menu-active" : undefined}
+            aria-current={vaultActive ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <span>hiplah Vault</span>
             <small className="workspace-menu-beta">BETA</small>
           </Link>
 

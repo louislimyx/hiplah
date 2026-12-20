@@ -1272,6 +1272,7 @@ export default function TripPlanWorkspace({
             )}
 
             {!companionMode && (
+              <>
               <div className="plan-linked-chapter-panel finance-cross-link-panel">
                 <div className="plan-linked-chapter-row">
                   <div>
@@ -1297,6 +1298,30 @@ export default function TripPlanWorkspace({
                   </div>
                 </div>
               </div>
+              <div className="plan-linked-chapter-panel finance-cross-link-panel">
+                <div className="plan-linked-chapter-row">
+                  <div>
+                    <span className="plan-link-label">hiplah Vault</span>
+                    <strong>
+                      {detail.linkedVault
+                        ? detail.linkedVault.title
+                        : "No booking vault linked"}
+                    </strong>
+                  </div>
+                  <div className="plan-link-actions">
+                    {detail.linkedVault ? (
+                      <Link href={`/dashboard/vault/${detail.linkedVault.id}`}>
+                        Open Vault ↗
+                      </Link>
+                    ) : (
+                      <Link href={`/dashboard/vault?linkPlan=${plan.id}`}>
+                        + Create Vault
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+              </>
             )}
 
             <label className="plan-field plan-visibility-select">

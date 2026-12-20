@@ -191,6 +191,22 @@ async function BuilderContent({
     financeTrackers?.[0] ??
     null;
 
+  const vaultFilters = [`chapter_id.eq.${chapter.id}`];
+  if (linkedTripPlan) vaultFilters.push(`plan_id.eq.${linkedTripPlan.id}`);
+  if (linkedFinanceTracker) {
+    vaultFilters.push(`finance_tracker_id.eq.${linkedFinanceTracker.id}`);
+  }
+  const { data: chapterVaults } = await supabase
+    .from("trip_vaults")
+    .select("id, title, chapter_id")
+    .eq("owner_id", user.id)
+    .or(vaultFilters.join(","))
+    .limit(3);
+  const linkedVault =
+    (chapterVaults ?? []).find((v) => v.chapter_id === chapter.id) ??
+    chapterVaults?.[0] ??
+    null;
+
   return (
     <ChapterBuilder
       chapter={chapter as ChapterRow}
@@ -220,6 +236,9 @@ async function BuilderContent({
         linkedFinanceTracker
           ? { id: linkedFinanceTracker.id, title: linkedFinanceTracker.title }
           : null
+      }
+      initialLinkedVault={
+        linkedVault ? { id: linkedVault.id, title: linkedVault.title } : null
       }
       standaloneTripPlans={(
         standaloneTripPlans ?? []

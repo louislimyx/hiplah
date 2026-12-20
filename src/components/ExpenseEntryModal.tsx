@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
+  calculateEqualSplits,
+  calculateExactSplits,
+  calculateSettlementSplits,
+  calculateShareSplits,
   convertMinorAmount,
   deriveCrossRate,
   EXPENSE_CATEGORIES,
@@ -10,6 +14,7 @@ import {
   majorToMinor,
   minorToMajor,
   SUPPORTED_CURRENCIES,
+  type ComputedSplit,
 } from "@/lib/financeMath";
 import {
   fetchLiveFxRates,
@@ -53,6 +58,12 @@ export type ExpenseEntryModalProps = {
     total_spent_minor: number;
     isEdit: boolean;
   }) => void;
+  onQueueOffline?: (queued: {
+    clientTxId: string;
+    endpointUrl: string;
+    body: Record<string, unknown>;
+    optimisticEntry: ExpenseEntry;
+  }) => Promise<void>;
 };
 
 const EXPENSE_ONLY_CATEGORIES = EXPENSE_CATEGORIES.filter(
@@ -81,6 +92,7 @@ export default function ExpenseEntryModal({
   defaultPaidByMemberId,
   addedBy,
   onSaved,
+  onQueueOffline,
 }: ExpenseEntryModalProps) {
   const isSettlement = editingEntry?.entry_type === "settlement";
   const defaultCurrency = useMemo(() => {
@@ -337,11 +349,102 @@ export default function ExpenseEntryModal({
     }
 
     setSubmitting(true);
+    const basePath = apiBasePath ?? `/api/finance/${trackerId}/entries`;
+    const endpoint = editingEntry
+      ? `${basePath}/${editingEntry.id}`
+      : basePath;
+
+    const buildOptimisticOfflineEntry = (): ExpenseEntry | null => {
+      if (editingEntry) return null;
+      const clientTxId = String(requestBody.client_tx_id ?? "");
+      const fx = currency === baseCurrency ? 1 : (effectiveRate ?? 1);
+      const baseAmt = convertMinorAmount(amountMinor, currency, baseCurrency, fx);
+      let computed: { splits: ComputedSplit[] } | { error: string };
+      if (isSettlement) {
+        computed = calculateSettlementSplits(
+          amountMinor,
+          baseAmt,
+          paidByMemberId,
+          receiverMemberId,
+        );
+      } else if (splitType === "equal") {
+        computed = calculateEqualSplits(amountMinor, baseAmt, equalMemberIds);
+      } else if (splitType === "exact") {
+        computed = calculateExactSplits(
+          amountMinor,
+          baseAmt,
+          (requestBody.splits as Array<{ member_id: string; amount_minor: number }>).map(
+            (s) => ({
+              memberId: s.member_id,
+              amountMinor: s.amount_minor,
+            }),
+          ),
+        );
+      } else {
+        computed = calculateShareSplits(
+          amountMinor,
+          baseAmt,
+          (requestBody.splits as Array<{ member_id: string; share_value: number }>).map(
+            (s) => ({
+              memberId: s.member_id,
+              shareValue: s.share_value,
+            }),
+          ),
+        );
+      }
+      if ("error" in computed) return null;
+      const nowIso = new Date().toISOString();
+      return {
+        id: `offline:${clientTxId}`,
+        tracker_id: trackerId,
+        client_tx_id: clientTxId,
+        entry_type: isSettlement ? "settlement" : "expense",
+        title: finalTitle,
+        category: isSettlement ? "Settlement" : category,
+        amount_minor: amountMinor,
+        currency,
+        fx_rate: fx,
+        base_amount_minor: baseAmt,
+        paid_by_member_id: paidByMemberId,
+        split_type: isSettlement ? "settlement" : splitType,
+        plan_day_id: planDayId || null,
+        expense_date: expenseDate || null,
+        notes: notes.trim() || null,
+        added_by: addedBy ?? null,
+        created_at: nowIso,
+        updated_at: nowIso,
+        splits: computed.splits.map((s, idx) => ({
+          id: `offline-split:${clientTxId}:${idx}`,
+          entry_id: `offline:${clientTxId}`,
+          member_id: s.memberId,
+          share_value: s.shareValue,
+          amount_minor: s.amountMinor,
+          base_amount_minor: s.baseAmountMinor,
+        })),
+      };
+    };
+
+    if (
+      !editingEntry &&
+      onQueueOffline &&
+      typeof navigator !== "undefined" &&
+      !navigator.onLine
+    ) {
+      const optimisticEntry = buildOptimisticOfflineEntry();
+      if (optimisticEntry) {
+        await onQueueOffline({
+          clientTxId: String(requestBody.client_tx_id),
+          endpointUrl: endpoint,
+          body: requestBody,
+          optimisticEntry,
+        });
+        setSubmitting(false);
+        onClose();
+        return;
+      }
+    }
+
     try {
-      const basePath = apiBasePath ?? `/api/finance/${trackerId}/entries`;
-      const endpoint = editingEntry
-        ? `${basePath}/${editingEntry.id}`
-        : basePath;
       const response = await fetch(endpoint, {
         method: editingEntry ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },

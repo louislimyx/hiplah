@@ -5,6 +5,9 @@ export const MAX_CHAPTER_TITLE_LENGTH = 60;
 export const MAX_CHAPTER_SUBTITLE_LENGTH = 140;
 export const MAX_STORAGE_BYTES_PER_USER = 500 * 1024 * 1024;
 export const MAX_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+export const MAX_VAULT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
+export const MAX_VAULT_ATTACHMENTS_PER_BOOKING = 5;
+export const MAX_VAULT_BOOKINGS_PER_VAULT = 100;
 
 export type AccountQuotaUsage = {
   chapterCount: number;

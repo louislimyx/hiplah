@@ -1,6 +1,12 @@
 "use client";
 
 import type { FxRatesResponse } from "@/lib/finance-types";
+import { getFxRatesCache, putFxRatesCache } from "@/lib/offline/db";
+import {
+  flushPendingCurrencyPreferences,
+  queueCurrencyPreferencesOffline,
+} from "@/lib/offline/financeSync";
+import { cacheOfflineUrls } from "@/lib/offline/registerSw";
 
 const RATES_STORAGE_KEY = "hiplah:finance:fx_rates_v1";
 const PREFERRED_CURRENCY_KEY = "hiplah:finance:preferred_currency";
@@ -71,6 +77,15 @@ export async function fetchLiveFxRates(
           } catch {
             // ignore quota errors
           }
+          void putFxRatesCache({
+            key: "usd_rates",
+            rates: json.rates,
+            updatedAt: json.updatedAt,
+            fetchedAt: new Date().toISOString(),
+            preferredCurrency: readStoredPreferredCurrency("USD"),
+            quickConverterCurrency: readStoredQuickForeignCurrency(null),
+          });
+          void cacheOfflineUrls(["/dashboard/finance"]);
         }
         return json;
       })
@@ -83,7 +98,20 @@ export async function fetchLiveFxRates(
   const fresh = await inFlightRatesPromise;
   if (fresh) return { data: fresh, fromCache: false };
   const fallback = readCachedFxRates();
-  return { data: fallback, fromCache: true };
+  if (fallback) return { data: fallback, fromCache: true };
+  const idbFallback = await getFxRatesCache();
+  if (idbFallback?.rates) {
+    return {
+      data: {
+        base: "USD",
+        rates: idbFallback.rates,
+        updatedAt: idbFallback.updatedAt,
+        attribution: "ExchangeRate-API",
+      },
+      fromCache: true,
+    };
+  }
+  return { data: null, fromCache: true };
 }
 
 export function readStoredPreferredCurrency(fallback = "USD"): string {
@@ -132,13 +160,23 @@ export async function saveCurrencyPreferences(payload: {
   if (payload.quick_converter_currency) {
     writeStoredQuickForeignCurrency(payload.quick_converter_currency);
   }
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    queueCurrencyPreferencesOffline(payload);
+    return;
+  }
   try {
-    await fetch("/api/finance/preferences", {
+    const res = await fetch("/api/finance/preferences", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!res.ok) {
+      queueCurrencyPreferencesOffline(payload);
+    } else {
+      void flushPendingCurrencyPreferences();
+    }
   } catch {
-    // Offline or transient error: localStorage already updated
+    // Offline or transient error: queue for reconnect sync
+    queueCurrencyPreferencesOffline(payload);
   }
 }

@@ -12,6 +12,8 @@ import {
   readStoredQuickForeignCurrency,
   saveCurrencyPreferences,
 } from "@/lib/financeClientRates";
+import { flushPendingCurrencyPreferences } from "@/lib/offline/financeSync";
+import { useOnlineStatus } from "@/components/OfflineProvider";
 import type { FxRatesResponse } from "@/lib/finance-types";
 
 export type QuickCurrencyConverterProps = {
@@ -59,6 +61,13 @@ export default function QuickCurrencyConverter({
   );
   const [loadingRates, setLoadingRates] = useState(() => readCachedFxRates() === null);
   const [offlineFallback, setOfflineFallback] = useState(false);
+  const online = useOnlineStatus();
+
+  useEffect(() => {
+    if (online) {
+      void flushPendingCurrencyPreferences();
+    }
+  }, [online]);
 
   useEffect(() => {
     let active = true;
@@ -305,7 +314,13 @@ export default function QuickCurrencyConverter({
                 {toCurrency}
               </strong>{" "}
               · {rateSource}
-              {offlineFallback ? " (cached)" : ""}
+              {!online || offlineFallback
+                ? ` · Offline rates${
+                    ratesData?.updatedAt
+                      ? ` · Updated ${ratesData.updatedAt.slice(0, 10)}`
+                      : ""
+                  }`
+                : ""}
             </span>
           ) : (
             <span>

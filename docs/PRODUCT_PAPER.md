@@ -4,7 +4,7 @@
 
 - **Product:** hiplah (`https://www.hiplah.com`)
 - **Contact:** `admin@hiplah.com`
-- **Status:** Live Friends Beta (Chapters Live · Plan Live · Finance Beta)
+- **Status:** Live Friends Beta (Chapters Live · Plan Live · Finance Beta · Vault Beta)
 - **Jurisdiction:** Republic of Singapore
 - **Document Purpose:** Strategic product blueprint, verified engineering ground truth, unit economics, security audit, and phased roadmap for builders and investors.
 
@@ -75,13 +75,14 @@ This broader positioning solves a critical structural weakness of pure travel ap
 
 ## 3. Product Suite & Feature Architecture
 
-The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan`, and `hiplah Finance [BETA]`).
+The authenticated workspace switches cleanly between pillars via the minimal `WorkspaceMenu` burger in the top header (`hiplah Chapters`, `hiplah Plan`, `hiplah Finance [BETA]`, and `hiplah Vault [BETA]`).
 
 | Pillar | Status | Primary Routes | Core Purpose |
 | :--- | :--- | :--- | :--- |
 | **hiplah Chapters** | Live (Centerpiece) | `/dashboard`, `/dashboard/chapters/[id]`, `/c/[shareToken]`, `/u/[username]`, `/demo` | Ad-free widescreen photo chapters, subchapters, HD downloads, and zero-login guest interactions. |
 | **hiplah Plan** | Live | `/dashboard/plans`, `/dashboard/plans/[id]`, `/dashboard/plans/[id]/edit`, `/plan/[planToken]` | Mobile-first itinerary builder, Overview + Day Sheet viewer, PIN companion collaboration, BYO AI import, and chapter sync. |
-| **hiplah Finance** | Live Beta (Pass 1 & 2) | `/dashboard/finance`, `/dashboard/finance/[id]`, `/finance/[financeToken]` | Multi-currency group expense tracker, cached FX converter, PIN companion access, bulk delete, minimum-transfer settlements, and 3-way Plan/Chapter linking. |
+| **hiplah Finance** | Live Beta (Pass 1 & 2) | `/dashboard/finance`, `/dashboard/finance/[id]`, `/finance/[financeToken]` | Multi-currency group expense tracker, cached FX converter, PIN companion access, bulk delete, minimum-transfer settlements, and 4-way cross-pillar linking. |
+| **hiplah Vault** | Live Beta (Pass 1, 2 & 3) | `/dashboard/vault`, `/dashboard/vault/[id]`, `/vault/[vaultToken]` | Private, offline-ready booking organizer for flights, stays, tickets, PNR copy, local-script taxi cards, BYO AI extraction, private R2 PDF/image streaming, Plan/Finance push, read-only Shared companion PIN access, and unified Offline PWA mode (shared with Plan and Finance). |
 
 ---
 
@@ -214,9 +215,9 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Database & Auth** | Supabase (`@supabase/supabase-js` `2.120.0`, `@supabase/ssr` `0.12.7`) - PostgreSQL, RLS, `SECURITY DEFINER` RPCs, Google OAuth |
 | **Object Storage** | Cloudflare R2 via `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (`hiplah-dev` staging, `hiplah` production) |
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
-| **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`) |
+| **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`) + IndexedDB (`hiplah_offline_v1`) unified offline mode across Vault, Plan, and Finance |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `020`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `022`)
 
 ```
 auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
@@ -243,6 +244,14 @@ auth.users ──┬── 1:1 ── public.profiles (username, display_name, b
                                                                 currency, fx_rate, base_amount_minor, paid_by_member_id,
                                                                 split_type, plan_day_id, expense_date, notes, added_by)
                                              └── 1:N ── public.expense_entry_splits (member_id, share_value, amount_minor, base_amount_minor)
+             └── 1:N ── public.trip_vaults (title, country, start_date, end_date, chapter_id/plan_id/finance_tracker_id [unique 1:1 FKs],
+                                            share_token, companion_enabled, pin_hash, pin_salt, pin_version, inbound_email_token)
+                             ├── 1:N ── public.vault_bookings (category, status, visibility ['personal'|'shared'], title, provider,
+                             │                                 confirmation_code, start_at, end_at, timezone, end_timezone, all_day,
+                             │                                 location_name, address, local_address, map_url, free_cancel_until,
+                             │                                 amount_minor, currency, details_json, notes, pushed_plan_stop_id,
+                             │                                 pushed_finance_entry_id, source_type, source_ref)
+                             └── 1:N ── public.vault_attachments (booking_id, r2_key, original_filename, mime_type, file_size_bytes, file_hash, is_primary)
 
 public.rate_limit_events (id, bucket, created_at) - service-only durable sliding-window throttling
 ```

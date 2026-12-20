@@ -76,6 +76,7 @@ export type PlanDetail = {
   stops: PlanStop[];
   unlinkedChapters: PlanChapterSummary[];
   linkedFinanceTracker?: { id: string; title: string } | null;
+  linkedVault?: { id: string; title: string } | null;
 };
 
 export type PublicPlanStop = Pick<
