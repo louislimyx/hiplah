@@ -19055,192 +19055,297 @@ a:focus-visible,
 
 
 /* ==========================================================================
-   Landing Suite Showcase, Live Samples & /demo/* Preview Bar
+   Minimal Landing (/), Samples Hub (/demo) & /demo/* Preview Bar
    ========================================================================== */
 
-html {
-  scroll-behavior: smooth;
+.header-nav-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
 }
 
-.landing-suite-showcase {
-  margin-top: clamp(56px, 8vw, 112px);
+.header-nav-link {
+  color: var(--paper-muted);
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: color 140ms ease;
 }
 
-.landing-suite-intro {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-
-.landing-suite-intro h2 {
-  margin: 0;
-  font-family: var(--font-serif), serif;
-  font-size: clamp(26px, 3vw, 38px);
-  font-weight: 400;
-  line-height: 1.18;
+.header-nav-link:hover,
+.header-nav-link.is-active {
   color: var(--paper);
 }
 
-.landing-suite-intro p:not(.chapter-kicker) {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.65;
-  color: var(--paper-muted);
+.landing-minimal-shell {
+  padding-top: clamp(44px, 7vh, 88px);
+  padding-bottom: clamp(44px, 7vh, 88px);
 }
 
-.landing-suite-section,
-.landing-samples-section,
-.landing-principles-section {
-  margin-top: clamp(64px, 9vw, 120px);
-  padding-top: clamp(40px, 6vw, 72px);
+.landing-index-section {
+  margin-top: clamp(56px, 8vh, 96px);
+  padding-top: clamp(28px, 4vw, 40px);
   border-top: 1px solid var(--line);
 }
 
-.landing-section-head {
-  max-width: 680px;
-  margin-bottom: 28px;
+.landing-index-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 
-.landing-section-head h2 {
+.landing-index-item {
+  padding: 20px 22px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.landing-index-item h2 {
   margin: 0;
   font-family: var(--font-serif), serif;
-  font-size: clamp(28px, 3.6vw, 44px);
+  font-size: 19px;
   font-weight: 400;
-  line-height: 1.12;
   color: var(--paper);
 }
 
-.landing-section-sub {
-  margin: 12px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
+.landing-index-item p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--paper-muted);
 }
 
-.landing-suite-grid {
+.landing-traits-bar {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+}
+
+.landing-traits-text {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--paper-faint);
+}
+
+.landing-explore-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 140ms ease;
+}
+
+.landing-explore-link:hover {
+  color: var(--accent-bright);
+}
+
+/* Dedicated Products & Samples Hub (/demo) */
+
+.samples-hub-shell {
+  padding-top: clamp(32px, 5vw, 56px);
+  padding-bottom: clamp(48px, 7vw, 84px);
+}
+
+.samples-hub-header {
+  max-width: 640px;
+  margin-bottom: clamp(32px, 5vw, 48px);
+}
+
+.samples-hub-header h1 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 400;
+  line-height: 1.06;
+  color: var(--paper);
+}
+
+.samples-hub-header p:not(.chapter-kicker) {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--paper-muted);
+}
+
+.samples-hub-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.landing-suite-card {
-  padding: 22px;
+.samples-hub-card {
+  padding: 24px;
   border: 1px solid var(--line);
   background: var(--charcoal-raised);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
-.landing-suite-num {
+.samples-hub-num {
   font-size: 11px;
   letter-spacing: 0.14em;
   color: var(--accent);
 }
 
-.landing-suite-card h3 {
+.samples-hub-card h2 {
   margin: 0;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   font-family: var(--font-serif), serif;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 400;
   color: var(--paper);
 }
 
-.landing-suite-card p {
+.samples-hub-card p {
   margin: 0;
   font-size: 13.5px;
   line-height: 1.62;
   color: var(--paper-muted);
-}
-
-.landing-samples-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 14px;
-}
-
-.landing-sample-card {
-  padding: 20px;
-  border: 1px solid var(--line);
-  background: var(--charcoal-raised);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-decoration: none;
-  min-width: 0;
-  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
-}
-
-.landing-sample-card:hover {
-  border-color: var(--accent);
-  background: rgba(214, 199, 169, 0.05);
-  transform: translateY(-1px);
-}
-
-.landing-sample-kicker {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--paper-faint);
-}
-
-.landing-sample-card h3 {
-  margin: 0;
-  font-family: var(--font-serif), serif;
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--paper);
-}
-
-.landing-sample-card p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--paper-muted);
   flex: 1;
 }
 
-.landing-sample-cta {
-  margin-top: 4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--accent);
+.samples-hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
 }
 
-.landing-principles-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+.samples-hub-btn-primary,
+.samples-hub-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.samples-hub-btn-primary {
+  background: var(--accent);
+  color: #141413;
+  font-weight: 600;
+}
+
+.samples-hub-btn-primary:hover {
+  background: var(--accent-bright);
+}
+
+.samples-hub-btn-secondary {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--paper);
+}
+
+.samples-hub-btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.samples-offline-strip {
+  margin-top: 24px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 20px;
 }
 
-.landing-principle-item {
+.samples-offline-copy {
+  max-width: 680px;
   display: grid;
   gap: 8px;
   min-width: 0;
 }
 
-.landing-principle-item h3 {
+.samples-offline-copy h2 {
   margin: 0;
   font-family: var(--font-serif), serif;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 400;
   color: var(--paper);
 }
 
-.landing-principle-item p {
+.samples-offline-copy p:not(.chapter-kicker) {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.6;
   color: var(--paper-muted);
+}
+
+.samples-principles-line {
+  margin-top: 4px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+  color: var(--paper-faint) !important;
+}
+
+.samples-offline-cta {
+  flex-shrink: 0;
+}
+
+.demo-preview-all-link {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.demo-preview-all-link:hover {
+  color: var(--accent-bright);
+}
+
+.demo-preview-sep {
+  color: var(--paper-faint);
+}
+
+.demo-preview-label {
+  color: var(--paper-muted);
+}
+
+@media (max-width: 720px) {
+  .landing-index-grid,
+  .samples-hub-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .landing-index-item {
+    padding: 16px;
+  }
+
+  .samples-hub-card,
+  .samples-offline-strip {
+    padding: 18px;
+  }
+
+  .header-nav-links {
+    gap: 12px;
+  }
+
+  .header-nav-link {
+    font-size: 12px;
+  }
 }
 
 .about-sample-pills {

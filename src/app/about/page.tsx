@@ -90,8 +90,9 @@ export default function AboutPage() {
               Try every part of the suite right away with no account required:
             </p>
             <div className="about-sample-pills">
-              <Link href="/demo">Sample Chapter (Gallery)</Link>
-              <Link href="/demo?view=book">Sample Book Mode</Link>
+              <Link href="/demo">All Products &amp; Samples</Link>
+              <Link href="/demo/chapter">Sample Chapter (Gallery)</Link>
+              <Link href="/demo/chapter?view=book">Sample Book Mode</Link>
               <Link href="/demo/plan">Sample Plan</Link>
               <Link href="/demo/finance">Sample Expense Tracker</Link>
               <Link href="/demo/vault">Sample Vault</Link>
