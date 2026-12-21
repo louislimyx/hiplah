@@ -19763,20 +19763,30 @@ a:focus-visible,
 }
 
 @media (max-width: 959px) {
+  .landing-page > .landing-shell {
+    justify-content: flex-start;
+    box-sizing: border-box;
+    overflow-x: clip;
+  }
+
   .landing-page > .landing-shell .landing-showcase {
     grid-template-columns: 1fr;
     max-width: none;
     gap: 28px;
-    margin-top: 40px;
+    margin-top: 36px;
   }
 
   .landing-page > .landing-shell .landing-preview-frame {
-    position: static;
+    position: relative;
+    top: auto;
     width: 100%;
-    max-width: none;
+    max-width: 100%;
+    height: auto;
     margin-left: 0;
     aspect-ratio: 16 / 10;
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.07);
+    box-sizing: border-box;
   }
 
   .landing-page > .landing-shell .landing-pillars {
@@ -19792,6 +19802,10 @@ a:focus-visible,
 }
 
 @media (max-width: 720px) {
+  .landing-page > .landing-shell {
+    padding: 28px 18px 56px;
+  }
+
   .public-header-inner {
     min-height: 64px;
     padding: 0 18px;
