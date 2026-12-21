@@ -1,9 +1,44 @@
 "use client";
 
 const SW_OP_TIMEOUT_MS = 3_000;
+const IS_DEV = process.env.NODE_ENV === "development";
 
 let swRegistrationPromise: Promise<ServiceWorkerRegistration | null> | null =
   null;
+let devCleanupPromise: Promise<void> | null = null;
+
+function cleanupDevServiceWorkerAndCaches(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (!devCleanupPromise) {
+    devCleanupPromise = (async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((reg) => reg.unregister().catch(() => false)));
+        }
+      } catch {
+        // ignore
+      }
+      try {
+        if ("caches" in window) {
+          const keys = await window.caches.keys();
+          await Promise.all(
+            keys
+              .filter(
+                (key) =>
+                  key.startsWith("hiplah-static-") ||
+                  key.startsWith("hiplah-pages-"),
+              )
+              .map((key) => window.caches.delete(key).catch(() => false)),
+          );
+        }
+      } catch {
+        // ignore
+      }
+    })();
+  }
+  return devCleanupPromise;
+}
 
 function raceTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
@@ -23,6 +58,10 @@ function raceTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
 
 export function registerOfflineServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    return Promise.resolve(null);
+  }
+  if (IS_DEV) {
+    void cleanupDevServiceWorkerAndCaches();
     return Promise.resolve(null);
   }
   if (!swRegistrationPromise) {
@@ -61,7 +100,7 @@ async function postMessageToSw(message: Record<string, unknown>): Promise<boolea
 }
 
 export async function cacheOfflineUrls(urls: string[]): Promise<boolean> {
-  if (urls.length === 0) return false;
+  if (IS_DEV || urls.length === 0) return false;
   return postMessageToSw({ type: "CACHE_URLS", urls });
 }
 
