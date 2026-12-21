@@ -103,6 +103,20 @@ async function FinanceTrackerContent({
     fx_rates: parseFxRatesMap(trackerRow.fx_rates),
   });
 
+  const vaultFilters = [`finance_tracker_id.eq.${trackerRow.id}`];
+  if (trackerRow.plan_id) vaultFilters.push(`plan_id.eq.${trackerRow.plan_id}`);
+  if (trackerRow.chapter_id) vaultFilters.push(`chapter_id.eq.${trackerRow.chapter_id}`);
+  const { data: vaultMatches } = await supabase
+    .from("trip_vaults")
+    .select("id, title, finance_tracker_id")
+    .eq("owner_id", user.id)
+    .or(vaultFilters.join(","))
+    .limit(3);
+  const linkedVault =
+    (vaultMatches ?? []).find((v) => v.finance_tracker_id === trackerRow.id) ??
+    vaultMatches?.[0] ??
+    null;
+
   const usedPlanIds = new Set(
     (otherTrackers ?? [])
       .map((t) => t.plan_id)
@@ -131,6 +145,7 @@ async function FinanceTrackerContent({
   return (
     <ExpenseTrackerWorkspace
       initialDetail={detail}
+      linkedVault={linkedVault ? { id: linkedVault.id, title: linkedVault.title } : null}
       availablePlans={availablePlans}
       availableChapters={availableChapters}
       initialQuickConverterCurrency={profile?.quick_converter_currency ?? null}

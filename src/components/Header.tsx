@@ -9,15 +9,17 @@ import { createClient } from "@/lib/supabase/client";
 export default function Header({
   isSignedIn,
   showBeta = false,
+  showNav = false,
 }: {
   isSignedIn?: boolean;
   showBeta?: boolean;
+  showNav?: boolean;
 }) {
   const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(isSignedIn ?? false);
   const needsClientCheck = isSignedIn === undefined;
-  const isDemo = pathname === "/demo";
-  const isViewer = pathname.startsWith("/c/") || pathname === "/demo";
+  const isDemoChapter = pathname === "/demo/chapter";
+  const isViewer = pathname.startsWith("/c/") || isDemoChapter;
   const showChapterBack = signedIn && isViewer;
 
   useEffect(() => {
@@ -58,7 +60,28 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        {isDemo ? (
+        {showNav ? (
+          <nav className="header-nav-links" aria-label="Primary">
+            <Link
+              className={`header-nav-link ${pathname === "/demo" ? "is-active" : ""}`}
+              href="/demo"
+            >
+              Samples
+            </Link>
+            <Link
+              className={`header-nav-link ${pathname === "/about" ? "is-active" : ""}`}
+              href="/about"
+            >
+              About
+            </Link>
+            <a
+              className="header-auth-link"
+              href={signedIn ? "/dashboard" : "/login"}
+            >
+              {signedIn ? "Dashboard" : "Sign in"}
+            </a>
+          </nav>
+        ) : isDemoChapter ? (
           <>
             {!signedIn && (
               <a className="header-auth-link" href="/login">

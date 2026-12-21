@@ -99,6 +99,7 @@ export async function GET(_request: Request, context: Context) {
   const [
     { data: companionAuth, error: companionError },
     { data: financeTrackers, error: financeError },
+    { data: vaults, error: vaultError },
   ] = await Promise.all([
     serviceSupabase.rpc("get_trip_plan_companion_auth", {
       p_share_token: owned.plan.share_token,
@@ -116,6 +117,19 @@ export async function GET(_request: Request, context: Context) {
           .eq("owner_id", owned.user.id)
           .eq("plan_id", owned.plan.id)
           .limit(1),
+    linkedChapterId
+      ? owned.supabase
+          .from("trip_vaults")
+          .select("id, title, plan_id")
+          .eq("owner_id", owned.user.id)
+          .or(`plan_id.eq.${owned.plan.id},chapter_id.eq.${linkedChapterId}`)
+          .limit(2)
+      : owned.supabase
+          .from("trip_vaults")
+          .select("id, title, plan_id")
+          .eq("owner_id", owned.user.id)
+          .eq("plan_id", owned.plan.id)
+          .limit(1),
   ]);
   if (companionError) {
     return Response.json({ error: companionError.message }, { status: 500 });
@@ -124,6 +138,11 @@ export async function GET(_request: Request, context: Context) {
     ? null
     : (financeTrackers ?? []).find((t) => t.plan_id === owned.plan.id) ??
       financeTrackers?.[0] ??
+      null;
+  const linkedVaultRow = vaultError
+    ? null
+    : (vaults ?? []).find((v) => v.plan_id === owned.plan.id) ??
+      vaults?.[0] ??
       null;
   const unavailableIds = new Set(
     (linkedPlans ?? [])
@@ -171,6 +190,9 @@ export async function GET(_request: Request, context: Context) {
     ),
     linkedFinanceTracker: linkedFinanceRow
       ? { id: linkedFinanceRow.id, title: linkedFinanceRow.title }
+      : null,
+    linkedVault: linkedVaultRow
+      ? { id: linkedVaultRow.id, title: linkedVaultRow.title }
       : null,
   });
 }

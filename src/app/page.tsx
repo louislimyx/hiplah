@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import Header from "@/components/Header";
+import PublicHeader from "@/components/PublicHeader";
 import { createClient } from "@/lib/supabase/server";
 import landingPhoto from "../../public/sample-photos/Landing/Singapore.jpg";
 
@@ -25,7 +25,7 @@ async function HomeContent() {
 
   return (
     <div className="landing-page min-h-screen flex flex-col">
-      <Header showBeta />
+      <PublicHeader showBeta />
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
           <p className="chapter-kicker">YOUR MOMENTS, THOUGHTFULLY CURATED</p>
@@ -34,14 +34,16 @@ async function HomeContent() {
             <span className="block">Keep the memories</span>
           </h1>
           <p>
-            Ad-free, full-resolution photo chapters for trips, celebrations,
-            and milestones. Map out the schedule, keep the photos crisp, and
-            share it all with one link.
+            Ad-free, full-resolution photo chapters for trips, celebrations, and
+            milestones. Plan the schedule, keep bookings and expenses ready
+            offline, and share memories with one link.
           </p>
           <div className="landing-actions">
-            <Link className="landing-primary" href="/login">Start a Chapter</Link>
+            <Link className="landing-primary" href="/login">
+              Start a Chapter
+            </Link>
             <Link className="landing-secondary" href="/demo">
-              View Sample Chapter <span aria-hidden="true">↗</span>
+              Try Samples <span aria-hidden="true">↗</span>
             </Link>
             <Link className="landing-install" href="/install">
               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -53,13 +55,16 @@ async function HomeContent() {
           </div>
         </section>
 
-        <section className="landing-showcase" aria-label="hiplah preview and features">
+        <section
+          className="landing-showcase"
+          aria-label="hiplah preview and features"
+        >
           <div className="landing-preview-frame">
             <Image
               src={landingPhoto}
               alt="A luminous indoor garden waterfall beneath a geometric glass canopy"
               fill
-              sizes="(min-width: 901px) 430px, 100vw"
+              sizes="(min-width: 960px) 52vw, 100vw"
               priority
               loading="eager"
             />
@@ -70,8 +75,8 @@ async function HomeContent() {
               <span>01</span>
               <h2>hiplah Chapters</h2>
               <p>
-                Organize trips, weddings, and weekends into chapters and
-                subchapters. Share full-resolution photos with one link,
+                Organize trips, weddings, and weekends into widescreen HD
+                chapters and vertical Book Mode monographs. Share with one link,
                 optional downloads, and zero-login guest notes.
               </p>
             </article>
@@ -79,36 +84,59 @@ async function HomeContent() {
               <span>02</span>
               <h2>hiplah Plan</h2>
               <p>
-                Mobile-first schedules with times, map links, travel durations,
-                and backup options. Share with friends via a private PIN and
-                link each day straight to your photo chapter.
+                Mobile-first itineraries with times, stays, map links, and Bring
+                Your Own AI import. Share via private PIN and link each day
+                straight to your photo chapter.
               </p>
             </article>
             <article>
               <span>03</span>
               <h2>
-                hiplah Finance <small className="workspace-menu-beta">BETA</small>
+                hiplah Finance{" "}
+                <span className="public-beta-badge">Beta</span>
               </h2>
               <p>
-                Simple group expense splitting and exchange rates for shared
-                trips, dinners, and celebrations.
+                Multi-currency Expense Tracker with live FX converter, AI
+                screenshot import, and fair group splits for shared trips and
+                celebrations.
               </p>
             </article>
+            <article>
+              <span>04</span>
+              <h2>
+                hiplah Vault <span className="public-beta-badge">Beta</span>
+              </h2>
+              <p>
+                Private booking confirmations, PNR codes, local taxi cards, and
+                in-app PDF tickets kept completely separate from public
+                chapters.
+              </p>
+            </article>
+            <div className="landing-pillars-offline">
+              <strong>Offline Packs</strong> · Download Plan, Vault, Finance,
+              and FX rates to your phone for airplane mode.
+            </div>
           </div>
         </section>
       </main>
       <footer className="landing-footer">
-        <div>
-          <span className="landing-footer-brand">hiplah</span>
-          <span>Ad-free photo chapters and group tools for trips and special moments.</span>
+        <div className="landing-footer-inner">
+          <div className="landing-footer-brand-wrap">
+            <span className="landing-footer-brand">hiplah</span>
+            <span>
+              Ad-free photo chapters and group tools for trips and special
+              moments.
+            </span>
+          </div>
+          <nav aria-label="Footer">
+            <Link href="/demo">Samples</Link>
+            <Link href="/about">About</Link>
+            <Link href="/install">Install</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/login">Sign in</Link>
+          </nav>
         </div>
-        <nav aria-label="Footer">
-          <Link href="/about">About</Link>
-          <Link href="/install">Install</Link>
-          <Link href="/terms">Terms &amp; Conditions</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/login">Sign in</Link>
-        </nav>
       </footer>
     </div>
   );

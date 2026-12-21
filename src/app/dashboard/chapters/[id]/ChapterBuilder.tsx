@@ -145,6 +145,7 @@ export default function ChapterBuilder({
   initialLinkedTripPlan,
   initialLinkedPlanDays = [],
   initialLinkedFinanceTracker = null,
+  initialLinkedVault = null,
   standaloneTripPlans,
 }: {
   chapter: ChapterRow;
@@ -162,6 +163,7 @@ export default function ChapterBuilder({
   initialLinkedTripPlan: Plan | null;
   initialLinkedPlanDays?: LinkedPlanDaySummary[];
   initialLinkedFinanceTracker?: { id: string; title: string } | null;
+  initialLinkedVault?: { id: string; title: string } | null;
   standaloneTripPlans: Plan[];
 }) {
   const router = useRouter();
@@ -2859,6 +2861,30 @@ export default function ChapterBuilder({
                     ) : (
                       <Link href={`/dashboard/finance?linkChapter=${chapter.id}`}>
                         + Create Expense Tracker
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                <div
+                  className="plan-linked-chapter-row"
+                  style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}
+                >
+                  <div>
+                    <span className="plan-link-label">hiplah Vault</span>
+                    <strong>
+                      {initialLinkedVault
+                        ? initialLinkedVault.title
+                        : "No booking vault linked"}
+                    </strong>
+                  </div>
+                  <div className="plan-link-actions">
+                    {initialLinkedVault ? (
+                      <Link href={`/dashboard/vault/${initialLinkedVault.id}`}>
+                        Open Vault ↗
+                      </Link>
+                    ) : (
+                      <Link href={`/dashboard/vault?linkChapter=${chapter.id}`}>
+                        + Create Vault
                       </Link>
                     )}
                   </div>

@@ -783,6 +783,307 @@ export type Database = {
           },
         ];
       };
+      trip_vaults: {
+        Row: {
+          id: string;
+          owner_id: string;
+          title: string;
+          country: string | null;
+          start_date: string | null;
+          end_date: string | null;
+          chapter_id: string | null;
+          plan_id: string | null;
+          finance_tracker_id: string | null;
+          share_token: string;
+          companion_enabled: boolean;
+          pin_version: number;
+          inbound_email_token: string | null;
+          inbound_email_enabled: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          title: string;
+          country?: string | null;
+          start_date?: string | null;
+          end_date?: string | null;
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          finance_tracker_id?: string | null;
+          share_token: string;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          inbound_email_token?: string | null;
+          inbound_email_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          owner_id?: string;
+          title?: string;
+          country?: string | null;
+          start_date?: string | null;
+          end_date?: string | null;
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          finance_tracker_id?: string | null;
+          share_token?: string;
+          companion_enabled?: boolean;
+          pin_version?: number;
+          inbound_email_token?: string | null;
+          inbound_email_enabled?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_vaults_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_vaults_chapter_id_fkey";
+            columns: ["chapter_id"];
+            isOneToOne: true;
+            referencedRelation: "chapters";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_vaults_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: true;
+            referencedRelation: "trip_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_vaults_finance_tracker_id_fkey";
+            columns: ["finance_tracker_id"];
+            isOneToOne: true;
+            referencedRelation: "expense_trackers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      vault_bookings: {
+        Row: {
+          id: string;
+          vault_id: string;
+          category:
+            | "flight"
+            | "hotel"
+            | "car_rental"
+            | "train_ferry"
+            | "tour"
+            | "ticket"
+            | "insurance"
+            | "other";
+          status: "confirmed" | "pending" | "cancelled";
+          visibility: "personal" | "shared";
+          title: string;
+          provider: string | null;
+          confirmation_code: string | null;
+          start_at: string | null;
+          end_at: string | null;
+          timezone: string | null;
+          end_timezone: string | null;
+          all_day: boolean;
+          location_name: string | null;
+          address: string | null;
+          local_address: string | null;
+          map_url: string | null;
+          free_cancel_until: string | null;
+          amount_minor: number | null;
+          currency: string | null;
+          details_json: Json;
+          notes: string | null;
+          pushed_plan_stop_id: string | null;
+          pushed_finance_entry_id: string | null;
+          source_type: "manual" | "ai_import" | "email_inbound";
+          source_ref: string | null;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          vault_id: string;
+          category?:
+            | "flight"
+            | "hotel"
+            | "car_rental"
+            | "train_ferry"
+            | "tour"
+            | "ticket"
+            | "insurance"
+            | "other";
+          status?: "confirmed" | "pending" | "cancelled";
+          visibility?: "personal" | "shared";
+          title: string;
+          provider?: string | null;
+          confirmation_code?: string | null;
+          start_at?: string | null;
+          end_at?: string | null;
+          timezone?: string | null;
+          end_timezone?: string | null;
+          all_day?: boolean;
+          location_name?: string | null;
+          address?: string | null;
+          local_address?: string | null;
+          map_url?: string | null;
+          free_cancel_until?: string | null;
+          amount_minor?: number | null;
+          currency?: string | null;
+          details_json?: Json;
+          notes?: string | null;
+          pushed_plan_stop_id?: string | null;
+          pushed_finance_entry_id?: string | null;
+          source_type?: "manual" | "ai_import" | "email_inbound";
+          source_ref?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          vault_id?: string;
+          category?:
+            | "flight"
+            | "hotel"
+            | "car_rental"
+            | "train_ferry"
+            | "tour"
+            | "ticket"
+            | "insurance"
+            | "other";
+          status?: "confirmed" | "pending" | "cancelled";
+          visibility?: "personal" | "shared";
+          title?: string;
+          provider?: string | null;
+          confirmation_code?: string | null;
+          start_at?: string | null;
+          end_at?: string | null;
+          timezone?: string | null;
+          end_timezone?: string | null;
+          all_day?: boolean;
+          location_name?: string | null;
+          address?: string | null;
+          local_address?: string | null;
+          map_url?: string | null;
+          free_cancel_until?: string | null;
+          amount_minor?: number | null;
+          currency?: string | null;
+          details_json?: Json;
+          notes?: string | null;
+          pushed_plan_stop_id?: string | null;
+          pushed_finance_entry_id?: string | null;
+          source_type?: "manual" | "ai_import" | "email_inbound";
+          source_ref?: string | null;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "vault_bookings_vault_id_fkey";
+            columns: ["vault_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_vaults";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "vault_bookings_pushed_plan_stop_id_fkey";
+            columns: ["pushed_plan_stop_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_plan_stops";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "vault_bookings_pushed_finance_entry_id_fkey";
+            columns: ["pushed_finance_entry_id"];
+            isOneToOne: false;
+            referencedRelation: "expense_entries";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      vault_attachments: {
+        Row: {
+          id: string;
+          vault_id: string;
+          booking_id: string;
+          owner_id: string;
+          r2_key: string;
+          original_filename: string;
+          mime_type:
+            | "application/pdf"
+            | "image/jpeg"
+            | "image/png"
+            | "image/webp";
+          file_size_bytes: number;
+          file_hash: string | null;
+          is_primary: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          vault_id: string;
+          booking_id: string;
+          owner_id: string;
+          r2_key: string;
+          original_filename: string;
+          mime_type:
+            | "application/pdf"
+            | "image/jpeg"
+            | "image/png"
+            | "image/webp";
+          file_size_bytes: number;
+          file_hash?: string | null;
+          is_primary?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          vault_id?: string;
+          booking_id?: string;
+          owner_id?: string;
+          r2_key?: string;
+          original_filename?: string;
+          mime_type?:
+            | "application/pdf"
+            | "image/jpeg"
+            | "image/png"
+            | "image/webp";
+          file_size_bytes?: number;
+          file_hash?: string | null;
+          is_primary?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "vault_attachments_vault_id_fkey";
+            columns: ["vault_id"];
+            isOneToOne: false;
+            referencedRelation: "trip_vaults";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "vault_attachments_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "vault_bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "vault_attachments_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1032,6 +1333,48 @@ export type Database = {
           p_entry_id: string;
         };
         Returns: boolean;
+      };
+      owner_set_vault_companion: {
+        Args: {
+          p_vault_id: string;
+          p_companion_enabled: boolean;
+          p_pin_hash?: string | null;
+          p_pin_salt?: string | null;
+          p_share_token?: string | null;
+        };
+        Returns: Array<{
+          share_token: string;
+          companion_enabled: boolean;
+          has_pin: boolean;
+          pin_version: number;
+        }>;
+      };
+      get_vault_companion_auth: {
+        Args: { p_share_token: string };
+        Returns: Array<{
+          vault_id: string;
+          title: string;
+          companion_enabled: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+        }>;
+      };
+      get_vault_companion_data: {
+        Args: { p_vault_id: string };
+        Returns: Json;
+      };
+      get_vault_companion_attachment: {
+        Args: {
+          p_vault_id: string;
+          p_attachment_id: string;
+        };
+        Returns: Array<{
+          r2_key: string;
+          original_filename: string;
+          mime_type: string;
+          file_size_bytes: number;
+        }>;
       };
     };
     Enums: Record<string, never>;

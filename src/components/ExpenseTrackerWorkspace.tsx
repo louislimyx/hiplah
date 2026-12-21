@@ -11,11 +11,14 @@ import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import {
+  calculateSettlementSplits,
   deriveCrossRate,
   EXPENSE_CATEGORIES,
   formatMinorAmount,
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
+import { createSafeUuid } from "@/lib/offline/fetchUtils";
+import { useFinanceOffline } from "@/lib/offline/useFinanceOffline";
 import { fetchLiveFxRates } from "@/lib/financeClientRates";
 import {
   loadExpenseEntryModal,
@@ -37,6 +40,7 @@ type ActiveTab = "expenses" | "balances" | "settings";
 
 export type ExpenseTrackerWorkspaceProps = {
   initialDetail: ExpenseTrackerDetail;
+  linkedVault?: { id: string; title: string } | null;
   availablePlans: LinkablePlanOption[];
   availableChapters: LinkableChapterOption[];
   initialQuickConverterCurrency: string | null;
@@ -47,8 +51,13 @@ export type ExpenseTrackerWorkspaceProps = {
   quota?: AccountQuotaUsage | null;
 };
 
+function createSettlementTxId(): string {
+  return createSafeUuid();
+}
+
 export default function ExpenseTrackerWorkspace({
   initialDetail,
+  linkedVault = null,
   availablePlans,
   availableChapters,
   initialQuickConverterCurrency,
@@ -140,6 +149,36 @@ export default function ExpenseTrackerWorkspace({
   const [deletingTracker, setDeletingTracker] = useState(false);
   const [deleteTrackerError, setDeleteTrackerError] = useState("");
 
+  const {
+    online,
+    savedAt: offlineSavedAt,
+    outboxItems,
+    syncingOutbox,
+    mergedView,
+    queueOfflineExpense,
+    discardPendingItem,
+    syncNow,
+  } = useFinanceOffline<ExpenseTrackerDetail>({
+    scopeKey: `owner:${initialDetail.tracker.id}`,
+    trackerId: initialDetail.tracker.id,
+    mode: "owner",
+    routeUrl: `/dashboard/finance/${initialDetail.tracker.id}`,
+    refreshUrl: `/api/finance/${initialDetail.tracker.id}`,
+    detail,
+    onHydratedFromServer: (fresh) => setDetail(fresh),
+  });
+
+  const effectiveEntries = mergedView?.entries ?? detail.entries;
+  const effectiveBalances = mergedView?.liveCalc?.balances ?? detail.balances;
+  const effectiveSettlements =
+    mergedView?.liveCalc?.settlements ?? detail.settlements;
+  const effectiveTotalSpentMinor =
+    mergedView?.liveCalc?.totalSpentMinor ?? detail.total_spent_minor;
+  const pendingEntryIds = useMemo(
+    () => mergedView?.pendingIds ?? new Set<string>(),
+    [mergedView?.pendingIds],
+  );
+
   const memberNameById = useMemo(() => {
     const map = new Map<string, string>();
     for (const member of detail.members) {
@@ -151,7 +190,7 @@ export default function ExpenseTrackerWorkspace({
   const daySpendMap = useMemo(() => {
     const map = new Map<string, number>();
     let untagged = 0;
-    for (const entry of detail.entries) {
+    for (const entry of effectiveEntries) {
       if (entry.entry_type !== "expense") continue;
       if (entry.plan_day_id) {
         map.set(
@@ -163,10 +202,10 @@ export default function ExpenseTrackerWorkspace({
       }
     }
     return { byDay: map, untagged };
-  }, [detail.entries]);
+  }, [effectiveEntries]);
 
   const filteredEntries = useMemo(() => {
-    return detail.entries.filter((entry) => {
+    return effectiveEntries.filter((entry) => {
       if (selectedDayFilter === "untagged" && entry.plan_day_id !== null) {
         return false;
       }
@@ -188,7 +227,7 @@ export default function ExpenseTrackerWorkspace({
       }
       return true;
     });
-  }, [categoryFilter, detail.entries, memberFilter, selectedDayFilter]);
+  }, [categoryFilter, effectiveEntries, memberFilter, selectedDayFilter]);
 
   const filteredSpendMinor = useMemo(
     () =>
@@ -305,24 +344,82 @@ export default function ExpenseTrackerWorkspace({
     const fromName = memberNameById.get(fromMemberId) ?? "Member";
     const toName = memberNameById.get(toMemberId) ?? "Member";
 
+    const settlementDate = new Date().toISOString().slice(0, 10);
+    const settlementTxId = createSettlementTxId();
+    const settlementBody = {
+      client_tx_id: settlementTxId,
+      entry_type: "settlement",
+      title: `${fromName} settled with ${toName}`,
+      category: "Settlement",
+      amount_minor: amountMinor,
+      currency: detail.tracker.base_currency,
+      fx_rate: 1,
+      paid_by_member_id: fromMemberId,
+      split_type: "settlement",
+      receiver_member_id: toMemberId,
+      expense_date: settlementDate,
+    };
+
+    if (!online) {
+      const nowIso = new Date().toISOString();
+      const res = calculateSettlementSplits(
+        amountMinor,
+        amountMinor,
+        fromMemberId,
+        toMemberId,
+      );
+      if ("error" in res) {
+        setSettlementError(res.error);
+        setSettlingKey(null);
+        return;
+      }
+      const split = res.splits[0];
+      await queueOfflineExpense({
+        clientTxId: settlementTxId,
+        endpointUrl: `/api/finance/${detail.tracker.id}/entries`,
+        body: settlementBody,
+        optimisticEntry: {
+          id: `offline:${settlementTxId}`,
+          tracker_id: detail.tracker.id,
+          client_tx_id: settlementTxId,
+          entry_type: "settlement",
+          title: settlementBody.title,
+          category: "Settlement",
+          amount_minor: amountMinor,
+          currency: detail.tracker.base_currency,
+          fx_rate: 1,
+          base_amount_minor: amountMinor,
+          paid_by_member_id: fromMemberId,
+          split_type: "settlement",
+          plan_day_id: null,
+          expense_date: settlementDate,
+          notes: null,
+          added_by: null,
+          created_at: nowIso,
+          updated_at: nowIso,
+          splits: [
+            {
+              id: `offline-split:${settlementTxId}:0`,
+              entry_id: `offline:${settlementTxId}`,
+              member_id: split.memberId,
+              share_value: null,
+              amount_minor: split.amountMinor,
+              base_amount_minor: split.baseAmountMinor,
+            },
+          ],
+        },
+      });
+      setSettlingKey(null);
+      return;
+    }
+
     try {
       const response = await fetch(
         `/api/finance/${detail.tracker.id}/entries`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            entry_type: "settlement",
-            title: `${fromName} settled with ${toName}`,
-            category: "Settlement",
-            amount_minor: amountMinor,
-            currency: detail.tracker.base_currency,
-            fx_rate: 1,
-            paid_by_member_id: fromMemberId,
-            split_type: "settlement",
-            receiver_member_id: toMemberId,
-            expense_date: new Date().toISOString().slice(0, 10),
-          }),
+          body: JSON.stringify(settlementBody),
         },
       );
       const payload = (await response.json().catch(() => ({}))) as {
@@ -708,6 +805,14 @@ export default function ExpenseTrackerWorkspace({
                   Chapter ↗
                 </Link>
               )}
+              {linkedVault && (
+                <Link
+                  className="finance-link-pill"
+                  href={`/dashboard/vault/${linkedVault.id}`}
+                >
+                  Vault ↗
+                </Link>
+              )}
             </div>
           </div>
 
@@ -723,6 +828,8 @@ export default function ExpenseTrackerWorkspace({
             <button
               type="button"
               className="finance-secondary-btn"
+              disabled={!online}
+              title={!online ? "Reconnect to import with AI" : undefined}
               onMouseEnter={() => void loadFinanceAiImportModal()}
               onFocus={() => void loadFinanceAiImportModal()}
               onClick={() => {
@@ -743,6 +850,48 @@ export default function ExpenseTrackerWorkspace({
             </button>
           </div>
         </section>
+
+        {(!online || outboxItems.length > 0) && (
+          <div className="offline-status-banner" role="status">
+            <div className="offline-status-banner-copy">
+              {!online ? (
+                <span>
+                  Offline mode
+                  {offlineSavedAt
+                    ? ` · Saved ${new Date(offlineSavedAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}`
+                    : ""}
+                  {" · "}New expenses will sync when online
+                </span>
+              ) : (
+                <span>
+                  {outboxItems.length}{" "}
+                  {outboxItems.length === 1
+                    ? "expense waiting to sync"
+                    : "expenses waiting to sync"}
+                </span>
+              )}
+              {outboxItems.some((i) => i.status === "failed") && (
+                <span className="vault-dup-flag">
+                  {" "}
+                  · Some items failed to sync
+                </span>
+              )}
+            </div>
+            {online && outboxItems.length > 0 && (
+              <button
+                type="button"
+                className="plan-secondary-button vault-small-btn"
+                disabled={syncingOutbox}
+                onClick={() => void syncNow()}
+              >
+                {syncingOutbox ? "Syncing..." : "Sync now"}
+              </button>
+            )}
+          </div>
+        )}
 
         <nav
           className="finance-tab-bar"
@@ -793,7 +942,7 @@ export default function ExpenseTrackerWorkspace({
                   <span>All Days</span>
                   <small>
                     {formatMinorAmount(
-                      detail.total_spent_minor,
+                      effectiveTotalSpentMinor,
                       detail.tracker.base_currency,
                     )}
                   </small>
@@ -986,6 +1135,11 @@ export default function ExpenseTrackerWorkspace({
                               Added by {entry.added_by}
                             </span>
                           )}
+                          {pendingEntryIds.has(entry.id) && (
+                            <span className="offline-pending-pill">
+                              Pending sync
+                            </span>
+                          )}
                         </div>
                         <h3>{entry.title}</h3>
                         <p className="finance-entry-meta">
@@ -1016,11 +1170,23 @@ export default function ExpenseTrackerWorkspace({
 
                         {!selectEntriesMode && (
                           <div className="finance-entry-actions">
-                            {!isConfirming ? (
+                            {pendingEntryIds.has(entry.id) ? (
+                              <button
+                                type="button"
+                                className="finance-text-btn is-danger"
+                                onClick={() =>
+                                  entry.client_tx_id &&
+                                  void discardPendingItem(entry.client_tx_id)
+                                }
+                              >
+                                Cancel
+                              </button>
+                            ) : !isConfirming ? (
                               <>
                                 <button
                                   type="button"
                                   className="finance-text-btn"
+                                  disabled={!online}
                                   onClick={() => openEditExpenseModal(entry)}
                                 >
                                   Edit
@@ -1100,7 +1266,7 @@ export default function ExpenseTrackerWorkspace({
                 <p className="plan-kicker">NET BALANCES</p>
                 <h2>Member Standings</h2>
                 <div className="finance-balance-list">
-                  {detail.balances.map((item) => {
+                  {effectiveBalances.map((item) => {
                     const name = memberNameById.get(item.memberId) ?? "Member";
                     const statusClass =
                       item.netMinor > 0
@@ -1154,9 +1320,9 @@ export default function ExpenseTrackerWorkspace({
                     {settlementError}
                   </p>
                 )}
-                {detail.settlements.length > 0 ? (
+                {effectiveSettlements.length > 0 ? (
                   <div className="finance-settlement-list">
-                    {detail.settlements.map((s) => {
+                    {effectiveSettlements.map((s) => {
                       const fromName =
                         memberNameById.get(s.fromMemberId) ?? "Member";
                       const toName =
@@ -1443,6 +1609,34 @@ export default function ExpenseTrackerWorkspace({
                     allowNone
                     noneLabel="None (standalone)"
                   />
+                </div>
+              </div>
+              <div
+                className="plan-linked-chapter-panel finance-cross-link-panel"
+                style={{ marginTop: 14 }}
+              >
+                <div className="plan-linked-chapter-row">
+                  <div>
+                    <span className="plan-link-label">hiplah Vault</span>
+                    <strong>
+                      {linkedVault
+                        ? linkedVault.title
+                        : "No booking vault linked"}
+                    </strong>
+                  </div>
+                  <div className="plan-link-actions">
+                    {linkedVault ? (
+                      <Link href={`/dashboard/vault/${linkedVault.id}`}>
+                        Open Vault ↗
+                      </Link>
+                    ) : (
+                      <Link
+                        href={`/dashboard/vault?linkTracker=${detail.tracker.id}`}
+                      >
+                        + Create Vault
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1744,6 +1938,7 @@ export default function ExpenseTrackerWorkspace({
               };
             });
           }}
+          onQueueOffline={queueOfflineExpense}
         />
       )}
 

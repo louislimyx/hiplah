@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import BrandMark from "@/components/BrandMark";
+import { useOnlineStatus } from "@/components/OfflineProvider";
 import WorkspaceMenu from "@/components/WorkspaceMenu";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 
@@ -16,9 +19,15 @@ export default function PlanDashboardHeader({
   email: string | null;
   quota?: AccountQuotaUsage | null;
 }) {
+  const online = useOnlineStatus();
+
   return (
     <header className="dashboard-header plan-dashboard-header">
-      <Link className="auth-brand" href="/dashboard" aria-label="hiplah dashboard">
+      <Link
+        className="auth-brand"
+        href={online ? "/dashboard" : "/offline"}
+        aria-label={online ? "hiplah dashboard" : "hiplah Offline Packs"}
+      >
         <BrandMark />
         <span>hiplah</span>
       </Link>

@@ -19,3 +19,17 @@ export const loadFinanceAiImportModal = () =>
   import("@/components/FinanceAiImportModal");
 export const loadChapterBookView = () =>
   import("@/components/ChapterBookView");
+export const loadCreateVaultModal = () =>
+  import("@/components/CreateVaultModal");
+export const loadVaultBookingModal = () =>
+  import("@/components/VaultBookingModal");
+export const loadVaultAiImportModal = () =>
+  import("@/components/VaultAiImportModal");
+export const loadVaultDriverCardModal = () =>
+  import("@/components/VaultDriverCardModal");
+export const loadVaultTicketViewerModal = () =>
+  import("@/components/VaultTicketViewerModal");
+export const loadPushToPlanModal = () =>
+  import("@/components/PushToPlanModal");
+export const loadPushToFinanceModal = () =>
+  import("@/components/PushToFinanceModal");

@@ -729,7 +729,7 @@ export default function ChapterViewer({
 
   async function copyMagicLink() {
     const shareUrl = isDemo
-      ? `${window.location.origin}/demo`
+      ? `${window.location.origin}/demo/chapter`
       : window.location.href;
     setShareLinkCopied(false);
     setShareQrUrl(shareUrl);
@@ -750,7 +750,7 @@ export default function ChapterViewer({
 
   async function copyBookLink() {
     const url = new URL(
-      isDemo ? `${window.location.origin}/demo` : window.location.href,
+      isDemo ? `${window.location.origin}/demo/chapter` : window.location.href,
     );
     url.searchParams.set("view", "book");
     const copied = await copyText(url.toString());

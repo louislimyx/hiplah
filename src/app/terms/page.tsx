@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import BrandMark from "@/components/BrandMark";
+import PublicHeader from "@/components/PublicHeader";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
@@ -11,18 +10,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="terms-page">
-      <header className="terms-header">
-        <Link className="auth-brand" href="/" aria-label="hiplah home">
-          <BrandMark />
-          <span>hiplah</span>
-        </Link>
-        <Link className="terms-back-link" href="/">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m12.75 4.5-5.5 5.5 5.5 5.5M7.75 10h8" />
-          </svg>
-          Back to hiplah
-        </Link>
-      </header>
+      <PublicHeader showBeta />
 
       <main className="terms-main">
         <div className="terms-heading">

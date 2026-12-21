@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { clearAllOfflineData } from "@/lib/offline/db";
 import { createClient } from "@/lib/supabase/client";
 
 export default function SignOutButton({
@@ -17,6 +18,9 @@ export default function SignOutButton({
     setSigningOut(true);
 
     try {
+      // Atomically wipe all cached Vault PDFs/JSON, Plans, Expense Trackers, outbox, and SW page caches before signing out
+      await clearAllOfflineData();
+
       const response = await fetch("/auth/signout", { method: "POST" });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as {

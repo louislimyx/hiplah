@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useOnlineStatus } from "@/components/OfflineProvider";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import { computePlanSyncDiff } from "@/lib/planSync";
@@ -29,6 +30,7 @@ export default function PlanViewClient({
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState("");
+  const online = useOnlineStatus();
 
   useEffect(() => {
     let active = true;
@@ -128,28 +130,46 @@ export default function PlanViewClient({
               {error}
             </p>
           )}
+          {!online && (
+            <div className="offline-status-banner" role="status" style={{ maxWidth: 1160, margin: "0 auto 14px" }}>
+              <div className="offline-status-banner-copy">
+                Offline mode · Open <Link href="/offline">Offline Packs</Link> to read downloaded trips
+              </div>
+            </div>
+          )}
           <TripPlanOptionCView
             plan={detail.plan}
             days={detail.days}
             stops={detail.stops}
             initialDayId={initialDayId}
             editHref={
-              initialDayId
-                ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
-                : `/dashboard/plans/${planId}/edit`
+              online
+                ? initialDayId
+                  ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
+                  : `/dashboard/plans/${planId}/edit`
+                : undefined
             }
             chapterHref={
-              detail.plan.linked_chapter
+              online && detail.plan.linked_chapter
                 ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
                 : undefined
             }
             heroActions={
-              detail.linkedFinanceTracker ? (
-                <Link
-                  href={`/dashboard/finance/${detail.linkedFinanceTracker.id}`}
-                >
-                  Open Finance ↗
-                </Link>
+              detail.linkedFinanceTracker || detail.linkedVault ? (
+                <>
+                  {detail.linkedFinanceTracker && (
+                    <Link
+                      href={`/dashboard/finance/${detail.linkedFinanceTracker.id}`}
+                    >
+                      Open Finance ↗
+                    </Link>
+                  )}
+                  {detail.linkedVault && (
+                    <Link href={`/dashboard/vault/${detail.linkedVault.id}`}>
+                      Open Vault ↗
+                    </Link>
+                  )}
+                </>
               ) : undefined
             }
             backLink={{ href: "/dashboard/plans", label: "← Plans" }}
