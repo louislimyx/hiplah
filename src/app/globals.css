@@ -19885,3 +19885,280 @@ a:focus-visible,
   font-family: var(--font-sans), sans-serif;
   line-height: 1;
 }
+
+
+/* ==========================================================================
+   Vault Shared Secondary Button, Toolbar, Filter Pills & Preview Bar Fixes
+   ========================================================================== */
+
+/* Shared secondary utility button (used across Vault, Finance, Offline, Demo) */
+.plan-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--paper);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-sizing: border-box;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.plan-secondary-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--accent-bright);
+}
+
+.plan-secondary-button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Vault Booking Card Action Row parity (button & anchor dead-level) */
+.vault-booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.vault-booking-actions .vault-action-btn,
+.vault-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  height: auto;
+  padding: 0 14px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+/* Crisp sans-serif arrow inside serif booking titles & datetimes */
+.vault-title-arrow {
+  display: inline-block;
+  font-family: var(--font-sans), sans-serif;
+  font-weight: 400;
+  margin: 0 0.24em;
+  color: var(--accent);
+}
+
+/* Vault Count + Search Toolbar (Owner, Companion, Offline, Demo) */
+.vault-toolbar {
+  margin: 24px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vault-toolbar-top,
+.vault-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 14px;
+}
+
+.vault-toolbar .vault-toolbar-top {
+  margin: 0;
+}
+
+.vault-count-label,
+.vault-hub-count {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--paper-muted);
+  white-space: nowrap;
+}
+
+.vault-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 220px;
+  flex: 0 1 280px;
+  max-width: 100%;
+}
+
+.vault-search-input,
+.vault-list-toolbar .vault-booking-search {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--charcoal-raised);
+  color: var(--paper);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  box-sizing: border-box;
+  transition: border-color 140ms ease;
+}
+
+.vault-list-toolbar .vault-booking-search {
+  width: auto;
+  min-width: 220px;
+  flex: 0 1 280px;
+  padding: 0 12px;
+}
+
+.vault-search-input::placeholder,
+.vault-list-toolbar .vault-booking-search::placeholder {
+  color: var(--paper-faint);
+}
+
+.vault-search-input:focus,
+.vault-list-toolbar .vault-booking-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.vault-search-clear {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vault-search-clear:hover {
+  color: var(--paper);
+}
+
+/* Vault Category Filter Pills (Demo + Owner + Companion + Offline) */
+.vault-category-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.vault-filter-pill,
+.vault-category-strip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--charcoal-raised);
+  color: var(--paper-muted);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.vault-filter-pill:hover,
+.vault-category-strip button:hover {
+  border-color: var(--line-strong);
+  color: var(--paper);
+}
+
+.vault-filter-pill.is-active,
+.vault-category-strip button.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #141413;
+  font-weight: 600;
+}
+
+.vault-day-group {
+  margin-top: 4px;
+}
+
+.vault-day-heading {
+  margin: 24px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.vault-day-group:first-child .vault-day-heading {
+  margin-top: 8px;
+}
+
+/* Fix Sample Preview Bar left/right edge clipping across all viewports */
+.demo-preview-bar {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: clip;
+}
+
+.demo-preview-bar-inner {
+  width: min(100%, 1440px);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 10px clamp(16px, 3vw, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.demo-preview-meta,
+.demo-preview-actions {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.demo-preview-tabs {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .vault-search-wrap,
+  .vault-list-toolbar .vault-booking-search {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .demo-preview-bar-inner {
+    padding: 10px 16px;
+    gap: 8px 12px;
+  }
+}

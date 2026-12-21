@@ -198,14 +198,26 @@ export default function DemoVaultClient() {
               {filteredBookings.length}{" "}
               {filteredBookings.length === 1 ? "booking" : "bookings"}
             </span>
-            <input
-              type="search"
-              className="vault-search-input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search PNR, hotel, flight..."
-              aria-label="Search sample bookings"
-            />
+            <div className="vault-search-wrap">
+              <input
+                type="search"
+                className="vault-search-input"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search PNR, hotel, flight..."
+                aria-label="Search sample bookings"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="vault-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => setSearch("")}
+                >
+                  ×
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="vault-category-pills" role="tablist" aria-label="Category filter">

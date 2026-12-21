@@ -21,6 +21,21 @@ export type VaultBookingCardProps = {
   onOpenTicketViewer: (booking: VaultBooking) => void;
 };
 
+function renderTitleWithArrows(text: string) {
+  const parts = text.split(/\s*(?:->|→)\s*/);
+  if (parts.length <= 1) return text;
+  return parts.map((part, idx) => (
+    <span key={`${idx}-${part}`}>
+      {idx > 0 && (
+        <span className="vault-title-arrow" aria-hidden="true">
+          →
+        </span>
+      )}
+      {part}
+    </span>
+  ));
+}
+
 export default function VaultBookingCard({
   booking,
   highlightLabel,
@@ -133,12 +148,23 @@ export default function VaultBookingCard({
       </div>
 
       <div className="vault-booking-main">
-        <h3 className="vault-booking-title">{booking.title}</h3>
+        <h3 className="vault-booking-title">
+          {renderTitleWithArrows(booking.title)}
+        </h3>
 
         {(startLabel || endLabel) && (
           <p className="vault-booking-datetime">
             {startLabel}
-            {endLabel ? ` -> ${endLabel}` : ""}
+            {endLabel ? (
+              <>
+                <span className="vault-title-arrow" aria-hidden="true">
+                  →
+                </span>
+                {endLabel}
+              </>
+            ) : (
+              ""
+            )}
           </p>
         )}
 
