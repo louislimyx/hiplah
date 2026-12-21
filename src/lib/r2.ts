@@ -225,6 +225,21 @@ export function generateVaultPresignedPutUrl(
   );
 }
 
+export async function putVaultObjectBuffer(
+  key: string,
+  body: Buffer | Uint8Array,
+  contentType: VaultAllowedMimeType,
+) {
+  await r2.send(
+    new PutObjectCommand({
+      Bucket: vaultBucketName(),
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+}
+
 export async function headVaultObject(key: string) {
   return r2.send(
     new HeadObjectCommand({

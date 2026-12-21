@@ -18,6 +18,7 @@ import {
   loadVaultAiImportModal,
   loadVaultBookingModal,
   loadVaultDriverCardModal,
+  loadVaultEmailViewerModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import type { AccountQuotaUsage } from "@/lib/quotas";
@@ -41,6 +42,9 @@ const VaultBookingModal = dynamic(loadVaultBookingModal, { ssr: false });
 const VaultAiImportModal = dynamic(loadVaultAiImportModal, { ssr: false });
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
 const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
+  ssr: false,
+});
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
   ssr: false,
 });
 const PushToPlanModal = dynamic(loadPushToPlanModal, { ssr: false });
@@ -110,10 +114,24 @@ export default function VaultWorkspace({
   const [aiModalMounted, setAiModalMounted] = useState(false);
   const [drawerBookingId, setDrawerBookingId] = useState<string | null>(null);
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
     attachmentId?: string;
   } | null>(null);
+
+  // Inbound email forwarding state
+  const [inboundCopied, setInboundCopied] = useState(false);
+  const [inboundBusy, setInboundBusy] = useState(false);
+  const [inboundError, setInboundError] = useState("");
+  const [inboundMessage, setInboundMessage] = useState("");
+  const inboundDomain =
+    process.env.NEXT_PUBLIC_VAULT_INBOUND_DOMAIN?.trim() || "";
+  const inboundAddress =
+    inboundDomain && vault.inbound_email_token
+      ? `vault-${vault.inbound_email_token}@${inboundDomain}`
+      : null;
   const [pushPlanBooking, setPushPlanBooking] = useState<VaultBooking | null>(
     null,
   );
@@ -456,6 +474,66 @@ export default function VaultWorkspace({
     }
   }
 
+  async function handleCopyInboundAddress() {
+    if (!inboundAddress) {
+      setActiveTab("settings");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(inboundAddress);
+      setInboundCopied(true);
+      window.setTimeout(() => setInboundCopied(false), 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  async function handleInboundAction(
+    payload: { action: "resetToken" } | { enabled: boolean },
+  ) {
+    if (inboundBusy) return;
+    setInboundBusy(true);
+    setInboundError("");
+    setInboundMessage("");
+    try {
+      const response = await fetch(`/api/vault/${vault.id}/inbound`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        inbound_email_token?: string;
+        inbound_email_enabled?: boolean;
+        error?: string;
+      };
+      if (!response.ok) {
+        setInboundError(
+          data.error ?? "Unable to update email forwarding settings.",
+        );
+        return;
+      }
+      setVault((current) => ({
+        ...current,
+        inbound_email_token:
+          data.inbound_email_token ?? current.inbound_email_token,
+        inbound_email_enabled:
+          data.inbound_email_enabled ?? current.inbound_email_enabled,
+      }));
+      setInboundMessage(
+        "action" in payload
+          ? "Forwarding address reset. The old address will no longer accept emails."
+          : payload.enabled
+            ? "Email forwarding enabled."
+            : "Email forwarding paused.",
+      );
+      router.refresh();
+    } catch {
+      setInboundError("Network error while updating forwarding settings.");
+    } finally {
+      setInboundBusy(false);
+    }
+  }
+
   async function handleCopyCompanionLink() {
     if (typeof window === "undefined") return;
     const url = `${window.location.origin}/vault/${vault.share_token}`;
@@ -548,6 +626,15 @@ export default function VaultWorkspace({
           </div>
 
           <div className="vault-hero-actions">
+            {inboundAddress && vault.inbound_email_enabled !== false && (
+              <button
+                type="button"
+                className="plan-secondary-button"
+                onClick={() => void handleCopyInboundAddress()}
+              >
+                {inboundCopied ? "Copied address ✓" : "Forward email"}
+              </button>
+            )}
             <button
               type="button"
               className="plan-secondary-button"
@@ -661,6 +748,7 @@ export default function VaultWorkspace({
                   onOpenTicketViewer={(b) =>
                     setTicketViewerState({ booking: b })
                   }
+                  onOpenEmail={(b) => setEmailViewerBooking(b)}
                 />
               </section>
             )}
@@ -771,6 +859,7 @@ export default function VaultWorkspace({
                         onOpenTicketViewer={(b) =>
                           setTicketViewerState({ booking: b })
                         }
+                        onOpenEmail={(b) => setEmailViewerBooking(b)}
                       />
                     ))}
                   </div>
@@ -781,6 +870,82 @@ export default function VaultWorkspace({
         </div>
       ) : (
         <div className="vault-settings-stack">
+          <section className="vault-settings-panel">
+            <p className="vault-section-kicker">
+              EMAIL FORWARDING (DROP BOX)
+            </p>
+            <p className="vault-hint">
+              Forward booking emails here to save the full email, QR codes, and
+              PDF tickets privately to this Vault.
+            </p>
+
+            {inboundAddress ? (
+              <div className="vault-companion-controls">
+                <div className="vault-pnr-bar">
+                  <div className="vault-pnr-copy-group">
+                    <span className="vault-pnr-label">
+                      {vault.inbound_email_enabled === false
+                        ? "FORWARDING PAUSED"
+                        : "VAULT DROP BOX ADDRESS"}
+                    </span>
+                    <code className="vault-inbound-url">{inboundAddress}</code>
+                  </div>
+                  <button
+                    type="button"
+                    className={`vault-pnr-copy-btn ${
+                      inboundCopied ? "is-copied" : ""
+                    }`}
+                    onClick={() => void handleCopyInboundAddress()}
+                  >
+                    {inboundCopied ? "Copied ✓" : "Copy address"}
+                  </button>
+                </div>
+
+                <div className="vault-companion-action-row">
+                  <button
+                    type="button"
+                    className="plan-secondary-button"
+                    disabled={inboundBusy}
+                    onClick={() =>
+                      void handleInboundAction({
+                        enabled: vault.inbound_email_enabled === false,
+                      })
+                    }
+                  >
+                    {vault.inbound_email_enabled === false
+                      ? "Enable forwarding"
+                      : "Pause forwarding"}
+                  </button>
+                  <button
+                    type="button"
+                    className="plan-secondary-button"
+                    disabled={inboundBusy}
+                    onClick={() =>
+                      void handleInboundAction({ action: "resetToken" })
+                    }
+                  >
+                    Reset address
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="vault-privacy-banner">
+                Email forwarding activates once{" "}
+                <code>NEXT_PUBLIC_VAULT_INBOUND_DOMAIN</code> is configured for
+                this environment.
+              </p>
+            )}
+
+            {inboundError && (
+              <p className="plan-error" role="alert">
+                {inboundError}
+              </p>
+            )}
+            {inboundMessage && (
+              <p className="vault-success-msg">{inboundMessage}</p>
+            )}
+          </section>
+
           <section className="vault-settings-panel">
             <p className="vault-section-kicker">COMPANION SHARING (READ ONLY)</p>
             <p className="vault-privacy-banner">
@@ -1076,6 +1241,11 @@ export default function VaultWorkspace({
         onOpenTicketViewer={(b, attachmentId) =>
           setTicketViewerState({ booking: b, attachmentId })
         }
+        onOpenEmail={(b) => setEmailViewerBooking(b)}
+        onOpenAiImport={() => {
+          setDrawerBookingId(null);
+          openAiImport();
+        }}
         onPushToPlan={(b) => {
           setDrawerBookingId(null);
           setPushPlanBooking(b);
@@ -1178,6 +1348,14 @@ export default function VaultWorkspace({
           initialAttachmentId={ticketViewerState.attachmentId}
           offlineScopeKey={vaultScopeKey}
           onClose={() => setTicketViewerState(null)}
+        />
+      )}
+
+      {emailViewerBooking && (
+        <VaultEmailViewerModal
+          booking={emailViewerBooking}
+          onClose={() => setEmailViewerBooking(null)}
+          onOpenAiImport={online ? openAiImport : undefined}
         />
       )}
     </main>

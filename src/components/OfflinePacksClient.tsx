@@ -25,6 +25,7 @@ import type { ExpenseEntry, ExpenseTrackerDetail } from "@/lib/finance-types";
 import {
   loadExpenseEntryModal,
   loadVaultDriverCardModal,
+  loadVaultEmailViewerModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import {
@@ -71,6 +72,9 @@ import {
 
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
 const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
+  ssr: false,
+});
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
   ssr: false,
 });
 const ExpenseEntryModal = dynamic(loadExpenseEntryModal, { ssr: false });
@@ -841,6 +845,8 @@ function OfflineTripReader({
   const [vaultSearch, setVaultSearch] = useState("");
   const [drawerBooking, setDrawerBooking] = useState<VaultBooking | null>(null);
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
     attachmentId?: string;
@@ -1377,6 +1383,7 @@ function OfflineTripReader({
                       onOpenTicketViewer={(b) =>
                         setTicketViewerState({ booking: b })
                       }
+                      onOpenEmail={(b) => setEmailViewerBooking(b)}
                     />
                   ))}
                 </div>
@@ -1728,6 +1735,22 @@ function OfflineTripReader({
                 </div>
               )}
 
+              {(drawerBooking.email_html_snapshot ||
+                drawerBooking.email_text_body) && (
+                <div className="vault-drawer-section">
+                  <span className="vault-section-kicker">FORWARDED EMAIL</span>
+                  <div className="vault-email-drawer-actions">
+                    <button
+                      type="button"
+                      className="plan-secondary-button"
+                      onClick={() => setEmailViewerBooking(drawerBooking)}
+                    >
+                      View original email
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {drawerBooking.notes && (
                 <div className="vault-drawer-section">
                   <span className="vault-section-kicker">NOTES</span>
@@ -1787,6 +1810,13 @@ function OfflineTripReader({
           initialAttachmentId={ticketViewerState.attachmentId}
           offlineScopeKey={vaultScopeKey}
           onClose={() => setTicketViewerState(null)}
+        />
+      )}
+
+      {emailViewerBooking && (
+        <VaultEmailViewerModal
+          booking={emailViewerBooking}
+          onClose={() => setEmailViewerBooking(null)}
         />
       )}
 

@@ -19,6 +19,7 @@ export type VaultBookingCardProps = {
   onOpenDetails: (booking: VaultBooking) => void;
   onOpenDriverCard: (booking: VaultBooking) => void;
   onOpenTicketViewer: (booking: VaultBooking) => void;
+  onOpenEmail?: (booking: VaultBooking) => void;
 };
 
 function renderTitleWithArrows(text: string) {
@@ -45,6 +46,7 @@ export default function VaultBookingCard({
   onOpenDetails,
   onOpenDriverCard,
   onOpenTicketViewer,
+  onOpenEmail,
 }: VaultBookingCardProps) {
   const [copied, setCopied] = useState(false);
 
@@ -134,6 +136,9 @@ export default function VaultBookingCard({
           >
             {booking.visibility === "shared" ? "Shared" : "Personal"}
           </span>
+          {booking.needs_review && (
+            <span className="vault-badge vault-badge-review">Needs review</span>
+          )}
           {booking.pushed_plan_stop_id && (
             <span className="vault-badge vault-badge-synced">In Plan</span>
           )}
@@ -233,6 +238,17 @@ export default function VaultBookingCard({
               Map ↗
             </a>
           )}
+          {booking.needs_review &&
+            onOpenEmail &&
+            (booking.email_html_snapshot || booking.email_text_body) && (
+              <button
+                type="button"
+                className="plan-secondary-button vault-action-btn"
+                onClick={() => onOpenEmail(booking)}
+              >
+                View Email
+              </button>
+            )}
           <button
             type="button"
             className="plan-secondary-button vault-action-btn"
