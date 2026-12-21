@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import Header from "@/components/Header";
+import PublicHeader from "@/components/PublicHeader";
 import { createClient } from "@/lib/supabase/server";
 import landingPhoto from "../../public/sample-photos/Landing/Singapore.jpg";
 
@@ -25,7 +25,7 @@ async function HomeContent() {
 
   return (
     <div className="landing-page min-h-screen flex flex-col">
-      <Header showBeta showNav />
+      <PublicHeader showBeta />
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
           <p className="chapter-kicker">YOUR MOMENTS, THOUGHTFULLY CURATED</p>
@@ -64,7 +64,7 @@ async function HomeContent() {
               src={landingPhoto}
               alt="A luminous indoor garden waterfall beneath a geometric glass canopy"
               fill
-              sizes="(min-width: 901px) 430px, 100vw"
+              sizes="(min-width: 960px) 52vw, 100vw"
               priority
               loading="eager"
             />
@@ -93,7 +93,7 @@ async function HomeContent() {
               <span>03</span>
               <h2>
                 hiplah Finance{" "}
-                <small className="workspace-menu-beta">BETA</small>
+                <span className="public-beta-badge">Beta</span>
               </h2>
               <p>
                 Multi-currency Expense Tracker with live FX converter, AI
@@ -104,7 +104,7 @@ async function HomeContent() {
             <article>
               <span>04</span>
               <h2>
-                hiplah Vault <small className="workspace-menu-beta">BETA</small>
+                hiplah Vault <span className="public-beta-badge">Beta</span>
               </h2>
               <p>
                 Private booking confirmations, PNR codes, local taxi cards, and
@@ -120,21 +120,23 @@ async function HomeContent() {
         </section>
       </main>
       <footer className="landing-footer">
-        <div>
-          <span className="landing-footer-brand">hiplah</span>
-          <span>
-            Ad-free photo chapters and group tools for trips and special
-            moments.
-          </span>
+        <div className="landing-footer-inner">
+          <div className="landing-footer-brand-wrap">
+            <span className="landing-footer-brand">hiplah</span>
+            <span>
+              Ad-free photo chapters and group tools for trips and special
+              moments.
+            </span>
+          </div>
+          <nav aria-label="Footer">
+            <Link href="/demo">Samples</Link>
+            <Link href="/about">About</Link>
+            <Link href="/install">Install</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/login">Sign in</Link>
+          </nav>
         </div>
-        <nav aria-label="Footer">
-          <Link href="/demo">Samples</Link>
-          <Link href="/about">About</Link>
-          <Link href="/install">Install</Link>
-          <Link href="/terms">Terms &amp; Conditions</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/login">Sign in</Link>
-        </nav>
       </footer>
     </div>
   );

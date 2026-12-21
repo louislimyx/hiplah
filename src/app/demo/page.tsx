@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Header from "@/components/Header";
+import PublicHeader from "@/components/PublicHeader";
 
 export const metadata: Metadata = {
   title: "Samples · hiplah",
@@ -63,7 +63,7 @@ export default async function DemoSamplesHubPage({
 
   return (
     <div className="landing-page min-h-screen flex flex-col">
-      <Header showBeta showNav />
+      <PublicHeader showBeta />
 
       <main className="landing-shell samples-hub-shell flex-1">
         <header className="samples-hub-header">
@@ -86,7 +86,7 @@ export default async function DemoSamplesHubPage({
               <h2>
                 {product.title}
                 {product.beta && (
-                  <small className="workspace-menu-beta">BETA</small>
+                  <span className="public-beta-badge">Beta</span>
                 )}
               </h2>
               <p>{product.description}</p>
@@ -135,15 +135,19 @@ export default async function DemoSamplesHubPage({
       </main>
 
       <footer className="landing-footer">
-        <div>
-          <span className="landing-footer-brand">hiplah</span>
-          <span>Plan the moments. Keep the memories.</span>
+        <div className="landing-footer-inner">
+          <div className="landing-footer-brand-wrap">
+            <span className="landing-footer-brand">hiplah</span>
+            <span>Plan the moments. Keep the memories.</span>
+          </div>
+          <nav aria-label="Footer">
+            <Link href="/">Home</Link>
+            <Link href="/about">About</Link>
+            <Link href="/install">Install</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+          </nav>
         </div>
-        <nav aria-label="Footer">
-          <Link href="/">Home</Link>
-          <Link href="/about">About</Link>
-          <Link href="/terms">Terms</Link>
-        </nav>
       </footer>
     </div>
   );

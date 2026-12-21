@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import BrandMark from "@/components/BrandMark";
+import PublicHeader from "@/components/PublicHeader";
 import {
   MAX_CHAPTERS_PER_USER,
   MAX_FILE_SIZE_BYTES,
@@ -18,19 +18,8 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="terms-page">
-      <header className="terms-header">
-        <Link className="auth-brand" href="/" aria-label="hiplah home">
-          <BrandMark />
-          <span>hiplah</span>
-        </Link>
-        <Link className="terms-back-link" href="/">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m12.75 4.5-5.5 5.5 5.5 5.5M7.75 10h8" />
-          </svg>
-          Back to hiplah
-        </Link>
-      </header>
+    <div className="terms-page landing-page">
+      <PublicHeader showBeta />
 
       <main className="terms-main">
         <div className="terms-heading">
@@ -159,6 +148,21 @@ export default function AboutPage() {
           <Link href="/terms">Terms &amp; Conditions</Link>
         </nav>
       </main>
+      <footer className="landing-footer">
+        <div className="landing-footer-inner">
+          <div className="landing-footer-brand-wrap">
+            <span className="landing-footer-brand">hiplah</span>
+            <span>Plan the moments. Keep the memories.</span>
+          </div>
+          <nav aria-label="Footer">
+            <Link href="/">Home</Link>
+            <Link href="/demo">Samples</Link>
+            <Link href="/install">Install</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }
