@@ -49,6 +49,11 @@ export async function PATCH(request: Request, context: Context) {
       visibility: parseVaultVisibility(rawBody.visibility),
       updated_at: new Date().toISOString(),
     };
+  } else if (keys.length === 1 && keys[0] === "needs_review") {
+    updatePayload = {
+      needs_review: Boolean(rawBody.needs_review),
+      updated_at: new Date().toISOString(),
+    };
   } else {
     const parsed = parseVaultBookingInput(rawBody);
     if (!parsed.ok) {
@@ -56,6 +61,7 @@ export async function PATCH(request: Request, context: Context) {
     }
     updatePayload = {
       ...parsed.data,
+      needs_review: false,
       updated_at: new Date().toISOString(),
     };
   }

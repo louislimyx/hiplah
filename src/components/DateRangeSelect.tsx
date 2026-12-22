@@ -1,12 +1,15 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { getLocalTodayDateString } from "@/lib/dates";
 
 const MONTHS = [
@@ -40,12 +43,48 @@ export default function DateRangeSelect({
   onComplete,
 }: DateRangeSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
   const initialDate = parseDate(startDate) ?? parseDate(getLocalTodayDateString())!;
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(initialDate.getUTCMonth());
   const [year, setYear] = useState(initialDate.getUTCFullYear());
   const [selectingEnd, setSelectingEnd] = useState(false);
+  const [popoverCoords, setPopoverCoords] = useState<{
+    top: number;
+    left: number;
+    width: number;
+  } | null>(null);
+
+  const updatePopoverPosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const margin = 12;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(340, Math.max(260, vw - margin * 2));
+    const measuredHeight = popoverRef.current?.offsetHeight || 396;
+
+    // Align right edge when trigger is near right side of viewport, else align left
+    let left =
+      rect.left + width > vw - margin ? rect.right - width : rect.left;
+    left = Math.max(margin, Math.min(left, vw - width - margin));
+
+    // Place below trigger by default; flip upward or clamp if clipped at bottom
+    let top = rect.bottom + 6;
+    if (top + measuredHeight > vh - margin) {
+      const aboveTop = rect.top - measuredHeight - 6;
+      if (aboveTop >= margin) {
+        top = aboveTop;
+      } else {
+        top = Math.max(margin, vh - measuredHeight - margin);
+      }
+    }
+
+    setPopoverCoords({ top, left, width });
+  }, []);
 
   const calendarDays = useMemo(() => {
     const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
@@ -72,14 +111,26 @@ export default function DateRangeSelect({
     });
   }, [month, year]);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    updatePopoverPosition();
+    const raf = window.requestAnimationFrame(updatePopoverPosition);
+    window.addEventListener("resize", updatePopoverPosition);
+    window.addEventListener("scroll", updatePopoverPosition, true);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updatePopoverPosition);
+      window.removeEventListener("scroll", updatePopoverPosition, true);
+    };
+  }, [open, updatePopoverPosition]);
+
   useEffect(() => {
     if (!open) return;
     function closeOutside(event: PointerEvent) {
-      if (
-        rootRef.current &&
-        event.target instanceof Node &&
-        !rootRef.current.contains(event.target)
-      ) {
+      if (!(event.target instanceof Node)) return;
+      const inRoot = rootRef.current?.contains(event.target) ?? false;
+      const inPopover = popoverRef.current?.contains(event.target) ?? false;
+      if (!inRoot && !inPopover) {
         setOpen(false);
         setSelectingEnd(false);
         onComplete?.();
@@ -87,6 +138,7 @@ export default function DateRangeSelect({
     }
     function closeOnEscape(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
+        event.stopPropagation();
         setOpen(false);
         setSelectingEnd(false);
         onComplete?.();
@@ -136,6 +188,7 @@ export default function DateRangeSelect({
     <div className="date-range-select" ref={rootRef}>
       <span className="date-range-label">Date Range</span>
       <button
+        ref={triggerRef}
         type="button"
         className="date-range-trigger"
         aria-haspopup="dialog"
@@ -156,13 +209,31 @@ export default function DateRangeSelect({
           <path d="m4 6 4 4 4-4" />
         </svg>
       </button>
-      {open && (
-        <div
-          className="date-range-popover"
-          id={popoverId}
-          role="dialog"
-          aria-label="Choose date range"
-        >
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            className="date-range-popover date-range-popover-portal"
+            id={popoverId}
+            role="dialog"
+            aria-label="Choose date range"
+            style={
+              popoverCoords
+                ? {
+                    position: "fixed",
+                    top: `${popoverCoords.top}px`,
+                    left: `${popoverCoords.left}px`,
+                    width: `${popoverCoords.width}px`,
+                  }
+                : {
+                    position: "fixed",
+                    visibility: "hidden",
+                    top: 0,
+                    left: 0,
+                  }
+            }
+          >
           <div className="date-range-summary">
             <div>
               <span>Start</span>
@@ -262,7 +333,8 @@ export default function DateRangeSelect({
               Done
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

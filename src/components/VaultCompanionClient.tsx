@@ -567,6 +567,20 @@ export default function VaultCompanionClient({
                   ? "Only bookings marked Shared by the organizer appear here."
                   : "Try clearing your search or selecting All categories."}
               </p>
+              {sortedBookings.length > 0 && (
+                <div className="vault-empty-actions">
+                  <button
+                    type="button"
+                    className="plan-secondary-button vault-empty-reset-btn"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCategoryFilter("all");
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              )}
             </section>
           ) : (
             <div className="vault-timeline">

@@ -107,8 +107,15 @@ export type VaultBooking = {
   notes: string | null;
   pushed_plan_stop_id: string | null;
   pushed_finance_entry_id: string | null;
+  source?: "manual" | "ai_import" | "email_forward";
   source_type: "manual" | "ai_import" | "email_inbound";
   source_ref: string | null;
+  needs_review?: boolean;
+  source_email_from?: string | null;
+  source_email_subject?: string | null;
+  source_email_received_at?: string | null;
+  email_text_body?: string | null;
+  email_html_snapshot?: string | null;
   sort_order: number;
   created_at: string;
   updated_at: string;
@@ -149,6 +156,8 @@ export type VaultSummary = {
   share_token: string;
   companion_enabled: boolean;
   pin_version: number;
+  inbound_email_token?: string | null;
+  inbound_email_enabled?: boolean;
   created_at: string;
   updated_at: string;
   booking_count: number;
@@ -176,6 +185,8 @@ export type VaultDetail = {
   share_token: string;
   companion_enabled: boolean;
   pin_version: number;
+  inbound_email_token?: string | null;
+  inbound_email_enabled?: boolean;
   created_at: string;
   updated_at: string;
   linked_plan: VaultLinkedPlan | null;

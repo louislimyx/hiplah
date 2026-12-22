@@ -210,6 +210,7 @@ export default function CreateChapterModal({
                 <span>Category</span>
                 <select
                   value={category}
+                  className={!category ? "is-placeholder" : undefined}
                   onChange={(event) => setCategory(event.target.value)}
                 >
                   <option value="">Not set</option>

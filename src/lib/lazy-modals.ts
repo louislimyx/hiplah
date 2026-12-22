@@ -29,6 +29,9 @@ export const loadVaultDriverCardModal = () =>
   import("@/components/VaultDriverCardModal");
 export const loadVaultTicketViewerModal = () =>
   import("@/components/VaultTicketViewerModal");
+
+export const loadVaultEmailViewerModal = () =>
+  import("@/components/VaultEmailViewerModal");
 export const loadPushToPlanModal = () =>
   import("@/components/PushToPlanModal");
 export const loadPushToFinanceModal = () =>

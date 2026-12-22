@@ -572,3 +572,12 @@ Every pass lands on `dev`, runs migrations on staging Supabase (`hiplah-dev`) fi
   - Save a Vault (with PDF + image tickets) and a Plan offline, toggle Chrome DevTools Offline / iPhone Airplane Mode, reload, and verify bookings, PNR copy, `Show to Driver`, `Show Ticket / QR` blobs, and Plan Day Sheet all render with zero network requests.
   - Sign out as owner (or click `Lock` as companion) and verify IndexedDB `vaults` and `vault_blobs` are completely empty.
   - Update `docs/PRODUCT_PAPER.md` once Pass 1-3 are verified on `dev` before the `dev` -> `main` release PR.
+
+
+---
+
+## Pass 4 Implementation Status (Completed on `dev`)
+- **Full-Email Drop Box (Resend Inbound, `$0` AI Cost):**
+  - Migration `023_hiplah_vault_inbound_email.sql` applied on staging `hiplah-dev` (backfills/defaults `trip_vaults.inbound_email_token` + `inbound_email_enabled`, adds `source`, `needs_review`, `source_email_message_id`, `source_email_from`, `source_email_subject`, `source_email_received_at`, `email_text_body`, and `email_html_snapshot` to `vault_bookings` with partial unique idempotency index, and refreshes `get_vault_companion_data()` without leaking `inbound_email_token` or `source_email_from`).
+  - `POST /api/webhooks/resend/inbound`: Verifies Resend/Svix HMAC-SHA256 signatures with 5-minute replay protection (`RESEND_WEBHOOK_SECRET`), fetches full body and attachments via Resend Receiving API (`RESEND_API_KEY`), sanitizes HTML (`src/lib/vaultEmailSanitizer.ts`), validates attachment magic bytes against the `10 MB` per-file / `5` per-booking / `500 MB` unified account quota, uploads accepted PDFs/images (including inline `cid:` QR images) to private Vault R2 (`R2_VAULT_BUCKET_NAME`), and creates a `visibility = 'personal'`, `needs_review = true` draft booking.
+  - Owner UI (`VaultWorkspace.tsx`, `PATCH /api/vault/[id]/inbound`, `VaultBookingCard.tsx`, `VaultBookingDrawer.tsx`, `VaultEmailViewerModal.tsx`) + Offline Packs (`/offline?trip=...`) support copying/pausing/resetting the forwarding address (`NEXT_PUBLIC_VAULT_INBOUND_DOMAIN`), viewing the original email inside a strictly sandboxed `<iframe sandbox="" referrerPolicy="no-referrer" />` with Plain Text toggle, and 1-tap `Copy text for AI`.

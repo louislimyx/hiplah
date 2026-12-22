@@ -25,6 +25,7 @@ import type { ExpenseEntry, ExpenseTrackerDetail } from "@/lib/finance-types";
 import {
   loadExpenseEntryModal,
   loadVaultDriverCardModal,
+  loadVaultEmailViewerModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import {
@@ -71,6 +72,9 @@ import {
 
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
 const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
+  ssr: false,
+});
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
   ssr: false,
 });
 const ExpenseEntryModal = dynamic(loadExpenseEntryModal, { ssr: false });
@@ -841,6 +845,8 @@ function OfflineTripReader({
   const [vaultSearch, setVaultSearch] = useState("");
   const [drawerBooking, setDrawerBooking] = useState<VaultBooking | null>(null);
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
     attachmentId?: string;
@@ -1361,28 +1367,58 @@ function OfflineTripReader({
             ))}
           </div>
 
-          <div className="vault-timeline">
-            {groupedByDay.map(([dayKey, dayBookings]) => (
-              <section key={dayKey} className="vault-day-group">
-                <h2 className="vault-day-heading">
-                  {formatVaultDayHeading(dayKey)}
-                </h2>
-                <div className="vault-day-cards">
-                  {dayBookings.map((booking) => (
-                    <VaultBookingCard
-                      key={booking.id}
-                      booking={booking}
-                      onOpenDetails={(b) => setDrawerBooking(b)}
-                      onOpenDriverCard={(b) => setDriverBooking(b)}
-                      onOpenTicketViewer={(b) =>
-                        setTicketViewerState({ booking: b })
-                      }
-                    />
-                  ))}
+          {groupedByDay.length === 0 ? (
+            <section className="plan-empty-card vault-empty-card">
+              <h2>
+                {sortedBookings.length === 0
+                  ? "No bookings saved in this Offline Pack"
+                  : "No matching bookings"}
+              </h2>
+              <p>
+                {sortedBookings.length === 0
+                  ? "Bookings saved to this Vault will appear here once synced offline."
+                  : "Try clearing your search or selecting All categories."}
+              </p>
+              {sortedBookings.length > 0 && (
+                <div className="vault-empty-actions">
+                  <button
+                    type="button"
+                    className="plan-secondary-button vault-empty-reset-btn"
+                    onClick={() => {
+                      setVaultSearch("");
+                      setCategoryFilter("all");
+                    }}
+                  >
+                    Reset filters
+                  </button>
                 </div>
-              </section>
-            ))}
-          </div>
+              )}
+            </section>
+          ) : (
+            <div className="vault-timeline">
+              {groupedByDay.map(([dayKey, dayBookings]) => (
+                <section key={dayKey} className="vault-day-group">
+                  <h2 className="vault-day-heading">
+                    {formatVaultDayHeading(dayKey)}
+                  </h2>
+                  <div className="vault-day-cards">
+                    {dayBookings.map((booking) => (
+                      <VaultBookingCard
+                        key={booking.id}
+                        booking={booking}
+                        onOpenDetails={(b) => setDrawerBooking(b)}
+                        onOpenDriverCard={(b) => setDriverBooking(b)}
+                        onOpenTicketViewer={(b) =>
+                          setTicketViewerState({ booking: b })
+                        }
+                        onOpenEmail={(b) => setEmailViewerBooking(b)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1728,6 +1764,22 @@ function OfflineTripReader({
                 </div>
               )}
 
+              {(drawerBooking.email_html_snapshot ||
+                drawerBooking.email_text_body) && (
+                <div className="vault-drawer-section">
+                  <span className="vault-section-kicker">FORWARDED EMAIL</span>
+                  <div className="vault-email-drawer-actions">
+                    <button
+                      type="button"
+                      className="plan-secondary-button"
+                      onClick={() => setEmailViewerBooking(drawerBooking)}
+                    >
+                      View original email
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {drawerBooking.notes && (
                 <div className="vault-drawer-section">
                   <span className="vault-section-kicker">NOTES</span>
@@ -1787,6 +1839,13 @@ function OfflineTripReader({
           initialAttachmentId={ticketViewerState.attachmentId}
           offlineScopeKey={vaultScopeKey}
           onClose={() => setTicketViewerState(null)}
+        />
+      )}
+
+      {emailViewerBooking && (
+        <VaultEmailViewerModal
+          booking={emailViewerBooking}
+          onClose={() => setEmailViewerBooking(null)}
         />
       )}
 

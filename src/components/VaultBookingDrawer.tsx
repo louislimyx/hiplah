@@ -33,6 +33,8 @@ export default function VaultBookingDrawer({
   onDelete,
   onOpenDriverCard,
   onOpenTicketViewer,
+  onOpenEmail,
+  onOpenAiImport,
   onPushToPlan,
   onPushToFinance,
   onBookingUpdated,
@@ -46,12 +48,16 @@ export default function VaultBookingDrawer({
   onDelete: (booking: VaultBooking) => void;
   onOpenDriverCard: (booking: VaultBooking) => void;
   onOpenTicketViewer: (booking: VaultBooking, attachmentId?: string) => void;
+  onOpenEmail?: (booking: VaultBooking) => void;
+  onOpenAiImport?: () => void;
   onPushToPlan: (booking: VaultBooking) => void;
   onPushToFinance: (booking: VaultBooking) => void;
   onBookingUpdated: (updated: VaultBooking) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedEmailText, setCopiedEmailText] = useState(false);
+  const [markingReviewed, setMarkingReviewed] = useState(false);
   const [togglingVisibility, setTogglingVisibility] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -102,6 +108,39 @@ export default function VaultBookingDrawer({
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Ignore clipboard failures
+    }
+  }
+
+  async function handleCopyEmailText() {
+    const text = booking?.email_text_body?.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedEmailText(true);
+      window.setTimeout(() => setCopiedEmailText(false), 2200);
+    } catch {
+      // Ignore clipboard failures
+    }
+  }
+
+  async function handleMarkReviewed() {
+    if (!booking || markingReviewed) return;
+    setMarkingReviewed(true);
+    try {
+      const response = await fetch(
+        `/api/vault/${vaultId}/bookings/${booking.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ needs_review: false }),
+        },
+      );
+      if (response.ok) {
+        const data = (await response.json()) as { booking: VaultBooking };
+        onBookingUpdated(data.booking);
+      }
+    } finally {
+      setMarkingReviewed(false);
     }
   }
 
@@ -245,6 +284,71 @@ export default function VaultBookingDrawer({
         </header>
 
         <div className="vault-drawer-body">
+          {booking.needs_review && (
+            <div className="vault-review-banner">
+              <div>
+                <strong>Forwarded email draft</strong>
+                <p>
+                  Review the date, PNR, or category when ready, or mark it
+                  reviewed as-is.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="plan-secondary-button"
+                disabled={markingReviewed}
+                onClick={() => void handleMarkReviewed()}
+              >
+                {markingReviewed ? "Saving..." : "Mark reviewed"}
+              </button>
+            </div>
+          )}
+
+          {(booking.email_html_snapshot || booking.email_text_body) && (
+            <div className="vault-drawer-section">
+              <span className="vault-section-kicker">FORWARDED EMAIL</span>
+              {booking.source_email_subject && (
+                <p className="vault-drawer-line">
+                  <strong>Subject:</strong> {booking.source_email_subject}
+                </p>
+              )}
+              {booking.source_email_from && (
+                <p className="vault-drawer-line">
+                  <strong>From:</strong> {booking.source_email_from}
+                </p>
+              )}
+              <div className="vault-email-drawer-actions">
+                {onOpenEmail && (
+                  <button
+                    type="button"
+                    className="plan-secondary-button"
+                    onClick={() => onOpenEmail(booking)}
+                  >
+                    View original email
+                  </button>
+                )}
+                {booking.email_text_body && (
+                  <button
+                    type="button"
+                    className="plan-secondary-button"
+                    onClick={() => void handleCopyEmailText()}
+                  >
+                    {copiedEmailText ? "Copied text ✓" : "Copy text for AI"}
+                  </button>
+                )}
+                {onOpenAiImport && (
+                  <button
+                    type="button"
+                    className="plan-secondary-button"
+                    onClick={onOpenAiImport}
+                  >
+                    Open AI Import
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {booking.confirmation_code && (
             <div className="vault-pnr-bar">
               <div className="vault-pnr-copy-group">

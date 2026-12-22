@@ -132,21 +132,11 @@ export default function VaultTicketViewerModal({
     >
       <div className="vault-ticket-shell">
         <header className="vault-ticket-header">
-          <div className="vault-ticket-top-row">
-            <div className="vault-ticket-heading">
-              <h2 id="vault-ticket-title">{booking.title}</h2>
-              <p className="vault-ticket-hint">
-                Tip: raise screen brightness for optical scanners
-              </p>
-            </div>
-            <button
-              type="button"
-              className="vault-ticket-ctrl-btn vault-ticket-close-btn"
-              aria-label="Close ticket viewer"
-              onClick={onClose}
-            >
-              Close
-            </button>
+          <div className="vault-ticket-heading">
+            <h2 id="vault-ticket-title">{booking.title}</h2>
+            <p className="vault-ticket-hint">
+              Tip: raise screen brightness for optical scanners
+            </p>
           </div>
 
           <div className="vault-ticket-action-row">
@@ -170,6 +160,15 @@ export default function VaultTicketViewerModal({
               Download
             </a>
           </div>
+
+          <button
+            type="button"
+            className="vault-ticket-ctrl-btn vault-ticket-close-btn"
+            aria-label="Close ticket viewer"
+            onClick={onClose}
+          >
+            Close
+          </button>
         </header>
 
         {attachments.length > 1 && (

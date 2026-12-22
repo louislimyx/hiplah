@@ -12236,7 +12236,22 @@ a:focus-visible,
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px clamp(18px, 3.5vw, 28px) 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.plan-create-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.plan-create-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.plan-create-modal-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .plan-create-manual-fields {
@@ -12362,22 +12377,56 @@ a:focus-visible,
   background: #161412;
 }
 
-.plan-create-modal-sticky-foot > button:not(.plan-primary-button) {
+.plan-create-modal-sticky-foot > button {
+  height: 40px;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.plan-create-modal-sticky-foot > .plan-primary-button {
+  border: 1px solid transparent;
+}
+
+.plan-create-modal-sticky-foot > button:not(.plan-primary-button) {
   border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--paper-muted);
   cursor: pointer;
-  font: inherit;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .plan-create-modal-sticky-foot > button:not(.plan-primary-button):hover:not(:disabled) {
   border-color: var(--accent);
   color: var(--paper);
+}
+
+.plan-create-unified-modal .country-select-trigger,
+.plan-create-unified-modal .date-range-trigger {
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #151514;
+  color: var(--paper);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.plan-create-unified-modal .country-select-trigger[data-empty="true"],
+.plan-create-unified-modal select.is-placeholder {
+  color: var(--paper-faint);
+}
+
+.plan-create-unified-modal select.is-placeholder option {
+  color: var(--paper);
+  background: #151514;
 }
 
 .chapter-create-meta-grid {
@@ -14329,17 +14378,37 @@ a:focus-visible,
   right: 0;
   z-index: 60;
   width: min(300px, calc(100vw - 24px));
-  max-height: calc(100dvh - 76px);
+  max-height: calc(100vh - 80px);
   overflow-y: auto;
-  padding: 8px;
+  padding: 8px 6px;
   border: 1px solid #2e2b27;
   background: #1a1816;
   box-shadow: 0 20px 54px rgba(0, 0, 0, 0.56);
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.workspace-menu-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.workspace-menu-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.workspace-menu-panel::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.workspace-menu-panel > a,
+.workspace-menu-disabled {
+  min-height: 34px;
+  padding: 6px 10px;
 }
 
 .workspace-menu-section-label {
-  padding: 4px 11px 6px;
+  padding: 4px 10px 4px;
   color: var(--paper-faint);
   font-size: 9px;
   font-weight: 600;
@@ -14356,15 +14425,15 @@ a:focus-visible,
 .workspace-menu-profile {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 11px 6px;
+  gap: 9px;
+  padding: 4px 10px 4px;
   min-width: 0;
 }
 
 .workspace-menu-avatar {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
   border-radius: 50%;
   overflow: hidden;
   border: 1px solid var(--line-strong);
@@ -14372,7 +14441,7 @@ a:focus-visible,
   display: grid;
   place-items: center;
   color: var(--accent-bright);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -14417,13 +14486,13 @@ a:focus-visible,
 
 .workspace-menu-quota {
   display: grid;
-  gap: 8px;
-  padding: 6px 11px 8px;
+  gap: 6px;
+  padding: 4px 10px 6px;
 }
 
 .workspace-menu-quota-item {
   display: grid;
-  gap: 4px;
+  gap: 3px;
 }
 
 .workspace-menu-quota-row {
@@ -14464,12 +14533,12 @@ a:focus-visible,
 .workspace-menu-panel > button {
   display: flex;
   width: 100%;
-  min-height: 40px;
+  min-height: 34px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   box-sizing: border-box;
-  padding: 0 11px;
+  padding: 6px 10px;
   border: 0;
   background: transparent;
   color: var(--paper-muted);
@@ -14482,6 +14551,14 @@ a:focus-visible,
 .workspace-menu-panel > button:hover {
   background: rgba(232, 223, 200, 0.08);
   color: var(--accent-bright);
+}
+
+@media (pointer: coarse), (max-width: 720px) {
+  .workspace-menu-panel > a,
+  .workspace-menu-disabled,
+  .workspace-menu-panel > button {
+    min-height: 40px;
+  }
 }
 
 /* Top-of-page FX Calculator (Finance Hub & Expense Tracker inline toggle) */
@@ -17569,6 +17646,8 @@ a:focus-visible,
   align-items: stretch;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .vault-driver-card {
@@ -17745,22 +17824,32 @@ a:focus-visible,
 }
 
 .vault-ticket-tabs {
+  flex-shrink: 0;
   display: flex;
-  gap: 6px;
-  padding: 8px 16px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  min-height: 52px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--line);
+  background: var(--charcoal);
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .vault-ticket-tab {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--paper-muted);
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -17834,6 +17923,7 @@ a:focus-visible,
   max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .vault-form {
@@ -17847,6 +17937,8 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -18472,25 +18564,22 @@ a:focus-visible,
 
 /* Ticket Viewer Header Alignment & PDF.js Canvas Stage */
 .vault-ticket-header {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--charcoal-raised);
-}
-
-.vault-ticket-top-row {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal-raised);
 }
 
 .vault-ticket-heading {
   min-width: 0;
   flex: 1 1 auto;
+  text-align: left;
+  padding-right: 8px;
 }
 
 .vault-ticket-heading h2 {
@@ -18506,7 +18595,42 @@ a:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 639px) {
+  .vault-ticket-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "heading close"
+      "actions actions";
+    align-items: center;
+    row-gap: 10px;
+    column-gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .vault-ticket-heading {
+    grid-area: heading;
+    padding-right: 0;
+  }
+
+  .vault-ticket-close-btn {
+    grid-area: close;
+    align-self: center;
+  }
+
+  .vault-ticket-action-row {
+    grid-area: actions;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .vault-ticket-tabs {
+    padding: 10px 16px;
+  }
 }
 
 .vault-ticket-ctrl-btn {
@@ -18569,6 +18693,7 @@ a:focus-visible,
 }
 
 .vault-pdf-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -20174,5 +20299,398 @@ a:focus-visible,
   .demo-preview-bar-inner {
     padding: 10px 16px;
     gap: 8px 12px;
+  }
+}
+
+
+/* ==========================================================================
+   Vault Inbound Email Drop Box, Review Banner & Sandboxed Email Viewer
+   ========================================================================== */
+
+.vault-badge-review {
+  border-color: rgba(214, 199, 169, 0.52);
+  background: rgba(214, 199, 169, 0.14);
+  color: var(--accent-bright);
+}
+
+.vault-inbound-url {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--paper);
+  word-break: break-all;
+}
+
+.vault-review-banner {
+  padding: 14px 16px;
+  border: 1px solid rgba(214, 199, 169, 0.42);
+  background: rgba(214, 199, 169, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.vault-review-banner strong {
+  display: block;
+  font-size: 13px;
+  color: var(--accent-bright);
+}
+
+.vault-review-banner p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--paper-muted);
+}
+
+.vault-email-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.vault-email-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.vault-email-modal-shell {
+  width: 100%;
+  max-width: 860px;
+  height: min(88vh, 840px);
+  margin: 0 auto;
+  background: var(--charcoal);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.vault-email-modal-head {
+  flex-shrink: 0;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  display: grid;
+  gap: 12px;
+}
+
+.vault-email-modal-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vault-email-modal-titles {
+  min-width: 0;
+}
+
+.vault-email-modal-titles h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.vault-email-meta-line {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--paper-muted);
+  overflow-wrap: anywhere;
+}
+
+.vault-email-modal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vault-email-mode-tabs,
+.vault-email-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-email-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.vault-email-iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 0;
+  background: #ffffff;
+}
+
+.vault-email-plaintext {
+  margin: 0;
+  padding: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #161616;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .vault-email-overlay {
+    padding: 12px;
+  }
+
+  .vault-email-modal-shell {
+    height: calc(100dvh - 24px);
+  }
+
+  .vault-email-modal-head {
+    padding: 14px;
+  }
+
+  .vault-email-modal-titles h2 {
+    font-size: 17px;
+  }
+}
+
+/* DateRangeSelect Portal Positioning */
+.date-range-popover.date-range-popover-portal {
+  position: fixed;
+  z-index: 140;
+  right: auto;
+  margin: 0;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.date-range-popover.date-range-popover-portal::-webkit-scrollbar {
+  width: 6px;
+}
+
+.date-range-popover.date-range-popover-portal::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.date-range-popover.date-range-popover-portal::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Vault Header Actions Parity, Forward Email Split Info Popover & Filtered Empty Card */
+.vault-hero-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vault-hero-actions > .plan-secondary-button,
+.vault-hero-actions > .plan-primary-button {
+  height: 40px;
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.vault-hero-actions > .plan-secondary-button {
+  border: 1px solid var(--line-strong);
+}
+
+.vault-hero-actions > .plan-primary-button {
+  border: 1px solid transparent;
+}
+
+.vault-forward-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  height: 40px;
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.vault-forward-split:hover {
+  border-color: var(--accent);
+}
+
+.vault-forward-main-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vault-forward-main-btn:hover {
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--accent-bright);
+}
+
+.vault-forward-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vault-forward-info-btn:hover,
+.vault-forward-info-btn.is-open {
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+}
+
+.vault-forward-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 55;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  border: 1px solid var(--line-strong);
+  background: #1a1816;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.56);
+  box-sizing: border-box;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+}
+
+.vault-forward-popover-title {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.vault-forward-popover-body {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--paper-muted);
+}
+
+.vault-forward-popover-note {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--paper-faint);
+}
+
+.vault-empty-card {
+  margin-top: 16px;
+  padding: 36px 24px;
+  border: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  text-align: center;
+}
+
+.vault-empty-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif), serif;
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.vault-empty-card p {
+  margin: 0 auto;
+  max-width: 440px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--paper-muted);
+}
+
+.vault-empty-reset-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+@media (max-width: 720px) {
+  .vault-forward-split {
+    position: static;
+    flex: 1 1 auto;
+  }
+
+  .vault-forward-main-btn {
+    flex: 1 1 auto;
+  }
+
+  .vault-hero-actions > .plan-secondary-button,
+  .vault-hero-actions > .plan-primary-button {
+    flex: 1 1 auto;
+  }
+
+  .vault-forward-popover {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: 100%;
   }
 }

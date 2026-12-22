@@ -19,10 +19,10 @@ import {
 import { normalizeCurrencyCode } from "@/lib/financeMath";
 
 export const VAULT_SELECT =
-  "id, owner_id, title, country, start_date, end_date, chapter_id, plan_id, finance_tracker_id, share_token, companion_enabled, pin_version, created_at, updated_at";
+  "id, owner_id, title, country, start_date, end_date, chapter_id, plan_id, finance_tracker_id, share_token, companion_enabled, pin_version, inbound_email_token, inbound_email_enabled, created_at, updated_at";
 
 export const VAULT_BOOKING_SELECT =
-  "id, vault_id, category, status, visibility, title, provider, confirmation_code, start_at, end_at, timezone, end_timezone, all_day, location_name, address, local_address, map_url, free_cancel_until, amount_minor, currency, details_json, notes, pushed_plan_stop_id, pushed_finance_entry_id, source_type, source_ref, sort_order, created_at, updated_at";
+  "id, vault_id, category, status, visibility, title, provider, confirmation_code, start_at, end_at, timezone, end_timezone, all_day, location_name, address, local_address, map_url, free_cancel_until, amount_minor, currency, details_json, notes, pushed_plan_stop_id, pushed_finance_entry_id, source, source_type, source_ref, needs_review, source_email_message_id, source_email_from, source_email_subject, source_email_received_at, email_text_body, email_html_snapshot, sort_order, created_at, updated_at";
 
 // Never expose r2_key to client payloads; only server streaming/delete routes read r2_key.
 export const VAULT_ATTACHMENT_CLIENT_SELECT =
@@ -37,6 +37,10 @@ export function isUuid(value: unknown): value is string {
 
 export function generateVaultShareToken(): string {
   return randomBytes(16).toString("base64url");
+}
+
+export function generateVaultInboundToken(): string {
+  return randomBytes(8).toString("hex");
 }
 
 export function parseRequiredText(
