@@ -17569,6 +17569,8 @@ a:focus-visible,
   align-items: stretch;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 
 .vault-driver-card {
@@ -17745,22 +17747,32 @@ a:focus-visible,
 }
 
 .vault-ticket-tabs {
+  flex-shrink: 0;
   display: flex;
-  gap: 6px;
-  padding: 8px 16px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  min-height: 52px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--line);
+  background: var(--charcoal);
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .vault-ticket-tab {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--paper-muted);
   font-size: 12px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -17834,6 +17846,7 @@ a:focus-visible,
   max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .vault-form {
@@ -17847,6 +17860,8 @@ a:focus-visible,
   display: flex;
   flex-direction: column;
   gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -18472,25 +18487,22 @@ a:focus-visible,
 
 /* Ticket Viewer Header Alignment & PDF.js Canvas Stage */
 .vault-ticket-header {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: var(--charcoal-raised);
-}
-
-.vault-ticket-top-row {
-  display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal-raised);
 }
 
 .vault-ticket-heading {
   min-width: 0;
   flex: 1 1 auto;
+  text-align: left;
+  padding-right: 8px;
 }
 
 .vault-ticket-heading h2 {
@@ -18506,7 +18518,42 @@ a:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 639px) {
+  .vault-ticket-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "heading close"
+      "actions actions";
+    align-items: center;
+    row-gap: 10px;
+    column-gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .vault-ticket-heading {
+    grid-area: heading;
+    padding-right: 0;
+  }
+
+  .vault-ticket-close-btn {
+    grid-area: close;
+    align-self: center;
+  }
+
+  .vault-ticket-action-row {
+    grid-area: actions;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .vault-ticket-tabs {
+    padding: 10px 16px;
+  }
 }
 
 .vault-ticket-ctrl-btn {
@@ -18569,6 +18616,7 @@ a:focus-visible,
 }
 
 .vault-pdf-toolbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -20226,11 +20274,26 @@ a:focus-visible,
   margin-top: 10px;
 }
 
+.vault-email-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
 .vault-email-modal-shell {
-  width: min(100%, 860px);
-  max-height: calc(100vh - 32px);
+  width: 100%;
+  max-width: 860px;
+  height: min(88vh, 840px);
+  margin: 0 auto;
   background: var(--charcoal);
   border: 1px solid var(--line-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -20238,6 +20301,7 @@ a:focus-visible,
 }
 
 .vault-email-modal-head {
+  flex-shrink: 0;
   padding: 16px 18px;
   border-bottom: 1px solid var(--line);
   background: var(--charcoal-raised);
@@ -20291,15 +20355,19 @@ a:focus-visible,
 
 .vault-email-modal-body {
   flex: 1 1 auto;
-  min-height: 360px;
-  overflow: auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: #ffffff;
 }
 
 .vault-email-iframe {
   display: block;
   width: 100%;
-  height: min(68vh, 640px);
+  height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   border: 0;
   background: #ffffff;
 }
@@ -20307,6 +20375,9 @@ a:focus-visible,
 .vault-email-plaintext {
   margin: 0;
   padding: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   background: #ffffff;
   color: #161616;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -20314,4 +20385,22 @@ a:focus-visible,
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .vault-email-overlay {
+    padding: 12px;
+  }
+
+  .vault-email-modal-shell {
+    height: calc(100dvh - 24px);
+  }
+
+  .vault-email-modal-head {
+    padding: 14px;
+  }
+
+  .vault-email-modal-titles h2 {
+    font-size: 17px;
+  }
 }

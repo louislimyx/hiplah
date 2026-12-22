@@ -90,7 +90,7 @@ export default function VaultEmailViewerModal({
 
   return (
     <div
-      className="vault-ticket-overlay"
+      className="vault-email-overlay"
       role="dialog"
       aria-modal="true"
       aria-labelledby="vault-email-viewer-title"
