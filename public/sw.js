@@ -1,6 +1,6 @@
 // hiplah Native Offline PWA Service Worker (ES2019/2020 compatible, Next.js 16 Turbopack safe)
-var STATIC_CACHE = "hiplah-static-v2";
-var PAGES_CACHE = "hiplah-pages-v2";
+var STATIC_CACHE = "hiplah-static-v3";
+var PAGES_CACHE = "hiplah-pages-v3";
 var ALLOWED_CACHES = [STATIC_CACHE, PAGES_CACHE];
 
 var STATIC_ASSET_PREFIXES = [

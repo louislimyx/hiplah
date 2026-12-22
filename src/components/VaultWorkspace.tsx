@@ -126,8 +126,11 @@ export default function VaultWorkspace({
   const [inboundBusy, setInboundBusy] = useState(false);
   const [inboundError, setInboundError] = useState("");
   const [inboundMessage, setInboundMessage] = useState("");
-  const inboundDomain =
-    process.env.NEXT_PUBLIC_VAULT_INBOUND_DOMAIN?.trim() || "";
+  const inboundDomain = (process.env.NEXT_PUBLIC_VAULT_INBOUND_DOMAIN ?? "")
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^@+/, "")
+    .replace(/\/.*$/, "");
   const inboundAddress =
     inboundDomain && vault.inbound_email_token
       ? `vault-${vault.inbound_email_token}@${inboundDomain}`
@@ -476,6 +479,7 @@ export default function VaultWorkspace({
 
   async function handleCopyInboundAddress() {
     if (!inboundAddress) {
+      exitSelectMode();
       setActiveTab("settings");
       return;
     }
@@ -626,15 +630,20 @@ export default function VaultWorkspace({
           </div>
 
           <div className="vault-hero-actions">
-            {inboundAddress && vault.inbound_email_enabled !== false && (
-              <button
-                type="button"
-                className="plan-secondary-button"
-                onClick={() => void handleCopyInboundAddress()}
-              >
-                {inboundCopied ? "Copied address ✓" : "Forward email"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="plan-secondary-button"
+              onClick={() => {
+                if (!inboundAddress || vault.inbound_email_enabled === false) {
+                  exitSelectMode();
+                  setActiveTab("settings");
+                  return;
+                }
+                void handleCopyInboundAddress();
+              }}
+            >
+              {inboundCopied ? "Copied address ✓" : "Forward email"}
+            </button>
             <button
               type="button"
               className="plan-secondary-button"
@@ -928,11 +937,14 @@ export default function VaultWorkspace({
                   </button>
                 </div>
               </div>
+            ) : !inboundDomain ? (
+              <p className="vault-privacy-banner">
+                Set <code>NEXT_PUBLIC_VAULT_INBOUND_DOMAIN</code> in your
+                environment and rebuild to enable forwarding addresses.
+              </p>
             ) : (
               <p className="vault-privacy-banner">
-                Email forwarding activates once{" "}
-                <code>NEXT_PUBLIC_VAULT_INBOUND_DOMAIN</code> is configured for
-                this environment.
+                Forwarding address is not initialized for this Vault yet.
               </p>
             )}
 
