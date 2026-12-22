@@ -191,6 +191,7 @@ export default function CountrySelect({
       <button
         className="country-select-trigger"
         type="button"
+        data-empty={!value || undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}

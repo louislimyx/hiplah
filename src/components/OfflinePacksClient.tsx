@@ -1367,29 +1367,58 @@ function OfflineTripReader({
             ))}
           </div>
 
-          <div className="vault-timeline">
-            {groupedByDay.map(([dayKey, dayBookings]) => (
-              <section key={dayKey} className="vault-day-group">
-                <h2 className="vault-day-heading">
-                  {formatVaultDayHeading(dayKey)}
-                </h2>
-                <div className="vault-day-cards">
-                  {dayBookings.map((booking) => (
-                    <VaultBookingCard
-                      key={booking.id}
-                      booking={booking}
-                      onOpenDetails={(b) => setDrawerBooking(b)}
-                      onOpenDriverCard={(b) => setDriverBooking(b)}
-                      onOpenTicketViewer={(b) =>
-                        setTicketViewerState({ booking: b })
-                      }
-                      onOpenEmail={(b) => setEmailViewerBooking(b)}
-                    />
-                  ))}
+          {groupedByDay.length === 0 ? (
+            <section className="plan-empty-card vault-empty-card">
+              <h2>
+                {sortedBookings.length === 0
+                  ? "No bookings saved in this Offline Pack"
+                  : "No matching bookings"}
+              </h2>
+              <p>
+                {sortedBookings.length === 0
+                  ? "Bookings saved to this Vault will appear here once synced offline."
+                  : "Try clearing your search or selecting All categories."}
+              </p>
+              {sortedBookings.length > 0 && (
+                <div className="vault-empty-actions">
+                  <button
+                    type="button"
+                    className="plan-secondary-button vault-empty-reset-btn"
+                    onClick={() => {
+                      setVaultSearch("");
+                      setCategoryFilter("all");
+                    }}
+                  >
+                    Reset filters
+                  </button>
                 </div>
-              </section>
-            ))}
-          </div>
+              )}
+            </section>
+          ) : (
+            <div className="vault-timeline">
+              {groupedByDay.map(([dayKey, dayBookings]) => (
+                <section key={dayKey} className="vault-day-group">
+                  <h2 className="vault-day-heading">
+                    {formatVaultDayHeading(dayKey)}
+                  </h2>
+                  <div className="vault-day-cards">
+                    {dayBookings.map((booking) => (
+                      <VaultBookingCard
+                        key={booking.id}
+                        booking={booking}
+                        onOpenDetails={(b) => setDrawerBooking(b)}
+                        onOpenDriverCard={(b) => setDriverBooking(b)}
+                        onOpenTicketViewer={(b) =>
+                          setTicketViewerState({ booking: b })
+                        }
+                        onOpenEmail={(b) => setEmailViewerBooking(b)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

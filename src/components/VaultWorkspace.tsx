@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import CountrySelect from "@/components/CountrySelect";
@@ -126,6 +126,29 @@ export default function VaultWorkspace({
   const [inboundBusy, setInboundBusy] = useState(false);
   const [inboundError, setInboundError] = useState("");
   const [inboundMessage, setInboundMessage] = useState("");
+  const [inboundInfoOpen, setInboundInfoOpen] = useState(false);
+  const inboundInfoRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!inboundInfoOpen) return;
+    function handleOutside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !inboundInfoRef.current?.contains(event.target)
+      ) {
+        setInboundInfoOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setInboundInfoOpen(false);
+    }
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [inboundInfoOpen]);
   const inboundDomain = (process.env.NEXT_PUBLIC_VAULT_INBOUND_DOMAIN ?? "")
     .trim()
     .replace(/^https?:\/\//i, "")
@@ -630,20 +653,65 @@ export default function VaultWorkspace({
           </div>
 
           <div className="vault-hero-actions">
-            <button
-              type="button"
-              className="plan-secondary-button"
-              onClick={() => {
-                if (!inboundAddress || vault.inbound_email_enabled === false) {
-                  exitSelectMode();
-                  setActiveTab("settings");
-                  return;
-                }
-                void handleCopyInboundAddress();
-              }}
-            >
-              {inboundCopied ? "Copied address ✓" : "Forward email"}
-            </button>
+            <div className="vault-forward-split" ref={inboundInfoRef}>
+              <button
+                type="button"
+                className="vault-forward-main-btn"
+                onClick={() => {
+                  if (!inboundAddress || vault.inbound_email_enabled === false) {
+                    exitSelectMode();
+                    setActiveTab("settings");
+                    return;
+                  }
+                  void handleCopyInboundAddress();
+                }}
+              >
+                {inboundCopied ? "Copied address ✓" : "Forward email"}
+              </button>
+              <button
+                type="button"
+                className={`vault-forward-info-btn ${
+                  inboundInfoOpen ? "is-open" : ""
+                }`}
+                aria-label="About Email Drop Box"
+                aria-expanded={inboundInfoOpen}
+                aria-controls="vault-inbound-info-popover"
+                onClick={() => setInboundInfoOpen((open) => !open)}
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  width="14"
+                  height="14"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                >
+                  <circle cx="8" cy="8" r="6.25" />
+                  <path d="M8 7.2v3.6M8 4.8h.01" strokeLinecap="round" />
+                </svg>
+              </button>
+              {inboundInfoOpen && (
+                <div
+                  id="vault-inbound-info-popover"
+                  className="vault-forward-popover"
+                  role="dialog"
+                  aria-label="Email Drop Box information"
+                >
+                  <p className="vault-forward-popover-title">Email Drop Box</p>
+                  <p className="vault-forward-popover-body">
+                    Forward airline, hotel, or tour confirmation emails to this
+                    Vault&apos;s private address. hiplah saves the full email,
+                    PDF tickets, and inline QR codes offline with zero inbox
+                    access required.
+                  </p>
+                  <p className="vault-forward-popover-note">
+                    Forwarded items appear as Personal drafts marked Needs
+                    review until you edit them.
+                  </p>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               className="plan-secondary-button"
@@ -829,7 +897,7 @@ export default function VaultWorkspace({
                   ? "Add a booking manually with your original PDF/screenshot, or use Import AI to extract multiple confirmations in seconds."
                   : "Try clearing your search or selecting All categories."}
               </p>
-              {sortedBookings.length === 0 && (
+              {sortedBookings.length === 0 ? (
                 <div className="vault-empty-actions">
                   <button
                     type="button"
@@ -844,6 +912,19 @@ export default function VaultWorkspace({
                     onClick={openAiImport}
                   >
                     Import AI
+                  </button>
+                </div>
+              ) : (
+                <div className="vault-empty-actions">
+                  <button
+                    type="button"
+                    className="plan-secondary-button vault-empty-reset-btn"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setCategoryFilter("all");
+                    }}
+                  >
+                    Reset filters
                   </button>
                 </div>
               )}
