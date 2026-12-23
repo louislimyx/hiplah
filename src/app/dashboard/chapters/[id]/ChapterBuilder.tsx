@@ -31,6 +31,7 @@ import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
@@ -2124,109 +2125,85 @@ export default function ChapterBuilder({
         quota={profileQuota}
       />
 
-      <section className="plan-workspace-bar chapter-workspace-bar" aria-label="Chapter workspace header">
-        <div className="plan-workspace-bar-left">
-          <button
-            type="button"
-            className="plan-back-button"
-            onClick={() =>
-              guardNavigation("Chapters", () =>
-                router.push(parent ? `/dashboard/chapters/${parent.id}` : "/dashboard"),
-              )
-            }
-          >
-            {parent ? `← Back to ${parent.title}` : "← Chapters"}
-          </button>
-          <div className="plan-workspace-identity">
-            <h1>
-              {details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
-            </h1>
-            <p>
-              {[
-                details.country || null,
-                formatDateRange(details.eventDate, details.endDate, "Undated"),
-                formatVisibilityLabel(details.visibility),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-        </div>
-        <div className="plan-workspace-bar-right">
-          {!isDraft && (
-            <span
-              className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
-              role="status"
-              aria-live="polite"
-            >
-              {savingAllDrafts || metadataStatus === "saving"
-                ? "Saving..."
-                : hasUnsavedChanges
-                  ? "Unsaved"
-                  : "Saved"}
-            </span>
-          )}
-          {!isDraft && linkedTripPlan && !chapter.parent_chapter_id && (
-            syncDiff.needsSync ? (
-              <button
-                type="button"
-                className="plan-sync-pill is-needed"
-                disabled={syncingFromPlan}
-                title={syncDiff.summary}
-                onClick={() => void syncFromLinkedPlan()}
-              >
-                {syncingFromPlan ? "Syncing..." : "Sync needed"}
-              </button>
-            ) : (
-              <span className="plan-sync-pill is-synced" title={syncDiff.summary}>
-                In sync
-              </span>
-            )
-          )}
-          {!isDraft && linkedTripPlan && (
-            <button
-              type="button"
-              className="plan-view-link-button"
-              onClick={() =>
-                guardNavigation("Plan", () =>
-                  router.push(`/dashboard/plans/${linkedTripPlan.id}`),
-                )
-              }
-            >
-              Plan ↗
-            </button>
-          )}
-          {!isDraft && (
-            <button
-              type="button"
-              className="plan-view-link-button"
-              onMouseEnter={() => void loadShareQrModal()}
-              onFocus={() => void loadShareQrModal()}
-              onClick={() =>
+      <UnifiedWorkspaceHeader
+        activeModule="journal"
+        title={details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
+        country={details.country || null}
+        startDate={details.eventDate || null}
+        endDate={details.endDate || null}
+        category={details.category || null}
+        links={{
+          chapterId: isDraft ? null : chapterId,
+          planId: !isDraft ? (linkedTripPlan?.id ?? null) : null,
+          vaultId: !isDraft ? (initialLinkedVault?.id ?? null) : null,
+          trackerId: !isDraft ? (initialLinkedFinanceTracker?.id ?? null) : null,
+        }}
+        backHref={parent ? `/dashboard/chapters/${parent.id}` : "/dashboard"}
+        backLabel={parent ? `← ${parent.title}` : "← Home"}
+        ownerDisplayName={profileDisplayName}
+        onNavigate={guardNavigation}
+        hideTabs={isDraft || Boolean(chapter.parent_chapter_id)}
+        onSharePrefetch={
+          !isDraft ? () => void loadShareQrModal() : undefined
+        }
+        onShare={
+          !isDraft
+            ? () =>
                 void copyAndOpenQr(
                   `${window.location.origin}/c/${chapterShareToken}`,
                   details.title.trim() || chapter.title,
                 )
-              }
-            >
-              Share
-            </button>
-          )}
-          {!isDraft && (
-            <button
-              type="button"
-              className="plan-view-link-button chapter-view-primary-button"
-              onClick={() =>
-                guardNavigation("View Chapter", () =>
-                  router.push(`/c/${chapterShareToken}`),
-                )
-              }
-            >
-              View Chapter
-            </button>
-          )}
-        </div>
-      </section>
+            : undefined
+        }
+        extraActions={
+          !isDraft ? (
+            <>
+              <span
+                className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+                role="status"
+                aria-live="polite"
+              >
+                {savingAllDrafts || metadataStatus === "saving"
+                  ? "Saving..."
+                  : hasUnsavedChanges
+                    ? "Unsaved"
+                    : "Saved"}
+              </span>
+              {linkedTripPlan &&
+                !chapter.parent_chapter_id &&
+                (syncDiff.needsSync ? (
+                  <button
+                    type="button"
+                    className="plan-sync-pill is-needed"
+                    disabled={syncingFromPlan}
+                    title={syncDiff.summary}
+                    onClick={() => void syncFromLinkedPlan()}
+                  >
+                    {syncingFromPlan ? "Syncing..." : "Sync needed"}
+                  </button>
+                ) : (
+                  <span
+                    className="plan-sync-pill is-synced"
+                    title={syncDiff.summary}
+                  >
+                    In sync
+                  </span>
+                ))}
+              <button
+                type="button"
+                className="plan-view-link-button chapter-view-primary-button"
+                onClick={() =>
+                  guardNavigation("View Chapter", () =>
+                    router.push(`/c/${chapterShareToken}`),
+                  )
+                }
+              >
+                View Chapter
+              </button>
+            </>
+          ) : undefined
+        }
+      />
 
       <nav className="plan-workspace-tabs" aria-label="Chapter editor sections">
         <div className="plan-workspace-tab-list" role="tablist">

@@ -80,7 +80,7 @@ async function FinanceTrackerContent({
       .order("created_at", { ascending: false }),
     supabase
       .from("chapters")
-      .select("id, title, country, event_date, end_date")
+      .select("id, title, country, category, event_date, end_date")
       .eq("owner_id", user.id)
       .is("parent_chapter_id", null)
       .order("event_date", { ascending: false, nullsFirst: false }),
@@ -142,10 +142,26 @@ async function FinanceTrackerContent({
       linked_plan_id: planIdByChapterId.get(chapter.id) ?? null,
     }));
 
+  const linkedPlanRow =
+    (allPlans ?? []).find((p) => p.id === trackerRow.plan_id) ?? null;
+  const linkedChapterRow =
+    (allChapters ?? []).find(
+      (c) =>
+        c.id === (trackerRow.chapter_id ?? linkedPlanRow?.chapter_id ?? null),
+    ) ?? null;
+  const tripMeta = {
+    country: linkedPlanRow?.country ?? linkedChapterRow?.country ?? null,
+    startDate:
+      linkedPlanRow?.start_date ?? linkedChapterRow?.event_date ?? null,
+    endDate: linkedPlanRow?.end_date ?? linkedChapterRow?.end_date ?? null,
+    category: linkedChapterRow?.category ?? null,
+  };
+
   return (
     <ExpenseTrackerWorkspace
       initialDetail={detail}
       linkedVault={linkedVault ? { id: linkedVault.id, title: linkedVault.title } : null}
+      tripMeta={tripMeta}
       availablePlans={availablePlans}
       availableChapters={availableChapters}
       initialQuickConverterCurrency={profile?.quick_converter_currency ?? null}

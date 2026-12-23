@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   deriveCrossRate,
+  formatFxRateDisplay,
   formatMajorNumber,
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
@@ -315,23 +316,26 @@ export default function QuickCurrencyConverter({
       <div className="finance-fx-meta-row">
         <div className="finance-fx-rate-summary">
           {effectiveRate !== null ? (
-            <span>
-              1 {fromCurrency} ={" "}
-              <strong>
-                {effectiveRate >= 10
-                  ? effectiveRate.toFixed(2)
-                  : effectiveRate.toFixed(4)}{" "}
-                {toCurrency}
-              </strong>{" "}
-              · {rateSource}
-              {!online || offlineFallback
-                ? ` · Offline rates${
-                    ratesData?.updatedAt
-                      ? ` · Updated ${ratesData.updatedAt.slice(0, 10)}`
-                      : ""
-                  }`
-                : ""}
-            </span>
+            (() => {
+              const formattedRate = formatFxRateDisplay(
+                effectiveRate,
+                fromCurrency,
+                toCurrency,
+              );
+              return (
+                <span>
+                  {formattedRate.unitLabel} ={" "}
+                  <strong>{formattedRate.valueLabel}</strong> · {rateSource}
+                  {!online || offlineFallback
+                    ? ` · Offline rates${
+                        ratesData?.updatedAt
+                          ? ` · Updated ${ratesData.updatedAt.slice(0, 10)}`
+                          : ""
+                      }`
+                    : ""}
+                </span>
+              );
+            })()
           ) : (
             <span>
               {loadingRates ? "Loading live rates..." : "Rate unavailable"}
@@ -384,7 +388,11 @@ export default function QuickCurrencyConverter({
               value={customRateInput}
               onChange={(event) => setCustomRateInput(event.target.value)}
               placeholder={
-                effectiveRate !== null ? effectiveRate.toFixed(4) : "e.g. 0.305"
+                effectiveRate !== null
+                  ? effectiveRate < 0.01
+                    ? effectiveRate.toPrecision(4)
+                    : effectiveRate.toFixed(4)
+                  : "e.g. 0.305"
               }
             />
             {customRateInput && (

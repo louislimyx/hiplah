@@ -66,7 +66,7 @@ async function VaultWorkspaceContent({
         .order("updated_at", { ascending: false }),
       supabase
         .from("chapters")
-        .select("id, title, country, event_date, end_date")
+        .select("id, title, country, category, event_date, end_date")
         .eq("owner_id", user.id)
         .is("parent_chapter_id", null)
         .order("event_date", { ascending: false, nullsFirst: false }),
@@ -150,9 +150,13 @@ async function VaultWorkspaceContent({
     }),
   );
 
+  const linkedChapterCategory =
+    (chapters ?? []).find((c) => c.id === detail.chapter_id)?.category ?? null;
+
   return (
     <VaultWorkspace
       initialVault={detail}
+      linkedChapterCategory={linkedChapterCategory}
       linkedPlanDays={linkedPlanDays}
       linkedFinanceContext={linkedFinanceContext}
       availablePlans={availablePlans}
