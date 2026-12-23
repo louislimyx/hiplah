@@ -13,6 +13,8 @@ export const loadCreateChapterModal = () =>
   import("@/components/CreateChapterModal");
 export const loadUnifiedCreateModal = () =>
   import("@/components/UnifiedCreateModal");
+export const loadUnifiedShareModal = () =>
+  import("@/components/UnifiedShareModal");
 export const loadCreateExpenseTrackerModal = () =>
   import("@/components/CreateExpenseTrackerModal");
 export const loadExpenseEntryModal = () =>

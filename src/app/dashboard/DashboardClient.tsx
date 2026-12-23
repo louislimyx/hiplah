@@ -22,18 +22,19 @@ import {
   loadChaptersCalendarModal,
   loadChaptersMapModal,
   loadCreateChapterModal,
-  loadShareQrModal,
   loadUnifiedCreateModal,
+  loadUnifiedShareModal,
 } from "@/lib/lazy-modals";
 import type { StandalonePlanOption } from "@/components/CreateChapterModal";
+import type { WorkspaceLinks } from "@/components/UnifiedWorkspaceHeader";
 
-const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 const ChaptersCalendarModal = dynamic(loadChaptersCalendarModal, {
   ssr: false,
 });
 const ChaptersMapModal = dynamic(loadChaptersMapModal, { ssr: false });
 const CreateChapterModal = dynamic(loadCreateChapterModal, { ssr: false });
 const UnifiedCreateModal = dynamic(loadUnifiedCreateModal, { ssr: false });
+const UnifiedShareModal = dynamic(loadUnifiedShareModal, { ssr: false });
 
 export type ModuleFilterValue = "" | "journal" | "plan" | "vault" | "finance";
 
@@ -143,13 +144,6 @@ function resolveDefaultTarget(
   };
 }
 
-function resolveShareFallbackHref(item: UnifiedHomeItem): string {
-  if (item.plan) return `/dashboard/plans/${item.plan.id}/edit?tab=settings`;
-  if (item.vault) return `/dashboard/vault/${item.vault.id}`;
-  if (item.finance) return `/dashboard/finance/${item.finance.id}`;
-  return "/dashboard";
-}
-
 export default function DashboardClient({
   items,
   initialModuleFilter = "",
@@ -176,11 +170,9 @@ export default function DashboardClient({
   const router = useRouter();
   const todayIso = getLocalTodayDateString();
 
-  const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const [shareQr, setShareQr] = useState<{
+  const [shareTarget, setShareTarget] = useState<{
     title: string;
-    url: string;
-    linkCopied: boolean;
+    links: WorkspaceLinks;
   } | null>(null);
   const [unifiedCreateOpen, setUnifiedCreateOpen] = useState(false);
   const [unifiedCreateMounted, setUnifiedCreateMounted] = useState(false);
@@ -191,7 +183,7 @@ export default function DashboardClient({
   const [mapOpen, setMapOpen] = useState(false);
   const [calendarMounted, setCalendarMounted] = useState(false);
   const [mapMounted, setMapMounted] = useState(false);
-  const [qrMounted, setQrMounted] = useState(false);
+  const [shareMounted, setShareMounted] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [countryFilter, setCountryFilter] = useState("");
@@ -308,17 +300,17 @@ export default function DashboardClient({
     href: resolveDefaultTarget(item, todayIso).href,
   }));
 
-  async function copyLink(shareToken: string, title: string) {
-    const url = `${window.location.origin}/c/${shareToken}`;
-    const copied = await copyText(url);
-    if (copied) {
-      setCopiedToken(shareToken);
-      window.setTimeout(() => {
-        setCopiedToken((current) => (current === shareToken ? null : current));
-      }, 2200);
-    }
-    setQrMounted(true);
-    setShareQr({ title, url, linkCopied: copied });
+  function openShareModal(item: UnifiedHomeItem) {
+    setShareMounted(true);
+    setShareTarget({
+      title: item.title,
+      links: {
+        chapterId: item.chapter?.id ?? null,
+        planId: item.plan?.id ?? null,
+        vaultId: item.vault?.id ?? null,
+        trackerId: item.finance?.id ?? null,
+      },
+    });
   }
 
   function resetFilters() {
@@ -876,39 +868,19 @@ export default function DashboardClient({
                   >
                     {defaultTarget.label}
                   </Link>
-                  {item.chapter ? (
-                    <button
-                      type="button"
-                      tabIndex={selectMode ? -1 : undefined}
-                      onMouseEnter={() => void loadShareQrModal()}
-                      onFocus={() => void loadShareQrModal()}
-                      onClick={
-                        selectMode
-                          ? (event) => event.preventDefault()
-                          : () =>
-                              void copyLink(
-                                item.chapter!.shareToken,
-                                item.title,
-                              )
-                      }
-                    >
-                      {copiedToken === item.chapter.shareToken
-                        ? "Copied"
-                        : "Share"}
-                    </button>
-                  ) : (
-                    <Link
-                      href={resolveShareFallbackHref(item)}
-                      tabIndex={selectMode ? -1 : undefined}
-                      onClick={
-                        selectMode
-                          ? (event) => event.preventDefault()
-                          : undefined
-                      }
-                    >
-                      Share
-                    </Link>
-                  )}
+                  <button
+                    type="button"
+                    tabIndex={selectMode ? -1 : undefined}
+                    onMouseEnter={() => void loadUnifiedShareModal()}
+                    onFocus={() => void loadUnifiedShareModal()}
+                    onClick={
+                      selectMode
+                        ? (event) => event.preventDefault()
+                        : () => openShareModal(item)
+                    }
+                  >
+                    Share
+                  </button>
                 </div>
               </article>
             );
@@ -954,13 +926,11 @@ export default function DashboardClient({
         onConfirm={() => void confirmBulkDeleteChapters()}
       />
 
-      {qrMounted && (
-        <ShareQrModal
-          isOpen={Boolean(shareQr)}
-          onClose={() => setShareQr(null)}
-          url={shareQr?.url ?? ""}
-          title={shareQr?.title}
-          linkCopied={shareQr?.linkCopied}
+      {shareMounted && shareTarget && (
+        <UnifiedShareModal
+          title={shareTarget.title}
+          links={shareTarget.links}
+          onClose={() => setShareTarget(null)}
         />
       )}
       {calendarMounted && (
@@ -1000,21 +970,4 @@ export default function DashboardClient({
       )}
     </main>
   );
-}
-
-async function copyText(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    return true;
-  } catch {
-    const input = document.createElement("textarea");
-    input.value = value;
-    input.style.position = "fixed";
-    input.style.opacity = "0";
-    document.body.appendChild(input);
-    input.select();
-    const copied = document.execCommand("copy");
-    input.remove();
-    return copied;
-  }
 }

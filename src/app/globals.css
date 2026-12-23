@@ -21290,3 +21290,352 @@ a:focus-visible,
   font-size: 12px;
   color: var(--paper-faint);
 }
+
+/* ============================================================
+   Unified Share Modal & Companion Trip Route (Pass 4)
+   ============================================================ */
+
+.unified-share-modal {
+  max-width: 580px;
+}
+
+.unified-share-body {
+  display: grid;
+  gap: 16px;
+}
+
+.unified-share-loading {
+  margin: 12px 0;
+  color: var(--paper-muted);
+  font-size: 13px;
+}
+
+.unified-share-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.unified-share-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.unified-share-card-head h3 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif), serif;
+  font-size: 20px;
+  font-weight: 400;
+  color: var(--paper);
+}
+
+.unified-share-privacy-note {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.unified-share-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.unified-share-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.unified-share-hint {
+  color: var(--paper-faint);
+  font-size: 12px;
+}
+
+.unified-share-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--paper-muted);
+  cursor: pointer;
+}
+
+.unified-share-switch input {
+  accent-color: var(--accent);
+}
+
+.unified-share-pin-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.unified-share-pin-status {
+  display: grid;
+  gap: 2px;
+}
+
+.unified-share-pin-status span {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--paper-faint);
+}
+
+.unified-share-pin-status strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.unified-share-pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.unified-share-pin-editor {
+  display: flex;
+  gap: 8px;
+}
+
+.unified-share-pin-editor input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--charcoal);
+  color: var(--paper);
+  font-size: 13px;
+}
+
+.unified-share-single-drawer {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.unified-share-single-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--paper-faint);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.unified-share-single-toggle:hover {
+  color: var(--paper);
+}
+
+.unified-share-single-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.unified-share-single-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.unified-share-single-list button:hover {
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.companion-trip-shell {
+  padding-bottom: 64px;
+}
+
+.companion-trip-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.companion-trip-pin-card,
+.companion-trip-empty-card {
+  max-width: 480px;
+  margin: 48px auto;
+  padding: 28px 24px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  display: grid;
+  gap: 12px;
+}
+
+.companion-trip-pin-card h1,
+.companion-trip-empty-card h1,
+.companion-trip-empty-card h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-weight: 400;
+  color: var(--paper);
+}
+
+.companion-trip-pin-card p,
+.companion-trip-empty-card p {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.companion-trip-pin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.companion-trip-pin-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: var(--charcoal);
+  color: var(--paper);
+  font-size: 14px;
+}
+
+.companion-trip-section {
+  max-width: 1160px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.companion-trip-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.companion-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.companion-vault-card,
+.companion-finance-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.companion-vault-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.companion-vault-code {
+  font-size: 12px;
+  color: var(--accent-bright);
+  letter-spacing: 0.08em;
+}
+
+.companion-vault-card h3 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--paper);
+}
+
+.companion-vault-meta,
+.companion-vault-notes {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.companion-vault-map-link {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.companion-finance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.companion-finance-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.companion-finance-list li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.companion-finance-list small {
+  color: var(--paper-faint);
+  font-size: 12px;
+}
+
+.companion-finance-amount {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .unified-share-controls-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .unified-share-card {
+    padding: 14px;
+  }
+}

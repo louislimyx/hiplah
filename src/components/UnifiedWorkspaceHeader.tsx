@@ -1,12 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import { formatDateRange } from "@/lib/dates";
+import { loadUnifiedShareModal } from "@/lib/lazy-modals";
 import { getTripPack, type TripPackRecord } from "@/lib/offline/db";
 import { downloadTripPack } from "@/lib/offline/packDownload";
+
+const UnifiedShareModal = dynamic(loadUnifiedShareModal, { ssr: false });
 
 export type WorkspaceModuleKey = "journal" | "plan" | "vault" | "finance";
 
@@ -97,6 +101,8 @@ export default function UnifiedWorkspaceHeader({
   const [offlineError, setOfflineError] = useState("");
 
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareMounted, setShareMounted] = useState(false);
   const [creatingModule, setCreatingModule] =
     useState<WorkspaceModuleKey | null>(null);
   const [addError, setAddError] = useState("");
@@ -455,13 +461,25 @@ export default function UnifiedWorkspaceHeader({
             </button>
           )}
 
-          {onShare && (
+          {(onShare ||
+            Boolean(
+              links.chapterId || links.planId || links.vaultId || links.trackerId,
+            )) && (
             <button
               type="button"
               className="unified-ws-share-btn"
-              onMouseEnter={onSharePrefetch}
-              onFocus={onSharePrefetch}
-              onClick={onShare}
+              onMouseEnter={() => {
+                void loadUnifiedShareModal();
+                onSharePrefetch?.();
+              }}
+              onFocus={() => {
+                void loadUnifiedShareModal();
+                onSharePrefetch?.();
+              }}
+              onClick={() => {
+                setShareMounted(true);
+                setShareOpen(true);
+              }}
             >
               Share
             </button>
@@ -562,6 +580,14 @@ export default function UnifiedWorkspaceHeader({
             </div>
           )}
         </nav>
+      )}
+
+      {shareMounted && shareOpen && (
+        <UnifiedShareModal
+          title={title}
+          links={links}
+          onClose={() => setShareOpen(false)}
+        />
       )}
     </header>
   );

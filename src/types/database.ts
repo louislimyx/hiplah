@@ -1111,6 +1111,60 @@ export type Database = {
           },
         ];
       };
+      trip_companion_links: {
+        Row: {
+          id: string;
+          owner_id: string;
+          chapter_id: string | null;
+          plan_id: string | null;
+          finance_tracker_id: string | null;
+          vault_id: string | null;
+          token: string;
+          is_enabled: boolean;
+          share_plan: boolean;
+          share_finance: boolean;
+          share_vault: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          owner_id: string;
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          finance_tracker_id?: string | null;
+          vault_id?: string | null;
+          token?: string;
+          is_enabled?: boolean;
+          share_plan?: boolean;
+          share_finance?: boolean;
+          share_vault?: boolean;
+          pin_hash?: string | null;
+          pin_salt?: string | null;
+          pin_version?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          chapter_id?: string | null;
+          plan_id?: string | null;
+          finance_tracker_id?: string | null;
+          vault_id?: string | null;
+          token?: string;
+          is_enabled?: boolean;
+          share_plan?: boolean;
+          share_finance?: boolean;
+          share_vault?: boolean;
+          pin_hash?: string | null;
+          pin_salt?: string | null;
+          pin_version?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -1402,6 +1456,24 @@ export type Database = {
           mime_type: string;
           file_size_bytes: number;
         }>;
+      };
+      get_unified_companion_auth: {
+        Args: { p_token: string };
+        Returns: Array<{
+          link_id: string;
+          title: string;
+          is_enabled: boolean;
+          pin_hash: string | null;
+          pin_salt: string | null;
+          pin_version: number;
+          share_plan: boolean;
+          share_finance: boolean;
+          share_vault: boolean;
+        }>;
+      };
+      get_unified_companion_trip: {
+        Args: { p_token: string };
+        Returns: Json;
       };
     };
     Enums: Record<string, never>;
