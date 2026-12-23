@@ -91,7 +91,7 @@ export default function UnifiedWorkspaceHeader({
   const online = useOnlineStatus();
 
   const packId = computePackId(links);
-  const canSaveOffline = Boolean(packId);
+  const canSaveOffline = activeModule !== "chapter" && Boolean(packId);
 
   const [savedPack, setSavedPack] = useState<TripPackRecord | null>(null);
   const activeSavedPack =

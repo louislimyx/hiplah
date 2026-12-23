@@ -81,13 +81,13 @@ type CardTarget = {
 };
 
 function resolveCardTarget(item: UnifiedHomeItem): CardTarget {
-  // Chapter is always the default click target (Presentation View),
-  // with "Edit Chapter" in the hairline footer.
+  // Chapter is always the default click target (Presentation View)
   if (item.chapter) {
+    const href = `/dashboard/chapters/${item.chapter.id}`;
     return {
-      primaryHref: `/dashboard/chapters/${item.chapter.id}`,
-      footerHref: `/dashboard/chapters/${item.chapter.id}?mode=edit`,
-      footerLabel: "Edit Chapter",
+      primaryHref: href,
+      footerHref: href,
+      footerLabel: "View Chapter",
       placeholderLabel: "No photos yet",
     };
   }
@@ -544,7 +544,7 @@ export default function DashboardClient({
                         setModuleFilter(event.target.value as ModuleFilterValue)
                       }
                     >
-                      <option value="">All</option>
+                      <option value="">All modules</option>
                       <option value="chapter">Has Chapter</option>
                       <option value="plan">Has Plan</option>
                       <option value="vault">Has Vault</option>
