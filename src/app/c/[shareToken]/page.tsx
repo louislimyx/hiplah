@@ -369,6 +369,7 @@ async function toViewerChapter(
     country: chapter.country,
     city: chapter.city,
     category: chapter.category,
+    tag: chapter.tag,
     eventDate: chapter.event_date,
     endDate: chapter.end_date,
     shareToken: chapter.share_token,

@@ -41,6 +41,7 @@ export type Database = {
           region: string | null;
           city: string | null;
           category: string | null;
+          tag: string | null;
           title: string;
           subtitle: string | null;
           event_date: string | null;
@@ -60,6 +61,7 @@ export type Database = {
           region?: string | null;
           city?: string | null;
           category?: string | null;
+          tag?: string | null;
           title: string;
           subtitle?: string | null;
           event_date?: string | null;
@@ -78,6 +80,7 @@ export type Database = {
           region?: string | null;
           city?: string | null;
           category?: string | null;
+          tag?: string | null;
           title?: string;
           subtitle?: string | null;
           event_date?: string | null;

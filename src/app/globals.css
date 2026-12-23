@@ -11923,6 +11923,81 @@ a:focus-visible,
   margin: 0;
 }
 
+.chapter-section-kicker-row,
+.chapter-kicker-row,
+.active-subchapter-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.subchapter-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--paper-muted);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.subchapter-tag-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.subchapter-tag-picker-label {
+  color: var(--paper-faint);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.subchapter-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.subchapter-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.subchapter-tag-chip:hover {
+  border-color: var(--line-strong);
+  color: var(--paper);
+}
+
+.subchapter-tag-chip.is-active {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.14);
+  color: var(--accent-bright);
+}
+
 .chapter-section-bar-copy h2 {
   display: inline-flex;
   align-items: center;
@@ -15742,6 +15817,15 @@ a:focus-visible,
   margin: 44px auto 20px;
   max-width: 640px;
   width: 100%;
+  min-width: 0;
+}
+
+.book-section-divider-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
   min-width: 0;
 }
 

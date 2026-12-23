@@ -1015,7 +1015,12 @@ export default function ChapterViewer({
             <div className="portrait-divider" />
 
             <div className="portrait-chapter-copy">
-              <p className="chapter-kicker">{eyebrow}</p>
+              <div className="chapter-kicker-row">
+                <p className="chapter-kicker">{eyebrow}</p>
+                {activeChapter.tag && (
+                  <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+                )}
+              </div>
               <h2>{activeChapter.title}</h2>
               {activeChapter.id !== chapter.id && (
                 <p className="portrait-parent-context">{chapter.title}</p>
@@ -1175,12 +1180,22 @@ export default function ChapterViewer({
 
       <section className="chapter-intro" aria-labelledby="chapter-title">
         <div>
-          <p className="chapter-kicker">{eyebrow}</p>
+          <div className="chapter-kicker-row">
+            <p className="chapter-kicker">{eyebrow}</p>
+            {activeChapter.id === chapter.id && activeChapter.tag && (
+              <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+            )}
+          </div>
           <h1 id="chapter-title">{chapter.title}</h1>
         </div>
         <div className="chapter-summary">
           {activeChapter.id !== chapter.id && (
-            <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+            <div className="active-subchapter-heading">
+              <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+              {activeChapter.tag && (
+                <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+              )}
+            </div>
           )}
           <p>{activeChapter.subtitle}</p>
           <div className="chapter-meta">

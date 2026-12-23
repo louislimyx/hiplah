@@ -9,7 +9,11 @@ import {
   MAX_CHAPTERS_PER_USER,
   MAX_SUBCHAPTERS_PER_CHAPTER,
 } from "@/lib/quotas";
-import { getRegionForCountry } from "@/lib/taxonomy";
+import {
+  getRegionForCountry,
+  isChapterCategory,
+  isSubchapterTag,
+} from "@/lib/taxonomy";
 import { createClient } from "@/lib/supabase/server";
 
 export type ChapterActionState = {
@@ -41,6 +45,14 @@ export async function createChapter(
   const country = String(formData.get("country") ?? "").trim() || null;
   const city = String(formData.get("city") ?? "").trim() || null;
   const category = String(formData.get("category") ?? "").trim() || null;
+  const tag = String(formData.get("tag") ?? "").trim() || null;
+
+  if (category && !isChapterCategory(category)) {
+    return { message: "Choose a valid category." };
+  }
+  if (tag && !isSubchapterTag(tag)) {
+    return { message: "Choose a valid tag." };
+  }
 
   if (!title) return { message: "A chapter title is required." };
   if (title.length > MAX_CHAPTER_TITLE_LENGTH) {
@@ -133,6 +145,7 @@ export async function createChapter(
       region: getRegionForCountry(country),
       city,
       category,
+      tag: parentChapterId ? tag : null,
     })
     .select("share_token")
     .single();

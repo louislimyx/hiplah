@@ -3,7 +3,11 @@ import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { normalizeDateRange } from "@/lib/dates";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
-import { getRegionForCountry } from "@/lib/taxonomy";
+import {
+  getRegionForCountry,
+  isChapterCategory,
+  isSubchapterTag,
+} from "@/lib/taxonomy";
 import type { ChapterVisibility } from "@/types/database";
 import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
@@ -20,6 +24,7 @@ type ChapterUpdateInput = {
   country?: unknown;
   city?: unknown;
   category?: unknown;
+  tag?: unknown;
 };
 
 export async function PATCH(
@@ -76,6 +81,24 @@ export async function PATCH(
       : typeof input.category === "string"
         ? input.category.trim() || null
         : null;
+  if (category && !isChapterCategory(category)) {
+    return Response.json(
+      { error: "Choose a valid category." },
+      { status: 400 },
+    );
+  }
+  const tag =
+    input.tag === undefined
+      ? undefined
+      : typeof input.tag === "string"
+        ? input.tag.trim() || null
+        : null;
+  if (tag && !isSubchapterTag(tag)) {
+    return Response.json(
+      { error: "Choose a valid subchapter tag." },
+      { status: 400 },
+    );
+  }
 
   if (title.length < 1 || title.length > MAX_CHAPTER_TITLE_LENGTH) {
     return Response.json(
@@ -123,6 +146,7 @@ export async function PATCH(
       region: country === undefined ? undefined : getRegionForCountry(country),
       city,
       category,
+      tag: chapter.parent_chapter_id ? tag : undefined,
     })
     .eq("id", chapter.id)
     .eq("owner_id", user.id)

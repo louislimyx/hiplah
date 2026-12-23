@@ -53,6 +53,7 @@ export interface Chapter {
   country?: string | null;
   city?: string | null;
   category?: string | null;
+  tag?: string | null;
   eventDate?: string | null;
   endDate?: string | null;
   shareToken?: string;

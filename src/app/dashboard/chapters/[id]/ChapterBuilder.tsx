@@ -19,7 +19,7 @@ import {
   MAX_PHOTOS_PER_CHAPTER,
   type AccountQuotaUsage,
 } from "@/lib/quotas";
-import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
+import { CHAPTER_CATEGORIES, SUBCHAPTER_TAGS } from "@/lib/taxonomy";
 import {
   computeChapterSyncDiff,
   type LinkedPlanDaySummary,
@@ -120,6 +120,7 @@ type ChapterDetails = {
   country: string;
   city: string;
   category: string;
+  tag: string;
 };
 
 type ChapterTab = "photos" | "details";
@@ -330,6 +331,7 @@ export default function ChapterBuilder({
     country: chapter.country ?? "",
     city: "",
     category: "",
+    tag: "",
   });
 
   useEffect(() => {
@@ -1593,6 +1595,7 @@ export default function ChapterBuilder({
           subtitle: newSubchapterDetails.subtitle,
           city: newSubchapterDetails.city,
           category: newSubchapterDetails.category,
+          tag: newSubchapterDetails.tag || null,
           eventDate: dateRange.start,
           endDate: dateRange.end,
           visibility: newSubchapterDetails.visibility,
@@ -1627,6 +1630,7 @@ export default function ChapterBuilder({
         country: chapter.country ?? "",
         city: "",
         category: "",
+        tag: "",
       });
     } catch (error) {
       setSubchapterError(
@@ -1980,6 +1984,7 @@ export default function ChapterBuilder({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...subchapterDetails,
+            tag: subchapterDetails.tag || null,
             eventDate: dateRange.start,
             endDate: dateRange.end,
           }),
@@ -2342,11 +2347,18 @@ export default function ChapterBuilder({
             <div className="chapter-active-section">
               <div className="chapter-section-bar">
                 <div className="chapter-section-bar-copy">
-                  <p className="chapter-kicker">
-                    {activeLinkedPlanDay
-                      ? `PLAN DAY ${activeLinkedPlanDay.day_number} · SUBCHAPTER`
-                      : "SUBCHAPTER"}
-                  </p>
+                  <div className="chapter-section-kicker-row">
+                    <p className="chapter-kicker">
+                      {activeLinkedPlanDay
+                        ? `PLAN DAY ${activeLinkedPlanDay.day_number} · SUBCHAPTER`
+                        : "SUBCHAPTER"}
+                    </p>
+                    {subchapterDetails.tag && (
+                      <span className="subchapter-tag-pill">
+                        {subchapterDetails.tag}
+                      </span>
+                    )}
+                  </div>
                   <h2>{subchapterDetails.title.trim() || selectedSubchapter.title}</h2>
                   <span>
                     {[
@@ -3607,6 +3619,7 @@ function toChapterDetails(chapter: ChapterRow): ChapterDetails {
     country: chapter.country ?? "",
     city: chapter.city ?? "",
     category: chapter.category ?? "",
+    tag: chapter.tag ?? "",
   };
 }
 
@@ -3683,6 +3696,10 @@ function EditorialSubchapterForm({
           }
         />
       </div>
+      <SubchapterTagPicker
+        value={details.tag}
+        onChange={(tag) => onChange({ ...details, tag })}
+      />
       <p className="chapter-subdetails-hint">
         Visibility starts with your chapter&apos;s setting and can be changed anytime.
       </p>
@@ -3789,6 +3806,40 @@ function SubchapterDetailsForm({
             <option value="shareable">Link-only</option>
           </select>
         </label>
+      </div>
+      <SubchapterTagPicker
+        value={details.tag}
+        onChange={(tag) => onChange({ ...details, tag })}
+      />
+    </div>
+  );
+}
+
+function SubchapterTagPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (nextTag: string) => void;
+}) {
+  return (
+    <div className="subchapter-tag-picker" role="group" aria-label="Subchapter tag (optional)">
+      <span className="subchapter-tag-picker-label">Tag (optional)</span>
+      <div className="subchapter-tag-chips">
+        {SUBCHAPTER_TAGS.map((tag) => {
+          const active = value === tag;
+          return (
+            <button
+              key={tag}
+              type="button"
+              className={`subchapter-tag-chip ${active ? "is-active" : ""}`}
+              aria-pressed={active}
+              onClick={() => onChange(active ? "" : tag)}
+            >
+              {tag}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -4047,7 +4098,8 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.allowDownloads === right.allowDownloads &&
     left.country === right.country &&
     left.city === right.city &&
-    left.category === right.category
+    left.category === right.category &&
+    left.tag === right.tag
   );
 }
 

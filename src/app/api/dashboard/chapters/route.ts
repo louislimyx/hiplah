@@ -8,7 +8,11 @@ import {
   MAX_CHAPTERS_PER_USER,
   MAX_SUBCHAPTERS_PER_CHAPTER,
 } from "@/lib/quotas";
-import { getRegionForCountry } from "@/lib/taxonomy";
+import {
+  getRegionForCountry,
+  isChapterCategory,
+  isSubchapterTag,
+} from "@/lib/taxonomy";
 import type { ChapterVisibility } from "@/types/database";
 
 export async function POST(request: Request) {
@@ -24,6 +28,7 @@ export async function POST(request: Request) {
     country?: unknown;
     city?: unknown;
     category?: unknown;
+    tag?: unknown;
     eventDate?: unknown;
     endDate?: unknown;
     subtitle?: unknown;
@@ -105,6 +110,20 @@ export async function POST(request: Request) {
   const city = typeof input.city === "string" ? input.city.trim() || null : null;
   const category =
     typeof input.category === "string" ? input.category.trim() || null : null;
+  if (category && !isChapterCategory(category)) {
+    return Response.json(
+      { error: "Choose a valid category." },
+      { status: 400 },
+    );
+  }
+  const tag =
+    typeof input.tag === "string" ? input.tag.trim() || null : null;
+  if (tag && !isSubchapterTag(tag)) {
+    return Response.json(
+      { error: "Choose a valid subchapter tag." },
+      { status: 400 },
+    );
+  }
   const dateRange = normalizeCreationDateRange(
     typeof input.eventDate === "string" ? input.eventDate : null,
     typeof input.endDate === "string" ? input.endDate : null,
@@ -154,6 +173,7 @@ export async function POST(request: Request) {
       region: getRegionForCountry(inheritedCountry),
       city,
       category,
+      tag: parentChapterId ? tag : null,
       event_date: dateRange.start,
       end_date: dateRange.end,
     })

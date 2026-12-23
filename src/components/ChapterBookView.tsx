@@ -599,10 +599,15 @@ export default function ChapterBookView({
           >
             {section.kind === "subchapter" && (
               <header className="book-section-divider">
-                <p className="book-section-index">
-                  {section.indexLabel}
-                  {section.location ? ` · ${section.location}` : ""}
-                </p>
+                <div className="book-section-divider-meta">
+                  <p className="book-section-index">
+                    {section.indexLabel}
+                    {section.location ? ` · ${section.location}` : ""}
+                  </p>
+                  {section.tag && (
+                    <span className="subchapter-tag-pill">{section.tag}</span>
+                  )}
+                </div>
                 <h2 className="book-section-title">{section.title}</h2>
                 {section.subtitle && (
                   <p className="book-section-story">{section.subtitle}</p>

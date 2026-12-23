@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { formatDateRange } from "@/lib/dates";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
+import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
 import {
   MAX_CHAPTERS_PER_USER,
   MAX_STORAGE_BYTES_PER_USER,
@@ -100,7 +101,7 @@ export default function DashboardClient({
       : null;
   const regions = [...new Set(activeChapters.map((chapter) => chapter.region).filter(Boolean))].sort();
   const countries = [...new Set(activeChapters.map((chapter) => chapter.country).filter(Boolean))].sort();
-  const categories = [...new Set(activeChapters.map((chapter) => chapter.category).filter(Boolean))].sort();
+  const categories = CHAPTER_CATEGORIES;
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const activeFilterCount =
     Number(Boolean(searchQuery.trim())) +
