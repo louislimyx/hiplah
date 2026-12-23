@@ -20,12 +20,8 @@ import DashboardClient, {
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 
 function normalizeModuleParam(raw?: string): ModuleFilterValue {
-  if (
-    raw === "plan" ||
-    raw === "vault" ||
-    raw === "finance" ||
-    raw === "journal"
-  ) {
+  if (raw === "journal" || raw === "chapter") return "chapter";
+  if (raw === "plan" || raw === "vault" || raw === "finance") {
     return raw;
   }
   return "";

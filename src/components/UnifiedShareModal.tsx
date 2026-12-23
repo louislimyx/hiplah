@@ -151,12 +151,12 @@ export default function UnifiedShareModal({
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error ?? "Unable to update journal settings.");
+        throw new Error(data.error ?? "Unable to update chapter settings.");
       }
     } catch (err) {
       setState((curr) => (curr ? { ...curr, journal: previous } : curr));
       setError(
-        err instanceof Error ? err.message : "Unable to update journal.",
+        err instanceof Error ? err.message : "Unable to update chapter.",
       );
     } finally {
       setSaving(false);
@@ -264,20 +264,20 @@ export default function UnifiedShareModal({
                 </p>
               )}
 
-              {/* Card 1: Journal Link (Media Archive Only) */}
+              {/* Card 1: Chapter Link (Media Archive Only) */}
               {state?.journal && (
                 <section
                   className="unified-share-card"
-                  aria-labelledby="share-card-journal"
+                  aria-labelledby="share-card-chapter"
                 >
                   <div className="unified-share-card-head">
                     <div>
                       <span className="plan-kicker">MEDIA ARCHIVE ONLY</span>
-                      <h3 id="share-card-journal">Journal Link</h3>
+                      <h3 id="share-card-chapter">Chapter Link</h3>
                     </div>
                   </div>
                   <p className="unified-share-privacy-note">
-                    Shares only your Journal (photos, videos, subchapters, Book
+                    Shares only your Chapter (photos, videos, subchapters, Book
                     Mode). Never includes Plan, Vault, or Finance.
                   </p>
 
@@ -329,8 +329,8 @@ export default function UnifiedShareModal({
                       onClick={() => void flashCopy("journal", journalUrl)}
                     >
                       {copiedKey === "journal"
-                        ? "Copied Journal Link"
-                        : "Copy Journal Link"}
+                        ? "Copied Chapter Link"
+                        : "Copy Chapter Link"}
                     </button>
                     {state.journal.visibility === "private" && (
                       <span className="unified-share-hint">

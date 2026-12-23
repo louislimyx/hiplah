@@ -171,7 +171,7 @@ export default function UnifiedTripCompanionClient({
               href={`/c/${trip.journal.share_token}`}
               className="unified-ws-share-btn"
             >
-              Journal ↗
+              Chapter ↗
             </Link>
           )}
           {pinProtected && (

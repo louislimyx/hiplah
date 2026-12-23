@@ -2126,7 +2126,7 @@ export default function ChapterBuilder({
       />
 
       <UnifiedWorkspaceHeader
-        activeModule="journal"
+        activeModule="chapter"
         title={details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
         country={details.country || null}
         startDate={details.eventDate || null}
@@ -2159,7 +2159,7 @@ export default function ChapterBuilder({
           !isDraft ? (
             <>
               <span
-                className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+                className={`unified-ws-inline-status ${hasUnsavedChanges ? "is-unsaved" : ""}`}
                 role="status"
                 aria-live="polite"
               >
@@ -2168,33 +2168,29 @@ export default function ChapterBuilder({
                   : hasUnsavedChanges
                     ? "Unsaved"
                     : "Saved"}
+                {linkedTripPlan && !chapter.parent_chapter_id && !syncDiff.needsSync
+                  ? " · In sync"
+                  : ""}
               </span>
               {linkedTripPlan &&
                 !chapter.parent_chapter_id &&
-                (syncDiff.needsSync ? (
+                syncDiff.needsSync && (
                   <button
                     type="button"
-                    className="plan-sync-pill is-needed"
+                    className="unified-ws-inline-sync-btn"
                     disabled={syncingFromPlan}
                     title={syncDiff.summary}
                     onClick={() => void syncFromLinkedPlan()}
                   >
                     {syncingFromPlan ? "Syncing..." : "Sync needed"}
                   </button>
-                ) : (
-                  <span
-                    className="plan-sync-pill is-synced"
-                    title={syncDiff.summary}
-                  >
-                    In sync
-                  </span>
-                ))}
+                )}
               <button
                 type="button"
-                className="plan-view-link-button chapter-view-primary-button"
+                className="unified-ws-edit-btn"
                 onClick={() =>
                   guardNavigation("View Chapter", () =>
-                    router.push(`/c/${chapterShareToken}`),
+                    router.push(`/dashboard/chapters/${chapterId}`),
                   )
                 }
               >

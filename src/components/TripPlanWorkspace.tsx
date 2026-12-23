@@ -664,7 +664,7 @@ export default function TripPlanWorkspace({
           extraActions={
             <>
               <span
-                className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+                className={`unified-ws-inline-status ${hasUnsavedChanges ? "is-unsaved" : ""}`}
                 role="status"
                 aria-live="polite"
               >
@@ -673,30 +673,23 @@ export default function TripPlanWorkspace({
                   : hasUnsavedChanges
                     ? "Unsaved"
                     : saveNotice || "Saved"}
+                {syncDiff?.isLinked && !syncDiff.needsSync ? " · In sync" : ""}
               </span>
-              {syncDiff?.isLinked &&
-                (syncDiff.needsSync ? (
-                  <button
-                    type="button"
-                    className="plan-sync-pill is-needed"
-                    disabled={working || syncing || savingDrafts}
-                    onClick={() => void syncWithChapter()}
-                    title={syncDiff.summary}
-                  >
-                    {syncing ? "Syncing..." : "Sync needed"}
-                  </button>
-                ) : (
-                  <span
-                    className="plan-sync-pill is-synced"
-                    title={syncDiff.summary}
-                  >
-                    In sync
-                  </span>
-                ))}
+              {syncDiff?.isLinked && syncDiff.needsSync && (
+                <button
+                  type="button"
+                  className="unified-ws-inline-sync-btn"
+                  disabled={working || syncing || savingDrafts}
+                  onClick={() => void syncWithChapter()}
+                  title={syncDiff.summary}
+                >
+                  {syncing ? "Syncing..." : "Sync needed"}
+                </button>
+              )}
               {builder && (
                 <button
                   type="button"
-                  className="plan-view-link-button"
+                  className="unified-ws-edit-btn"
                   onClick={() =>
                     guardNavigation("View Plan", () =>
                       router.push(

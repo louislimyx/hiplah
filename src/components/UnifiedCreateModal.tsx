@@ -15,14 +15,14 @@ type CreateMode = "choose" | "trip" | "split";
 
 export default function UnifiedCreateModal({
   onClose,
-  onOpenJournalModal,
+  onOpenChapterModal,
   favoriteCountries,
   displayName,
   preferredCurrency = "SGD",
   chapterLimitReached = false,
 }: {
   onClose: () => void;
-  onOpenJournalModal: () => void;
+  onOpenChapterModal: () => void;
   favoriteCountries: string[];
   displayName: string | null;
   preferredCurrency?: string;
@@ -78,7 +78,7 @@ export default function UnifiedCreateModal({
     const safeTitle = tripTitle.trim();
 
     try {
-      // 1. Create the Journal (Chapter) with broad category "Trip"
+      // 1. Create the Chapter with broad category "Trip"
       const chRes = await fetch("/api/dashboard/chapters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -97,7 +97,7 @@ export default function UnifiedCreateModal({
         chapter?: { id: string };
       };
       if (!chRes.ok || !chData.chapter?.id) {
-        throw new Error(chData.error ?? "Unable to create trip journal.");
+        throw new Error(chData.error ?? "Unable to create trip chapter.");
       }
       const chapterId = chData.chapter.id;
 
@@ -162,11 +162,11 @@ export default function UnifiedCreateModal({
         }).catch(() => null);
       }
 
-      // Route to Plan if created & upcoming/active, otherwise Journal
+      // Route to Plan if created & upcoming/active, otherwise Chapter editor
       const targetHref =
         planId && dateRange.start && dateRange.start >= today
           ? `/dashboard/plans/${planId}`
-          : `/dashboard/chapters/${chapterId}`;
+          : `/dashboard/chapters/${chapterId}?mode=edit`;
 
       router.push(targetHref);
       router.refresh();
@@ -285,7 +285,7 @@ export default function UnifiedCreateModal({
                   <span className="unified-create-option-tag">All-in-one</span>
                 </div>
                 <p>
-                  Start a Trip with Journal plus optional Plan, Vault, and
+                  Start a Trip with Chapter plus optional Plan, Vault, and
                   Finance linked together in one workspace.
                 </p>
               </button>
@@ -296,11 +296,11 @@ export default function UnifiedCreateModal({
                 disabled={chapterLimitReached}
                 onClick={() => {
                   onClose();
-                  onOpenJournalModal();
+                  onOpenChapterModal();
                 }}
               >
                 <div className="unified-create-option-head">
-                  <strong>New Journal Entry</strong>
+                  <strong>New Chapter</strong>
                   <span className="unified-create-option-tag">Photos</span>
                 </div>
                 <p>
@@ -373,7 +373,7 @@ export default function UnifiedCreateModal({
               <div className="unified-trip-tools-box">
                 <span className="plan-kicker">INCLUDED TOOLS</span>
                 <p className="unified-trip-tools-hint">
-                  Journal is always included. Pick which planning tools to
+                  Chapter is always included. Pick which planning tools to
                   enable now (you can add or link more anytime).
                 </p>
                 <div className="unified-trip-checkboxes">

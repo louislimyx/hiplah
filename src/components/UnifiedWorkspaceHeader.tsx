@@ -12,7 +12,7 @@ import { downloadTripPack } from "@/lib/offline/packDownload";
 
 const UnifiedShareModal = dynamic(loadUnifiedShareModal, { ssr: false });
 
-export type WorkspaceModuleKey = "journal" | "plan" | "vault" | "finance";
+export type WorkspaceModuleKey = "chapter" | "plan" | "vault" | "finance";
 
 export type WorkspaceLinks = {
   chapterId: string | null;
@@ -45,7 +45,7 @@ const MODULE_META: Array<{
   label: string;
   addLabel: string;
 }> = [
-  { key: "journal", label: "Journal", addLabel: "Add Journal" },
+  { key: "chapter", label: "Chapter", addLabel: "Add Chapter" },
   { key: "plan", label: "Plan", addLabel: "Add Plan" },
   { key: "vault", label: "Vault", addLabel: "Add Vault" },
   { key: "finance", label: "Finance", addLabel: "Add Finance" },
@@ -153,7 +153,7 @@ export default function UnifiedWorkspaceHeader({
     .join(" · ");
 
   function getHrefForModule(key: WorkspaceModuleKey): string | null {
-    if (key === "journal" && links.chapterId) {
+    if (key === "chapter" && links.chapterId) {
       return `/dashboard/chapters/${links.chapterId}`;
     }
     if (key === "plan" && links.planId) {
@@ -229,7 +229,7 @@ export default function UnifiedWorkspaceHeader({
       const safeTitle = title.trim() || "Untitled Trip";
 
       try {
-        if (target === "journal") {
+        if (target === "chapter") {
           const res = await fetch("/api/dashboard/chapters", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -247,7 +247,7 @@ export default function UnifiedWorkspaceHeader({
             chapter?: { id: string };
           };
           if (!res.ok || !data.chapter?.id) {
-            throw new Error(data.error ?? "Unable to create journal.");
+            throw new Error(data.error ?? "Unable to create chapter.");
           }
           const newChapterId = data.chapter.id;
           await Promise.all([
@@ -273,7 +273,7 @@ export default function UnifiedWorkspaceHeader({
                 }).catch(() => null)
               : Promise.resolve(),
           ]);
-          router.push(`/dashboard/chapters/${newChapterId}`);
+          router.push(`/dashboard/chapters/${newChapterId}?mode=edit`);
           router.refresh();
           return;
         }

@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { formatDateRange, getLocalTodayDateString } from "@/lib/dates";
+import { formatDateRange } from "@/lib/dates";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
 import {
@@ -36,7 +36,7 @@ const CreateChapterModal = dynamic(loadCreateChapterModal, { ssr: false });
 const UnifiedCreateModal = dynamic(loadUnifiedCreateModal, { ssr: false });
 const UnifiedShareModal = dynamic(loadUnifiedShareModal, { ssr: false });
 
-export type ModuleFilterValue = "" | "journal" | "plan" | "vault" | "finance";
+export type ModuleFilterValue = "" | "chapter" | "plan" | "vault" | "finance";
 
 export type UnifiedHomeItem = {
   id: string;
@@ -73,74 +73,50 @@ export type UnifiedHomeItem = {
   } | null;
 };
 
-type DefaultTarget = {
-  href: string;
-  label: string;
-  module: "journal" | "plan" | "vault" | "finance";
+type CardTarget = {
+  primaryHref: string;
+  footerHref: string;
+  footerLabel: string;
+  placeholderLabel: string;
 };
 
-function resolveDefaultTarget(
-  item: UnifiedHomeItem,
-  todayIso: string,
-): DefaultTarget {
-  const start = item.startDate;
-  const end = item.endDate ?? item.startDate;
-
-  // Pre-Trip: start_date > today and has Plan -> Plan
-  if (start && start > todayIso && item.plan) {
-    return {
-      href: `/dashboard/plans/${item.plan.id}`,
-      label: "Open Plan",
-      module: "plan",
-    };
-  }
-
-  // On Trip: start_date <= today <= end_date -> Vault (or Plan if no Vault)
-  if (start && start <= todayIso && (!end || todayIso <= end)) {
-    if (item.vault) {
-      return {
-        href: `/dashboard/vault/${item.vault.id}`,
-        label: "Open Vault",
-        module: "vault",
-      };
-    }
-    if (item.plan) {
-      return {
-        href: `/dashboard/plans/${item.plan.id}`,
-        label: "Open Plan",
-        module: "plan",
-      };
-    }
-  }
-
-  // Post-Trip or Journal-only -> Journal
+function resolveCardTarget(item: UnifiedHomeItem): CardTarget {
+  // Chapter is always the default click target (Presentation View),
+  // with "Edit Chapter" in the hairline footer.
   if (item.chapter) {
     return {
-      href: `/dashboard/chapters/${item.chapter.id}`,
-      label: "Open Journal",
-      module: "journal",
+      primaryHref: `/dashboard/chapters/${item.chapter.id}`,
+      footerHref: `/dashboard/chapters/${item.chapter.id}?mode=edit`,
+      footerLabel: "Edit Chapter",
+      placeholderLabel: "No photos yet",
     };
   }
 
   // Standalone unlinked tool fallback
   if (item.plan) {
+    const href = `/dashboard/plans/${item.plan.id}`;
     return {
-      href: `/dashboard/plans/${item.plan.id}`,
-      label: "Open Plan",
-      module: "plan",
+      primaryHref: href,
+      footerHref: href,
+      footerLabel: "Open Plan",
+      placeholderLabel: "Plan",
     };
   }
   if (item.vault) {
+    const href = `/dashboard/vault/${item.vault.id}`;
     return {
-      href: `/dashboard/vault/${item.vault.id}`,
-      label: "Open Vault",
-      module: "vault",
+      primaryHref: href,
+      footerHref: href,
+      footerLabel: "Open Vault",
+      placeholderLabel: "Vault",
     };
   }
+  const href = `/dashboard/finance/${item.finance!.id}`;
   return {
-    href: `/dashboard/finance/${item.finance!.id}`,
-    label: "Open Finance",
-    module: "finance",
+    primaryHref: href,
+    footerHref: href,
+    footerLabel: "Open Finance",
+    placeholderLabel: "Finance",
   };
 }
 
@@ -168,7 +144,6 @@ export default function DashboardClient({
   standalonePlans?: StandalonePlanOption[];
 }) {
   const router = useRouter();
-  const todayIso = getLocalTodayDateString();
 
   const [shareTarget, setShareTarget] = useState<{
     title: string;
@@ -248,7 +223,7 @@ export default function DashboardClient({
     .filter((item) => !categoryFilter || item.category === categoryFilter)
     .filter((item) => {
       if (!moduleFilter) return true;
-      if (moduleFilter === "journal") return Boolean(item.chapter);
+      if (moduleFilter === "chapter") return Boolean(item.chapter);
       if (moduleFilter === "plan") return Boolean(item.plan);
       if (moduleFilter === "vault") return Boolean(item.vault);
       if (moduleFilter === "finance") return Boolean(item.finance);
@@ -285,7 +260,7 @@ export default function DashboardClient({
     startDate: item.startDate,
     endDate: item.endDate,
     coverUrl: item.coverUrl,
-    href: resolveDefaultTarget(item, todayIso).href,
+    href: resolveCardTarget(item).primaryHref,
   }));
 
   const mapChapters = filteredItems.map((item) => ({
@@ -297,7 +272,7 @@ export default function DashboardClient({
     city: item.city,
     region: item.region,
     country: item.country,
-    href: resolveDefaultTarget(item, todayIso).href,
+    href: resolveCardTarget(item).primaryHref,
   }));
 
   function openShareModal(item: UnifiedHomeItem) {
@@ -513,37 +488,6 @@ export default function DashboardClient({
       </div>
 
       {activeItems.length > 0 && (
-        <div
-          className="home-category-chips"
-          role="group"
-          aria-label="Filter by category"
-        >
-          <button
-            type="button"
-            className={`home-category-chip ${categoryFilter === "" ? "is-active" : ""}`}
-            aria-pressed={categoryFilter === ""}
-            onClick={() => setCategoryFilter("")}
-          >
-            All
-          </button>
-          {CHAPTER_CATEGORIES.map((category) => {
-            const active = categoryFilter === category;
-            return (
-              <button
-                key={category}
-                type="button"
-                className={`home-category-chip ${active ? "is-active" : ""}`}
-                aria-pressed={active}
-                onClick={() => setCategoryFilter(active ? "" : category)}
-              >
-                {category}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {activeItems.length > 0 && (
         <div className="dashboard-filters">
           {filtersOpen && (
             <section
@@ -551,56 +495,74 @@ export default function DashboardClient({
               id="dashboard-filter-panel"
               aria-label="Filter and sort entries"
             >
-              <div className="chapter-filter-bar">
+              <div className="chapter-filter-bar home-filter-bar">
                 <label className="chapter-search-field">
                   Search
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search trips and entries..."
+                    placeholder="Search trips and chapters..."
                   />
                 </label>
-                <label>
-                  Country
-                  <select
-                    value={countryFilter}
-                    onChange={(event) => setCountryFilter(event.target.value)}
-                  >
-                    <option value="">All</option>
-                    {countries.map((country) => (
-                      <option key={country} value={country!}>
-                        {country}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Module
-                  <select
-                    value={moduleFilter}
-                    onChange={(event) =>
-                      setModuleFilter(event.target.value as ModuleFilterValue)
-                    }
-                  >
-                    <option value="">All modules</option>
-                    <option value="journal">Has Journal</option>
-                    <option value="plan">Has Plan</option>
-                    <option value="vault">Has Vault</option>
-                    <option value="finance">Has Finance</option>
-                  </select>
-                </label>
-                <label>
-                  Sort
-                  <select
-                    value={sortBy}
-                    onChange={(event) => setSortBy(event.target.value)}
-                  >
-                    <option value="event-newest">Event Date (Newest)</option>
-                    <option value="event-oldest">Event Date (Oldest)</option>
-                    <option value="created">Recently Created</option>
-                  </select>
-                </label>
+                <div className="home-filter-grid-2x2">
+                  <label>
+                    Category
+                    <select
+                      value={categoryFilter}
+                      onChange={(event) =>
+                        setCategoryFilter(event.target.value)
+                      }
+                    >
+                      <option value="">All</option>
+                      {CHAPTER_CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Country
+                    <select
+                      value={countryFilter}
+                      onChange={(event) => setCountryFilter(event.target.value)}
+                    >
+                      <option value="">All</option>
+                      {countries.map((country) => (
+                        <option key={country} value={country!}>
+                          {country}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Module
+                    <select
+                      value={moduleFilter}
+                      onChange={(event) =>
+                        setModuleFilter(event.target.value as ModuleFilterValue)
+                      }
+                    >
+                      <option value="">All</option>
+                      <option value="chapter">Has Chapter</option>
+                      <option value="plan">Has Plan</option>
+                      <option value="vault">Has Vault</option>
+                      <option value="finance">Has Finance</option>
+                    </select>
+                  </label>
+                  <label>
+                    Sort
+                    <select
+                      value={sortBy}
+                      onChange={(event) => setSortBy(event.target.value)}
+                    >
+                      <option value="event-newest">Newest</option>
+                      <option value="event-oldest">Oldest</option>
+                      <option value="created">Recently added</option>
+                    </select>
+                  </label>
+                </div>
               </div>
               <div className="chapter-filter-panel-footer">
                 <span>
@@ -630,7 +592,7 @@ export default function DashboardClient({
             </p>
             <span>
               {activeItems.length === 0
-                ? "Start a trip workspace, a photo journal entry, or a quick expense split."
+                ? "Start a trip workspace, a photo chapter, or a quick expense split."
                 : "Clear a filter to see more of your entries."}
             </span>
             {activeItems.length === 0 && (
@@ -655,7 +617,10 @@ export default function DashboardClient({
             const isSelected = Boolean(
               chapterId && selectedChapterIds.has(chapterId),
             );
-            const defaultTarget = resolveDefaultTarget(item, todayIso);
+            const target = resolveCardTarget(item);
+            const hasTravelTools = Boolean(
+              item.plan || item.vault || item.finance,
+            );
 
             return (
               <article
@@ -696,8 +661,8 @@ export default function DashboardClient({
                 <div className="chapter-card-main">
                   <Link
                     className="chapter-card-cover"
-                    href={defaultTarget.href}
-                    aria-label={`${defaultTarget.label}: ${item.title}`}
+                    href={target.primaryHref}
+                    aria-label={`Open ${item.title}`}
                     tabIndex={selectMode ? -1 : undefined}
                     onClick={
                       selectMode ? (event) => event.preventDefault() : undefined
@@ -715,7 +680,7 @@ export default function DashboardClient({
                       <span className="chapter-cover-placeholder">
                         <span aria-hidden="true">◇</span>
                         <span className="chapter-cover-placeholder-copy">
-                          {item.chapter ? "No photos yet" : defaultTarget.module}
+                          {target.placeholderLabel}
                         </span>
                       </span>
                     )}
@@ -724,7 +689,7 @@ export default function DashboardClient({
                   <div className="chapter-card-body">
                     <Link
                       className="chapter-card-title"
-                      href={defaultTarget.href}
+                      href={target.primaryHref}
                       tabIndex={selectMode ? -1 : undefined}
                       onClick={
                         selectMode
@@ -787,86 +752,75 @@ export default function DashboardClient({
                       </div>
                     )}
 
-                    <div
-                      className="home-module-pills"
-                      aria-label="Active trip modules"
-                    >
-                      {item.chapter && (
-                        <Link
-                          className="home-module-pill"
-                          href={`/dashboard/chapters/${item.chapter.id}`}
-                          tabIndex={selectMode ? -1 : undefined}
-                          onClick={(event) => {
-                            if (selectMode) event.preventDefault();
-                            else event.stopPropagation();
-                          }}
-                        >
-                          Journal
-                        </Link>
-                      )}
-                      {item.plan && (
-                        <Link
-                          className="home-module-pill"
-                          href={`/dashboard/plans/${item.plan.id}`}
-                          tabIndex={selectMode ? -1 : undefined}
-                          onClick={(event) => {
-                            if (selectMode) event.preventDefault();
-                            else event.stopPropagation();
-                          }}
-                        >
-                          Plan
-                        </Link>
-                      )}
-                      {item.vault && (
-                        <Link
-                          className="home-module-pill"
-                          href={`/dashboard/vault/${item.vault.id}`}
-                          tabIndex={selectMode ? -1 : undefined}
-                          title={
-                            item.vault.needsReviewCount > 0
-                              ? `${item.vault.needsReviewCount} forwarded email ${item.vault.needsReviewCount === 1 ? "needs" : "need"} review`
-                              : undefined
-                          }
-                          onClick={(event) => {
-                            if (selectMode) event.preventDefault();
-                            else event.stopPropagation();
-                          }}
-                        >
-                          Vault
-                          {item.vault.needsReviewCount > 0 && (
-                            <i
-                              className="home-review-dot"
-                              aria-label="Needs review"
-                            />
-                          )}
-                        </Link>
-                      )}
-                      {item.finance && (
-                        <Link
-                          className="home-module-pill"
-                          href={`/dashboard/finance/${item.finance.id}`}
-                          tabIndex={selectMode ? -1 : undefined}
-                          onClick={(event) => {
-                            if (selectMode) event.preventDefault();
-                            else event.stopPropagation();
-                          }}
-                        >
-                          Finance
-                        </Link>
-                      )}
-                    </div>
+                    {hasTravelTools && (
+                      <div
+                        className="home-module-pills"
+                        aria-label="Attached travel tools"
+                      >
+                        {item.plan && (
+                          <Link
+                            className="home-module-pill"
+                            href={`/dashboard/plans/${item.plan.id}`}
+                            tabIndex={selectMode ? -1 : undefined}
+                            onClick={(event) => {
+                              if (selectMode) event.preventDefault();
+                              else event.stopPropagation();
+                            }}
+                          >
+                            Plan
+                          </Link>
+                        )}
+                        {item.vault && (
+                          <Link
+                            className="home-module-pill"
+                            href={`/dashboard/vault/${item.vault.id}`}
+                            tabIndex={selectMode ? -1 : undefined}
+                            title={
+                              item.vault.needsReviewCount > 0
+                                ? `${item.vault.needsReviewCount} forwarded email ${item.vault.needsReviewCount === 1 ? "needs" : "need"} review`
+                                : undefined
+                            }
+                            onClick={(event) => {
+                              if (selectMode) event.preventDefault();
+                              else event.stopPropagation();
+                            }}
+                          >
+                            Vault
+                            {item.vault.needsReviewCount > 0 && (
+                              <i
+                                className="home-review-dot"
+                                aria-label="Needs review"
+                              />
+                            )}
+                          </Link>
+                        )}
+                        {item.finance && (
+                          <Link
+                            className="home-module-pill"
+                            href={`/dashboard/finance/${item.finance.id}`}
+                            tabIndex={selectMode ? -1 : undefined}
+                            onClick={(event) => {
+                              if (selectMode) event.preventDefault();
+                              else event.stopPropagation();
+                            }}
+                          >
+                            Finance
+                          </Link>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 <div className="chapter-card-actions">
                   <Link
-                    href={defaultTarget.href}
+                    href={target.footerHref}
                     tabIndex={selectMode ? -1 : undefined}
                     onClick={
                       selectMode ? (event) => event.preventDefault() : undefined
                     }
                   >
-                    {defaultTarget.label}
+                    {target.footerLabel}
                   </Link>
                   <button
                     type="button"
@@ -950,7 +904,7 @@ export default function DashboardClient({
       {unifiedCreateMounted && unifiedCreateOpen && (
         <UnifiedCreateModal
           onClose={() => setUnifiedCreateOpen(false)}
-          onOpenJournalModal={() => {
+          onOpenChapterModal={() => {
             setCreateChapterMounted(true);
             setCreateChapterOpen(true);
           }}

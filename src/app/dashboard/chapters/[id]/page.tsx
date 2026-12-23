@@ -1,14 +1,19 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { formatDateRange } from "@/lib/dates";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { toAccountQuotaUsage } from "@/lib/quotas";
 import { generateMediaUrl } from "@/lib/r2";
+import { HEART_REACTION } from "@/lib/reactions";
 import { createClient } from "@/lib/supabase/server";
+import { isLinkAccessible } from "@/lib/visibility";
+import type { Chapter, Photo, Reaction } from "@/types/chapter";
 import type { Database } from "@/types/database";
 import {
   BUILDER_PHOTO_COLUMNS,
   CHAPTER_COLUMNS,
+  VIEWER_PHOTO_COLUMNS,
   fetchRowsInChunks,
   groupBy,
   resolveChapterCover,
@@ -17,35 +22,61 @@ import ChapterBuilder, {
   type BuilderPhoto,
   type BuilderSubchapter,
 } from "./ChapterBuilder";
+import ChapterPresentationWorkspace from "./ChapterPresentationWorkspace";
 import type { Plan } from "@/lib/plan-types";
 import type { LinkedPlanDaySummary } from "@/lib/planSync";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl" | "displayUrl">;
+type ViewerPhotoRow = Pick<
+  Database["public"]["Tables"]["photos"]["Row"],
+  | "id"
+  | "chapter_id"
+  | "src"
+  | "original_key"
+  | "display_key"
+  | "thumb_key"
+  | "is_cover"
+  | "alt"
+  | "aspect_ratio"
+  | "orientation"
+  | "caption"
+  | "camera"
+  | "lens"
+  | "aperture"
+  | "shutter_speed"
+  | "iso"
+  | "gps_latitude"
+  | "gps_longitude"
+  | "taken_at"
+  | "sort_order"
+  | "created_at"
+>;
 
-export default function ChapterBuilderPage({
+export default function ChapterWorkspacePage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{ section?: string; mode?: string; view?: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="route-loading">Opening chapter builder...</main>}>
-      <BuilderContent params={params} searchParams={searchParams} />
+    <Suspense fallback={<main className="route-loading">Opening chapter...</main>}>
+      <ChapterWorkspaceContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function BuilderContent({
+async function ChapterWorkspaceContent({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ section?: string }>;
+  searchParams: Promise<{ section?: string; mode?: string; view?: string }>;
 }) {
   await connection();
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const isEditMode = query.mode === "edit" || Boolean(query.section);
 
   const supabase = await createClient();
   const {
@@ -59,85 +90,36 @@ async function BuilderContent({
     .eq("id", id)
     .eq("owner_id", user.id)
     .maybeSingle();
-  if (chapterError) throw new Error(`Unable to load chapter: ${chapterError.message}`);
+  if (chapterError) {
+    throw new Error(`Unable to load chapter: ${chapterError.message}`);
+  }
   if (!chapter) notFound();
   if (chapter.parent_chapter_id) {
     redirect(
-      `/dashboard/chapters/${chapter.parent_chapter_id}?section=${chapter.id}`,
+      `/dashboard/chapters/${chapter.parent_chapter_id}?mode=edit&section=${chapter.id}`,
     );
   }
-  const [{ data: profile, error: profileError }, quotaUsage] = await Promise.all([
+
+  const [
+    { data: profile, error: profileError },
+    quotaUsage,
+    { data: subchapters, error: subchapterError },
+    { data: linkedTripPlan, error: linkedPlanError },
+    { data: standaloneTripPlans, error: standalonePlanError },
+  ] = await Promise.all([
     supabase
       .from("profiles")
       .select("username, display_name, avatar_key, favorite_countries")
       .eq("id", user.id)
       .maybeSingle(),
     getUserQuotaUsage(supabase),
-  ]);
-  if (profileError) {
-    throw new Error(`Unable to load profile: ${profileError.message}`);
-  }
-
-  const { data: photos, error: photoError } = await supabase
-    .from("photos")
-    .select(BUILDER_PHOTO_COLUMNS)
-    .eq("chapter_id", id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (photoError) throw new Error(`Unable to load chapter photos: ${photoError.message}`);
-
-  const signedPhotos = await signBuilderPhotos(photos ?? []);
-
-  const { data: subchapters, error: subchapterError } = await supabase
-    .from("chapters")
-    .select(CHAPTER_COLUMNS)
-    .eq("parent_chapter_id", chapter.id)
-    .eq("owner_id", user.id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (subchapterError) {
-    throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
-  }
-
-  const { data: subchapterPhotoRows, error: subPhotoError } =
-    await fetchRowsInChunks<BuilderPhotoRow>(
-      (subchapters ?? []).map((subchapter) => subchapter.id),
-      (chunk, from, to) =>
-        supabase
-          .from("photos")
-          .select(BUILDER_PHOTO_COLUMNS, { count: "exact" })
-          .in("chapter_id", chunk)
-          .order("sort_order", { ascending: true })
-          .order("created_at", { ascending: true })
-          .order("id", { ascending: true })
-          .range(from, to),
-    );
-  if (subPhotoError) {
-    throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
-  }
-  const photosBySubchapter = groupBy(
-    subchapterPhotoRows,
-    (photo) => photo.chapter_id,
-  );
-
-  const builderSubchapters: BuilderSubchapter[] = await Promise.all(
-    (subchapters ?? []).map(async (subchapter) => {
-      const subchapterPhotos = photosBySubchapter.get(subchapter.id) ?? [];
-      const cover = resolveChapterCover(subchapterPhotos);
-      return {
-        ...subchapter,
-        photoCount: subchapterPhotos.length,
-        photos: await signBuilderPhotos(subchapterPhotos),
-        coverUrl: cover?.thumb_key
-          ? await generateMediaUrl(cover.thumb_key)
-          : cover?.src ?? null,
-      };
-    }),
-  );
-  const [
-    { data: linkedTripPlan, error: linkedPlanError },
-    { data: standaloneTripPlans, error: standalonePlanError },
-  ] = await Promise.all([
+    supabase
+      .from("chapters")
+      .select(CHAPTER_COLUMNS)
+      .eq("parent_chapter_id", chapter.id)
+      .eq("owner_id", user.id)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
     supabase
       .from("trip_plans")
       .select(
@@ -146,31 +128,22 @@ async function BuilderContent({
       .eq("owner_id", user.id)
       .eq("chapter_id", chapter.id)
       .maybeSingle(),
-    supabase
-      .from("trip_plans")
-      .select(
-        "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at",
-      )
-      .eq("owner_id", user.id)
-      .is("chapter_id", null)
-      .order("created_at", { ascending: false }),
+    isEditMode
+      ? supabase
+          .from("trip_plans")
+          .select(
+            "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at",
+          )
+          .eq("owner_id", user.id)
+          .is("chapter_id", null)
+          .order("created_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  if (linkedPlanError) {
-    throw new Error(`Unable to load linked trip plan: ${linkedPlanError.message}`);
-  }
-  if (standalonePlanError) {
-    throw new Error(`Unable to load standalone trip plans: ${standalonePlanError.message}`);
-  }
-  let linkedPlanDays: LinkedPlanDaySummary[] = [];
-  if (linkedTripPlan) {
-    const { data: dayRows, error } = await supabase
-      .from("trip_plan_days")
-      .select("id, day_number, title, plan_date, linked_subchapter_id, sort_order")
-      .eq("plan_id", linkedTripPlan.id)
-      .order("sort_order", { ascending: true })
-      .order("day_number", { ascending: true });
-    if (error) throw new Error(`Unable to load trip plan days: ${error.message}`);
-    linkedPlanDays = dayRows ?? [];
+
+  const loadError =
+    profileError ?? subchapterError ?? linkedPlanError ?? standalonePlanError;
+  if (loadError) {
+    throw new Error(`Unable to load chapter details: ${loadError.message}`);
   }
 
   const { data: financeTrackers } = linkedTripPlan
@@ -207,21 +180,166 @@ async function BuilderContent({
     chapterVaults?.[0] ??
     null;
 
+  const profileAvatarUrl = profile?.avatar_key
+    ? await generateMediaUrl(profile.avatar_key)
+    : null;
+  const profileDisplayName = profile?.display_name?.trim() || null;
+  const profileUsername = profile?.username ?? null;
+  const profileQuota = toAccountQuotaUsage(quotaUsage);
+
+  // Default: Owner Presentation View inside Unified Workspace shell
+  if (!isEditMode) {
+    const chapterIds = [chapter.id, ...(subchapters ?? []).map((s) => s.id)];
+    const { data: viewerPhotoRows, error: viewerPhotoError } =
+      await fetchRowsInChunks<ViewerPhotoRow>(chapterIds, (chunk, from, to) =>
+        supabase
+          .from("photos")
+          .select(VIEWER_PHOTO_COLUMNS, { count: "exact" })
+          .in("chapter_id", chunk)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
+    if (viewerPhotoError) {
+      throw new Error(`Unable to load chapter photos: ${viewerPhotoError.message}`);
+    }
+    const photosByChapter = groupBy(
+      viewerPhotoRows,
+      (photo) => photo.chapter_id,
+    );
+
+    const [viewerMain, viewerSubchapters] = await Promise.all([
+      toViewerChapter(
+        chapter as ChapterRow,
+        photosByChapter.get(chapter.id) ?? [],
+      ),
+      Promise.all(
+        (subchapters ?? []).map((sub) =>
+          toViewerChapter(sub as ChapterRow, photosByChapter.get(sub.id) ?? []),
+        ),
+      ),
+    ]);
+    const viewerChapter: Chapter = {
+      ...viewerMain,
+      subchapters: viewerSubchapters,
+    };
+    const totalPhotoCount =
+      viewerChapter.photos.length +
+      viewerSubchapters.reduce((sum, sub) => sum + sub.photos.length, 0);
+
+    const creatorProfile = profileUsername
+      ? {
+          username: profileUsername,
+          displayName: profileDisplayName,
+          avatarUrl: profileAvatarUrl,
+        }
+      : null;
+
+    return (
+      <ChapterPresentationWorkspace
+        chapterId={chapter.id}
+        viewerChapter={viewerChapter}
+        totalPhotoCount={totalPhotoCount}
+        shareToken={chapter.share_token}
+        canShareLink={isLinkAccessible(chapter.visibility)}
+        links={{
+          chapterId: chapter.id,
+          planId: linkedTripPlan?.id ?? null,
+          vaultId: linkedVault?.id ?? null,
+          trackerId: linkedFinanceTracker?.id ?? null,
+        }}
+        country={chapter.country}
+        startDate={chapter.event_date}
+        endDate={chapter.end_date}
+        category={chapter.category}
+        initialViewMode={query.view === "book" ? "book" : "gallery"}
+        creatorProfile={creatorProfile}
+        profileDisplayName={profileDisplayName}
+        profileUsername={profileUsername}
+        profileAvatarUrl={profileAvatarUrl}
+        profileEmail={user.email ?? null}
+        profileQuota={profileQuota}
+      />
+    );
+  }
+
+  // Edit mode (?mode=edit): Chapter Builder
+  const { data: photos, error: photoError } = await supabase
+    .from("photos")
+    .select(BUILDER_PHOTO_COLUMNS)
+    .eq("chapter_id", id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (photoError) {
+    throw new Error(`Unable to load chapter photos: ${photoError.message}`);
+  }
+
+  const signedPhotos = await signBuilderPhotos(photos ?? []);
+
+  const { data: subchapterPhotoRows, error: subPhotoError } =
+    await fetchRowsInChunks<BuilderPhotoRow>(
+      (subchapters ?? []).map((subchapter) => subchapter.id),
+      (chunk, from, to) =>
+        supabase
+          .from("photos")
+          .select(BUILDER_PHOTO_COLUMNS, { count: "exact" })
+          .in("chapter_id", chunk)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+    );
+  if (subPhotoError) {
+    throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
+  }
+  const photosBySubchapter = groupBy(
+    subchapterPhotoRows,
+    (photo) => photo.chapter_id,
+  );
+
+  const builderSubchapters: BuilderSubchapter[] = await Promise.all(
+    (subchapters ?? []).map(async (subchapter) => {
+      const subchapterPhotos = photosBySubchapter.get(subchapter.id) ?? [];
+      const cover = resolveChapterCover(subchapterPhotos);
+      return {
+        ...subchapter,
+        photoCount: subchapterPhotos.length,
+        photos: await signBuilderPhotos(subchapterPhotos),
+        coverUrl: cover?.thumb_key
+          ? await generateMediaUrl(cover.thumb_key)
+          : cover?.src ?? null,
+      };
+    }),
+  );
+
+  let linkedPlanDays: LinkedPlanDaySummary[] = [];
+  if (linkedTripPlan) {
+    const { data: dayRows, error } = await supabase
+      .from("trip_plan_days")
+      .select("id, day_number, title, plan_date, linked_subchapter_id, sort_order")
+      .eq("plan_id", linkedTripPlan.id)
+      .order("sort_order", { ascending: true })
+      .order("day_number", { ascending: true });
+    if (error) {
+      throw new Error(`Unable to load trip plan days: ${error.message}`);
+    }
+    linkedPlanDays = dayRows ?? [];
+  }
+
   return (
     <ChapterBuilder
       chapter={chapter as ChapterRow}
       photos={signedPhotos}
       parent={null}
       subchapters={builderSubchapters}
-      profileUsername={profile?.username ?? null}
-      profileDisplayName={profile?.display_name?.trim() || null}
-      profileAvatarUrl={
-        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
-      }
+      profileUsername={profileUsername}
+      profileDisplayName={profileDisplayName}
+      profileAvatarUrl={profileAvatarUrl}
       profileEmail={user.email ?? null}
-      profileQuota={toAccountQuotaUsage(quotaUsage)}
+      profileQuota={profileQuota}
       initialFavoriteCountries={profile?.favorite_countries ?? []}
-      initialSection={(await searchParams).section}
+      initialSection={query.section}
       initialLinkedTripPlan={
         linkedTripPlan
           ? ({
@@ -240,12 +358,13 @@ async function BuilderContent({
       initialLinkedVault={
         linkedVault ? { id: linkedVault.id, title: linkedVault.title } : null
       }
-      standaloneTripPlans={(
-        standaloneTripPlans ?? []
-      ).map((plan) => ({
-        ...plan,
-        linked_chapter: null,
-      } satisfies Plan))}
+      standaloneTripPlans={(standaloneTripPlans ?? []).map(
+        (plan) =>
+          ({
+            ...plan,
+            linked_chapter: null,
+          }) satisfies Plan,
+      )}
     />
   );
 }
@@ -264,4 +383,70 @@ function signBuilderPhotos(photos: BuilderPhotoRow[]): Promise<BuilderPhoto[]> {
         photo.src,
     })),
   );
+}
+
+async function toViewerChapter(
+  chapter: ChapterRow,
+  photos: ViewerPhotoRow[],
+): Promise<Chapter> {
+  const resolvedCover = resolveChapterCover(photos);
+  const viewerPhotos: Photo[] = await Promise.all(
+    photos.map(async (photo) => ({
+      id: photo.id,
+      src: photo.display_key
+        ? await generateMediaUrl(photo.display_key)
+        : photo.src,
+      thumbSrc: photo.thumb_key
+        ? await generateMediaUrl(photo.thumb_key)
+        : undefined,
+      downloadUrl: photo.original_key
+        ? `/api/photos/${photo.id}/download`
+        : undefined,
+      alt: photo.alt,
+      aspectRatio: photo.aspect_ratio,
+      orientation: photo.orientation,
+      isCover: photo.is_cover,
+      caption: photo.caption ?? "",
+      exif: {
+        camera: photo.camera ?? "Camera unavailable",
+        lens: photo.lens ?? "Unavailable",
+        aperture: photo.aperture ?? "Unavailable",
+        shutterSpeed: photo.shutter_speed ?? null,
+        iso: photo.iso,
+        gpsLatitude: photo.gps_latitude ?? null,
+        gpsLongitude: photo.gps_longitude ?? null,
+      },
+    })),
+  );
+
+  const reactions: Reaction[] = viewerPhotos.map((photo) => ({
+    id: `${photo.id}-${encodeURIComponent(HEART_REACTION)}`,
+    photoId: photo.id,
+    emoji: HEART_REACTION,
+    count: 0,
+    reacted: false,
+  }));
+
+  return {
+    id: chapter.id,
+    title: chapter.title,
+    subtitle: chapter.subtitle ?? "A quiet collection of moments.",
+    dateRange: formatDateRange(
+      chapter.event_date,
+      chapter.end_date,
+      "UNDATED CHAPTER",
+    ).toUpperCase(),
+    location: "",
+    country: chapter.country,
+    city: chapter.city,
+    category: chapter.category,
+    tag: chapter.tag,
+    eventDate: chapter.event_date,
+    endDate: chapter.end_date,
+    shareToken: chapter.share_token,
+    coverPhotoId: resolvedCover?.id,
+    photos: viewerPhotos,
+    guestNotes: [],
+    reactions,
+  };
 }

@@ -21639,3 +21639,139 @@ a:focus-visible,
     padding: 14px;
   }
 }
+
+/* ============================================================
+   Unified UX Refinements (2x2 Home Filters, Chapter Presentation,
+   Inline Status Text)
+   ============================================================ */
+
+.home-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.home-filter-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-filter-grid-2x2 label {
+  min-width: 0;
+}
+
+.home-filter-grid-2x2 select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 820px) {
+  .home-filter-grid-2x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+.unified-ws-inline-status {
+  color: var(--paper-faint);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+
+.unified-ws-inline-status.is-unsaved {
+  color: var(--accent-bright);
+}
+
+.unified-ws-inline-sync-btn {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.unified-ws-inline-sync-btn:hover:not(:disabled) {
+  color: var(--accent-bright);
+}
+
+.unified-ws-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  background: rgba(214, 199, 169, 0.12);
+  color: var(--accent-bright);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.unified-ws-edit-btn:hover {
+  background: rgba(214, 199, 169, 0.22);
+  color: var(--paper);
+}
+
+.chapter-presentation-shell {
+  padding-bottom: 64px;
+}
+
+.chapter-presentation-stage {
+  min-width: 0;
+}
+
+.chapter-presentation-empty {
+  max-width: 520px;
+  margin: 40px auto;
+  padding: 32px 24px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.chapter-presentation-empty h2 {
+  margin: 0;
+  font-family: var(--font-serif), serif;
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--paper);
+}
+
+.chapter-presentation-empty p {
+  margin: 0;
+  color: var(--paper-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .unified-ws-edit-btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 11.5px;
+  }
+}
