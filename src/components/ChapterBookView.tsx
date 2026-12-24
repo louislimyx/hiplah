@@ -64,6 +64,7 @@ export type ChapterBookViewProps = {
   onCopyBookLink: () => void;
   bookLinkCopied: boolean;
   canShareLink?: boolean;
+  embeddedInOwnerShell?: boolean;
   floatingRightControls?: ReactNode;
   renderDownloadAllButton?: () => ReactNode;
   scrollToSectionId?: string | null;
@@ -106,6 +107,7 @@ export default function ChapterBookView({
   onCopyBookLink,
   bookLinkCopied,
   canShareLink = true,
+  embeddedInOwnerShell = false,
   floatingRightControls,
   renderDownloadAllButton,
   scrollToSectionId,
@@ -353,7 +355,10 @@ export default function ChapterBookView({
   ).length;
 
   return (
-    <article className="book-shell" aria-label={`${chapter.title} photo book`}>
+    <article
+      className={`book-shell ${embeddedInOwnerShell ? "book-shell-embedded" : ""}`}
+      aria-label={`${chapter.title} photo book`}
+    >
       {/* Hairline Reading Progress Bar */}
       <div className="book-progress-track" aria-hidden="true">
         <div
@@ -693,13 +698,15 @@ export default function ChapterBookView({
 
           <div className="book-colophon-actions">
             {downloadsAvailable && renderDownloadAllButton?.()}
-            <button
-              type="button"
-              className="book-colophon-btn"
-              onClick={onCopyBookLink}
-            >
-              {bookLinkCopied ? "Book Link Copied" : "Share Book Link"}
-            </button>
+            {canShareLink && (
+              <button
+                type="button"
+                className="book-colophon-btn"
+                onClick={onCopyBookLink}
+              >
+                {bookLinkCopied ? "Book Link Copied" : "Share Book Link"}
+              </button>
+            )}
             <button
               type="button"
               className="book-colophon-btn"

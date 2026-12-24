@@ -608,15 +608,7 @@ export default function TripPlanWorkspace({
 
   return (
     <main className={`plan-shell ${hasUnsavedChanges ? "plan-shell-has-savebar" : ""}`}>
-      {!companionMode ? (
-        <PlanDashboardHeader
-          displayName={displayName}
-          username={username}
-          avatarUrl={avatarUrl}
-          email={email}
-          quota={quota}
-        />
-      ) : (
+      {companionMode && (
         <header className="plan-companion-header">
           <span className="plan-companion-wordmark">hiplah</span>
           <div>
@@ -658,9 +650,21 @@ export default function TripPlanWorkspace({
             vaultId: detail.linkedVault?.id ?? null,
             trackerId: detail.linkedFinanceTracker?.id ?? null,
           }}
+          backHref={
+            builder
+              ? activeDay
+                ? `/dashboard/plans/${planId}?day=${activeDay.id}`
+                : `/dashboard/plans/${planId}`
+              : "/dashboard"
+          }
+          backLabel={builder ? "View" : "Home"}
           ownerDisplayName={displayName}
+          profileDisplayName={displayName}
+          profileUsername={username}
+          profileAvatarUrl={avatarUrl}
+          profileEmail={email}
+          profileQuota={quota}
           onNavigate={guardNavigation}
-          onShare={() => selectTab("settings")}
           extraActions={
             <>
               <span
@@ -684,23 +688,6 @@ export default function TripPlanWorkspace({
                   title={syncDiff.summary}
                 >
                   {syncing ? "Syncing..." : "Sync needed"}
-                </button>
-              )}
-              {builder && (
-                <button
-                  type="button"
-                  className="unified-ws-edit-btn"
-                  onClick={() =>
-                    guardNavigation("View Plan", () =>
-                      router.push(
-                        activeDay
-                          ? `/dashboard/plans/${planId}?day=${activeDay.id}`
-                          : `/dashboard/plans/${planId}`,
-                      ),
-                    )
-                  }
-                >
-                  View Plan
                 </button>
               )}
             </>

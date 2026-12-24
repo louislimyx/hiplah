@@ -62,6 +62,7 @@ export default function UnifiedShareModal({
   const [pinEditorOpen, setPinEditorOpen] = useState(false);
   const [pinDraft, setPinDraft] = useState("");
   const [singleLinksOpen, setSingleLinksOpen] = useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -197,6 +198,9 @@ export default function UnifiedShareModal({
       if (updates.pin || updates.clearPin) {
         setPinDraft("");
         setPinEditorOpen(false);
+      }
+      if (updates.resetToken) {
+        setConfirmResetOpen(false);
       }
     } catch (err) {
       setError(
@@ -441,7 +445,7 @@ export default function UnifiedShareModal({
                     <div className="unified-share-pin-actions">
                       <button
                         type="button"
-                        className="unified-ws-add-btn"
+                        className="unified-share-pill-btn"
                         disabled={saving}
                         onClick={() => setPinEditorOpen((open) => !open)}
                       >
@@ -450,7 +454,7 @@ export default function UnifiedShareModal({
                       {state.companion.has_pin && (
                         <button
                           type="button"
-                          className="unified-ws-add-btn"
+                          className="unified-share-pill-btn"
                           disabled={saving}
                           onClick={() => void patchCompanion({ clearPin: true })}
                         >
@@ -494,14 +498,35 @@ export default function UnifiedShareModal({
                         ? "Copied Companion Link"
                         : "Copy Companion Link"}
                     </button>
-                    <button
-                      type="button"
-                      className="unified-ws-share-btn"
-                      disabled={saving}
-                      onClick={() => void patchCompanion({ resetToken: true })}
-                    >
-                      Reset link
-                    </button>
+                    {!confirmResetOpen ? (
+                      <button
+                        type="button"
+                        className="unified-share-danger-btn"
+                        disabled={saving}
+                        onClick={() => setConfirmResetOpen(true)}
+                      >
+                        Reset link
+                      </button>
+                    ) : (
+                      <div className="unified-share-reset-confirm" role="group" aria-label="Confirm link reset">
+                        <button
+                          type="button"
+                          className="unified-share-danger-btn is-confirm"
+                          disabled={saving}
+                          onClick={() => void patchCompanion({ resetToken: true })}
+                        >
+                          Confirm reset
+                        </button>
+                        <button
+                          type="button"
+                          className="unified-share-pill-btn"
+                          disabled={saving}
+                          onClick={() => setConfirmResetOpen(false)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {hasSingleLinks && (
@@ -579,6 +604,16 @@ export default function UnifiedShareModal({
               )}
             </>
           )}
+        </div>
+
+        <div className="unified-share-mobile-footer">
+          <button
+            type="button"
+            className="plan-secondary-button unified-share-done-btn"
+            onClick={onClose}
+          >
+            Done
+          </button>
         </div>
       </section>
     </div>

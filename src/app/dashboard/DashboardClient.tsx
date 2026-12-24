@@ -387,7 +387,7 @@ export default function DashboardClient({
             </p>
             {chapterCount > 0 && (
               <button
-                className={`bulk-select-utility-btn chapters-select-desktop ${selectMode ? "is-active" : ""}`}
+                className={`bulk-select-utility-btn ${selectMode ? "is-active" : ""}`}
                 type="button"
                 aria-pressed={selectMode}
                 onClick={() =>
@@ -413,11 +413,15 @@ export default function DashboardClient({
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M3 5h14M5.5 10h9M8 15h4" />
                 </svg>
-                Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                <span>
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+                </span>
               </button>
               <button
-                className="dashboard-filter-toggle"
+                className="dashboard-filter-toggle dashboard-toolbar-icon-btn"
                 type="button"
+                aria-label="Calendar"
+                title="Calendar"
                 aria-haspopup="dialog"
                 onMouseEnter={() => void loadChaptersCalendarModal()}
                 onFocus={() => void loadChaptersCalendarModal()}
@@ -429,11 +433,13 @@ export default function DashboardClient({
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 5.5h12v11H4zM4 8.5h12M7 3.5v4M13 3.5v4" />
                 </svg>
-                Calendar
+                <span className="dashboard-toolbar-label">Calendar</span>
               </button>
               <button
-                className="dashboard-filter-toggle"
+                className="dashboard-filter-toggle dashboard-toolbar-icon-btn"
                 type="button"
+                aria-label="Map"
+                title="Map"
                 aria-haspopup="dialog"
                 onMouseEnter={() => void loadChaptersMapModal()}
                 onFocus={() => void loadChaptersMapModal()}
@@ -445,29 +451,8 @@ export default function DashboardClient({
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M3.5 5.5 7.5 4l5 2 4-1.5v10l-4 1.5-5-2-4 1.5zM7.5 4v10M12.5 6v10" />
                 </svg>
-                Map
+                <span className="dashboard-toolbar-label">Map</span>
               </button>
-              {filtersActive && (
-                <button
-                  className="dashboard-filter-reset"
-                  type="button"
-                  onClick={resetFilters}
-                >
-                  Reset
-                </button>
-              )}
-              {chapterCount > 0 && (
-                <button
-                  className={`bulk-select-utility-btn chapters-select-mobile ${selectMode ? "is-active" : ""}`}
-                  type="button"
-                  aria-pressed={selectMode}
-                  onClick={() =>
-                    selectMode ? exitSelectMode() : setSelectMode(true)
-                  }
-                >
-                  {selectMode ? "Done" : "Select"}
-                </button>
-              )}
             </div>
           )}
 
@@ -570,9 +555,20 @@ export default function DashboardClient({
                     ? "No entries match your filters"
                     : `${filteredItems.length} ${filteredItems.length === 1 ? "entry" : "entries"} shown`}
                 </span>
-                <button type="button" onClick={() => setFiltersOpen(false)}>
-                  Done
-                </button>
+                <div className="chapter-filter-panel-footer-actions">
+                  {filtersActive && (
+                    <button
+                      type="button"
+                      className="dashboard-filter-reset"
+                      onClick={resetFilters}
+                    >
+                      Reset
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setFiltersOpen(false)}>
+                    Done
+                  </button>
+                </div>
               </div>
             </section>
           )}
@@ -618,9 +614,23 @@ export default function DashboardClient({
               chapterId && selectedChapterIds.has(chapterId),
             );
             const target = resolveCardTarget(item);
-            const hasTravelTools = Boolean(
-              item.plan || item.vault || item.finance,
+            const primaryModule: "chapter" | "plan" | "vault" | "finance" =
+              item.chapter
+                ? "chapter"
+                : item.plan
+                  ? "plan"
+                  : item.vault
+                    ? "vault"
+                    : "finance";
+            const showPlanPill = Boolean(item.plan && primaryModule !== "plan");
+            const showVaultPill = Boolean(
+              item.vault && primaryModule !== "vault",
             );
+            const showFinancePill = Boolean(
+              item.finance && primaryModule !== "finance",
+            );
+            const hasSecondaryTools =
+              showPlanPill || showVaultPill || showFinancePill;
 
             return (
               <article
@@ -751,13 +761,17 @@ export default function DashboardClient({
                         {item.category && <span>{item.category}</span>}
                       </div>
                     )}
+                  </div>
+                </div>
 
-                    {hasTravelTools && (
+                <div className="chapter-card-actions chapter-card-actions-unified">
+                  <div className="chapter-card-actions-left">
+                    {hasSecondaryTools && (
                       <div
                         className="home-module-pills"
                         aria-label="Attached travel tools"
                       >
-                        {item.plan && (
+                        {showPlanPill && item.plan && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/plans/${item.plan.id}`}
@@ -770,7 +784,7 @@ export default function DashboardClient({
                             Plan
                           </Link>
                         )}
-                        {item.vault && (
+                        {showVaultPill && item.vault && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/vault/${item.vault.id}`}
@@ -794,7 +808,7 @@ export default function DashboardClient({
                             )}
                           </Link>
                         )}
-                        {item.finance && (
+                        {showFinancePill && item.finance && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/finance/${item.finance.id}`}
@@ -810,20 +824,9 @@ export default function DashboardClient({
                       </div>
                     )}
                   </div>
-                </div>
-
-                <div className="chapter-card-actions">
-                  <Link
-                    href={target.footerHref}
-                    tabIndex={selectMode ? -1 : undefined}
-                    onClick={
-                      selectMode ? (event) => event.preventDefault() : undefined
-                    }
-                  >
-                    {target.footerLabel}
-                  </Link>
                   <button
                     type="button"
+                    className="home-card-share-btn"
                     tabIndex={selectMode ? -1 : undefined}
                     onMouseEnter={() => void loadUnifiedShareModal()}
                     onFocus={() => void loadUnifiedShareModal()}

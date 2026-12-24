@@ -30,7 +30,6 @@ import DateRangeSelect from "@/components/DateRangeSelect";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
@@ -2117,14 +2116,6 @@ export default function ChapterBuilder({
         hasUnsavedChanges || photoSelectMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={profileDisplayName}
-        username={profileUsername}
-        avatarUrl={profileAvatarUrl}
-        email={profileEmail}
-        quota={profileQuota}
-      />
-
       <UnifiedWorkspaceHeader
         activeModule="chapter"
         title={details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
@@ -2138,23 +2129,22 @@ export default function ChapterBuilder({
           vaultId: !isDraft ? (initialLinkedVault?.id ?? null) : null,
           trackerId: !isDraft ? (initialLinkedFinanceTracker?.id ?? null) : null,
         }}
-        backHref={parent ? `/dashboard/chapters/${parent.id}` : "/dashboard"}
-        backLabel={parent ? `← ${parent.title}` : "← Home"}
+        backHref={
+          parent
+            ? `/dashboard/chapters/${parent.id}`
+            : !isDraft
+              ? `/dashboard/chapters/${chapterId}`
+              : "/dashboard"
+        }
+        backLabel={parent ? parent.title : !isDraft ? "View" : "Home"}
         ownerDisplayName={profileDisplayName}
+        profileDisplayName={profileDisplayName}
+        profileUsername={profileUsername}
+        profileAvatarUrl={profileAvatarUrl}
+        profileEmail={profileEmail}
+        profileQuota={profileQuota}
         onNavigate={guardNavigation}
         hideTabs={isDraft || Boolean(chapter.parent_chapter_id)}
-        onSharePrefetch={
-          !isDraft ? () => void loadShareQrModal() : undefined
-        }
-        onShare={
-          !isDraft
-            ? () =>
-                void copyAndOpenQr(
-                  `${window.location.origin}/c/${chapterShareToken}`,
-                  details.title.trim() || chapter.title,
-                )
-            : undefined
-        }
         extraActions={
           !isDraft ? (
             <>
@@ -2185,17 +2175,6 @@ export default function ChapterBuilder({
                     {syncingFromPlan ? "Syncing..." : "Sync needed"}
                   </button>
                 )}
-              <button
-                type="button"
-                className="unified-ws-edit-btn"
-                onClick={() =>
-                  guardNavigation("View Chapter", () =>
-                    router.push(`/dashboard/chapters/${chapterId}`),
-                  )
-                }
-              >
-                View Chapter
-              </button>
             </>
           ) : undefined
         }
@@ -2220,7 +2199,7 @@ export default function ChapterBuilder({
             className={activeTab === "details" ? "is-active" : ""}
             onClick={() => selectTab("details")}
           >
-            Details &amp; Sharing
+            Details
             {(detailsDirty || syncDiff.needsSync) && (
               <i className="plan-tab-dot" aria-hidden="true" />
             )}

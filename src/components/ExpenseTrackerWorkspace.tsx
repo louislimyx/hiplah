@@ -7,7 +7,6 @@ import { useMemo, useRef, useState } from "react";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ChapterSelect from "@/components/ChapterSelect";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { AccountQuotaUsage } from "@/lib/quotas";
@@ -738,12 +737,27 @@ export default function ExpenseTrackerWorkspace({
         selectEntriesMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
+      <UnifiedWorkspaceHeader
+        activeModule="finance"
+        title={detail.tracker.title}
+        country={tripMeta?.country ?? null}
+        startDate={tripMeta?.startDate ?? null}
+        endDate={tripMeta?.endDate ?? null}
+        category={tripMeta?.category ?? null}
+        links={{
+          chapterId:
+            detail.tracker.chapter_id ?? detail.linked_chapter?.id ?? null,
+          planId: detail.tracker.plan_id ?? detail.linked_plan?.id ?? null,
+          vaultId: linkedVault?.id ?? null,
+          trackerId: detail.tracker.id,
+        }}
+        ownerDisplayName={displayName}
+        profileDisplayName={displayName}
+        profileUsername={username}
+        profileAvatarUrl={avatarUrl}
+        profileEmail={email}
+        profileQuota={quota}
+        defaultBaseCurrency={detail.tracker.base_currency}
       />
 
       {fxModalOpen && (
@@ -780,28 +794,6 @@ export default function ExpenseTrackerWorkspace({
           />
         </section>
       )}
-
-      <UnifiedWorkspaceHeader
-        activeModule="finance"
-        title={detail.tracker.title}
-        country={tripMeta?.country ?? null}
-        startDate={tripMeta?.startDate ?? null}
-        endDate={tripMeta?.endDate ?? null}
-        category={tripMeta?.category ?? null}
-        links={{
-          chapterId:
-            detail.tracker.chapter_id ?? detail.linked_chapter?.id ?? null,
-          planId: detail.tracker.plan_id ?? detail.linked_plan?.id ?? null,
-          vaultId: linkedVault?.id ?? null,
-          trackerId: detail.tracker.id,
-        }}
-        ownerDisplayName={displayName}
-        defaultBaseCurrency={detail.tracker.base_currency}
-        onShare={() => {
-          exitSelectEntriesMode();
-          setActiveTab("settings");
-        }}
-      />
 
       <div className="plan-option-c finance-workspace">
         <section className="finance-subbar">

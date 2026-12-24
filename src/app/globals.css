@@ -15484,14 +15484,18 @@ a:focus-visible,
 /* Minimal Floating Reading Chrome (Top-Left Go to Pill + Top-Right Controls) */
 .book-floating-chrome {
   position: sticky;
-  top: 98px;
+  top: 88px;
   z-index: 55;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   width: 100%;
   max-width: 100%;
+  padding: 8px 0;
+  background: rgba(18, 18, 18, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   box-sizing: border-box;
   pointer-events: none;
   margin-bottom: 8px;
@@ -16801,7 +16805,7 @@ a:focus-visible,
   }
 
   .book-floating-chrome {
-    top: 80px;
+    top: 70px;
   }
 }
 
@@ -21923,8 +21927,426 @@ a:focus-visible,
 
 @media (max-width: 640px) {
   .unified-ws-edit-btn {
-    height: 34px;
+    height: 38px;
     padding: 0 12px;
-    font-size: 11.5px;
+    font-size: 12px;
+  }
+}
+
+/* ============================================================
+   Unified Contextual Top Bar, Embedded Chapter & Touch Ergonomics
+   ============================================================ */
+
+.unified-ws-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  width: calc(100% + 2 * clamp(20px, 4vw, 64px));
+  margin: 0 calc(-1 * clamp(20px, 4vw, 64px));
+  padding: 0 clamp(14px, 4vw, 64px);
+  height: 56px;
+  background: rgba(18, 18, 18, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+.unified-ws-topbar-inner {
+  width: 100%;
+  max-width: 1160px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.unified-ws-topbar-left,
+.unified-ws-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.unified-ws-topbar-right {
+  flex-shrink: 0;
+}
+
+.unified-ws-topbar-center {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.unified-ws-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.unified-ws-back-btn:hover {
+  color: var(--paper);
+}
+
+.unified-ws-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.unified-ws-icon-btn:hover:not(:disabled),
+.unified-ws-icon-btn.is-open {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.unified-ws-icon-btn.is-ready {
+  border-color: rgba(214, 199, 169, 0.45);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--accent-bright);
+}
+
+.unified-ws-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.unified-ws-topbar .unified-ws-share-btn,
+.unified-ws-topbar .unified-ws-edit-btn {
+  height: 38px;
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.unified-ws-topbar .unified-ws-add-wrap {
+  padding-bottom: 0;
+}
+
+.unified-ws-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+}
+
+.unified-ws-mode-toggle button {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.unified-ws-header {
+  padding-top: 0;
+  margin-bottom: 14px;
+}
+
+.unified-ws-header.is-title-hidden {
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.unified-ws-header .unified-ws-tabbar {
+  margin-top: 0;
+}
+
+.unified-ws-identity-row {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  min-width: 0;
+}
+
+.unified-ws-header .unified-ws-add-btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+/* Embedded Chapter Viewer & Book Mode (zero double padding, zero bleed gap) */
+.chapter-shell-embedded {
+  width: 100% !important;
+  max-width: 1160px !important;
+  margin: 0 auto !important;
+  padding: 0 0 48px !important;
+  box-sizing: border-box;
+}
+
+.chapter-shell-embedded .subchapter-switcher {
+  margin-top: 4px;
+}
+
+.chapter-intro-embedded {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 0 0;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.book-shell-embedded {
+  padding-top: 6px;
+}
+
+.book-shell-embedded .book-floating-chrome {
+  top: 56px;
+  margin-bottom: 4px;
+}
+
+.book-shell-embedded .book-cover-spread {
+  padding-top: 8px;
+}
+
+/* Home Toolbar & Card Simplification + >= 40px Touch Targets */
+.chapters-hub-controls .dashboard-filter-toggle {
+  min-height: 40px;
+  font-size: 12px;
+  padding: 0 12px;
+  border-radius: 0;
+}
+
+.chapters-hub-controls .new-chapter-toggle {
+  min-height: 40px;
+  border-radius: 0;
+  font-size: 12px;
+  padding: 0 14px;
+}
+
+.dashboard-count-row .bulk-select-utility-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+.chapter-filter-panel-footer-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chapter-filter-panel-footer button {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+.chapter-card-actions-unified {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  min-height: 46px;
+}
+
+.chapter-card-actions-left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.chapter-card-actions-unified .home-module-pills {
+  margin-top: 0;
+  gap: 6px;
+}
+
+.chapter-card-actions-unified .home-module-pill {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+
+.home-card-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  min-width: 48px;
+  padding: 0 8px;
+  font-size: 12px !important;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+
+/* UnifiedShareModal Touch Ergonomics & Confirm Controls */
+.unified-share-pill-btn,
+.unified-share-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.unified-share-pill-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.unified-share-danger-btn {
+  border-color: rgba(228, 155, 143, 0.35);
+  color: #e49b8f;
+}
+
+.unified-share-danger-btn:hover:not(:disabled),
+.unified-share-danger-btn.is-confirm {
+  border-color: #e49b8f;
+  background: rgba(228, 155, 143, 0.14);
+  color: #f3c1b8;
+}
+
+.unified-share-reset-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.unified-share-switch {
+  min-height: 40px;
+  padding: 0 4px;
+}
+
+.unified-share-pin-editor input {
+  height: 40px;
+}
+
+.unified-share-single-toggle,
+.unified-share-single-list button {
+  min-height: 40px;
+}
+
+.unified-share-mobile-footer {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .unified-ws-topbar {
+    height: 52px;
+    padding: 0 14px;
+    width: calc(100% + 2 * clamp(16px, 4vw, 24px));
+    margin: 0 calc(-1 * clamp(16px, 4vw, 24px));
+  }
+
+  .plan-shell > .unified-ws-topbar,
+  .builder-shell > .unified-ws-topbar {
+    width: calc(100% + 40px);
+    margin: 0 -20px;
+    padding: 0 14px;
+  }
+
+  .unified-ws-back-btn {
+    padding: 0 4px;
+  }
+
+  .unified-ws-topbar-center + .unified-ws-back-text,
+  .unified-ws-topbar-left:has(.unified-ws-topbar-center) .unified-ws-back-text {
+    display: none;
+  }
+
+  .unified-ws-share-text {
+    display: none;
+  }
+
+  .unified-ws-topbar .unified-ws-share-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .unified-ws-topbar .unified-ws-edit-btn {
+    height: 40px;
+    padding: 0 11px;
+  }
+
+  .unified-ws-header .unified-ws-add-label {
+    display: none;
+  }
+
+  .unified-ws-header .unified-ws-add-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .unified-ws-inline-status {
+    display: none;
+  }
+
+  .unified-ws-identity-row {
+    padding-top: 10px;
+  }
+
+  .unified-ws-title {
+    font-size: clamp(22px, 6vw, 28px);
+  }
+
+  .book-shell-embedded .book-floating-chrome {
+    top: 52px;
+  }
+
+  .dashboard-toolbar-label {
+    display: none;
+  }
+
+  .dashboard-toolbar-icon-btn {
+    width: 40px;
+    min-width: 40px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .unified-share-mobile-footer {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    padding: 10px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--line);
+    background: var(--charcoal-raised);
+  }
+
+  .unified-share-done-btn {
+    width: 100%;
+    min-height: 42px;
   }
 }

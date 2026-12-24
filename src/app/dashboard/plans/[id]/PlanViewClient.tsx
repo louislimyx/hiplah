@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
@@ -28,7 +27,6 @@ export default function PlanViewClient({
   email: string | null;
   quota?: AccountQuotaUsage | null;
 }) {
-  const router = useRouter();
   const [detail, setDetail] = useState<PlanDetail | null>(null);
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -102,13 +100,6 @@ export default function PlanViewClient({
 
   return (
     <main className="plan-shell">
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
-      />
       {detail ? (
         <>
           <UnifiedWorkspaceHeader
@@ -126,23 +117,22 @@ export default function PlanViewClient({
               trackerId: detail.linkedFinanceTracker?.id ?? null,
             }}
             ownerDisplayName={displayName}
-            onShare={
-              online
-                ? () =>
-                    router.push(`/dashboard/plans/${planId}/edit?tab=settings`)
-                : undefined
-            }
+            profileDisplayName={displayName}
+            profileUsername={username}
+            profileAvatarUrl={avatarUrl}
+            profileEmail={email}
+            profileQuota={quota}
             extraActions={
               online ? (
                 <Link
-                  className="plan-view-link-button"
+                  className="unified-ws-edit-btn"
                   href={
                     initialDayId
                       ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
                       : `/dashboard/plans/${planId}/edit`
                   }
                 >
-                  Edit Plan
+                  Edit
                 </Link>
               ) : undefined
             }
@@ -185,10 +175,19 @@ export default function PlanViewClient({
           />
         </>
       ) : (
-        <section className="plan-loading-state">
-          <p>{error || "Opening your plan..."}</p>
-          {error && <Link href="/dashboard/plans">Back to all plans</Link>}
-        </section>
+        <>
+          <PlanDashboardHeader
+            displayName={displayName}
+            username={username}
+            avatarUrl={avatarUrl}
+            email={email}
+            quota={quota}
+          />
+          <section className="plan-loading-state">
+            <p>{error || "Opening your plan..."}</p>
+            {error && <Link href="/dashboard">Back to Home</Link>}
+          </section>
+        </>
       )}
     </main>
   );

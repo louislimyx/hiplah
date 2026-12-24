@@ -9,7 +9,6 @@ import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import { useOnlineStatus } from "@/components/OfflineProvider";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import VaultBookingCard from "@/components/VaultBookingCard";
 import VaultBookingDrawer from "@/components/VaultBookingDrawer";
@@ -587,14 +586,6 @@ export default function VaultWorkspace({
         selectMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
-      />
-
       <UnifiedWorkspaceHeader
         activeModule="vault"
         title={vault.title}
@@ -609,10 +600,11 @@ export default function VaultWorkspace({
           trackerId: vault.finance_tracker_id,
         }}
         ownerDisplayName={displayName}
-        onShare={() => {
-          exitSelectMode();
-          setActiveTab("settings");
-        }}
+        profileDisplayName={displayName}
+        profileUsername={username}
+        profileAvatarUrl={avatarUrl}
+        profileEmail={email}
+        profileQuota={quota}
       />
 
       <section className="vault-workspace-hero vault-workspace-subbar">
