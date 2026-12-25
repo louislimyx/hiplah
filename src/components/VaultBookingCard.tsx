@@ -13,6 +13,7 @@ import {
 export type VaultBookingCardProps = {
   booking: VaultBooking;
   highlightLabel?: string | null;
+  nowMs?: number;
   selectMode?: boolean;
   selected?: boolean;
   onToggleSelect?: (bookingId: string) => void;
@@ -40,6 +41,7 @@ function renderTitleWithArrows(text: string) {
 export default function VaultBookingCard({
   booking,
   highlightLabel,
+  nowMs,
   selectMode = false,
   selected = false,
   onToggleSelect,
@@ -67,7 +69,11 @@ export default function VaultBookingCard({
 
   const freeCancel =
     booking.status !== "cancelled"
-      ? formatFreeCancelCountdown(booking.free_cancel_until, booking.timezone)
+      ? formatFreeCancelCountdown(
+          booking.free_cancel_until,
+          booking.timezone,
+          nowMs,
+        )
       : null;
 
   const mapLink = buildVaultMapLink(booking);

@@ -51,7 +51,8 @@ export default function DemoVaultClient() {
     attachmentId?: string;
   } | null>(null);
   const [drawerCopied, setDrawerCopied] = useState(false);
-  const [nowMs] = useState(() => Date.now());
+  // Anchor demo countdown 7 days before the 12 Nov trip (4 days before the 9 Nov free-cancel cutoff)
+  const nowMs = Date.parse("2026-11-05T09:00:00+08:00");
 
   const allBookings = DEMO_VAULT_DETAIL.bookings;
 
@@ -186,6 +187,7 @@ export default function DemoVaultClient() {
           <VaultBookingCard
             booking={allBookings[0]}
             highlightLabel="UP NEXT"
+            nowMs={nowMs}
             onOpenDetails={setDrawerBooking}
             onOpenTicketViewer={(b) => setTicketViewerState({ booking: b })}
             onOpenDriverCard={setDriverBooking}
@@ -254,6 +256,7 @@ export default function DemoVaultClient() {
                   <VaultBookingCard
                     key={booking.id}
                     booking={booking}
+                    nowMs={nowMs}
                     onOpenDetails={setDrawerBooking}
                     onOpenTicketViewer={(b) =>
                       setTicketViewerState({ booking: b })

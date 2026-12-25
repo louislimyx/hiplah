@@ -7,7 +7,7 @@ import PublicHeader from "@/components/PublicHeader";
 export const metadata: Metadata = {
   title: "Samples · hiplah",
   description:
-    "Explore every hiplah product and view interactive zero-login samples of Chapters, Book Mode, Plan, Expense Tracker, and Vault.",
+    "Explore every hiplah product and view interactive zero-login samples of Chapters, Plan, Vault, and Finance.",
 };
 
 const PRODUCT_SAMPLES = [
@@ -19,7 +19,7 @@ const PRODUCT_SAMPLES = [
       "Widescreen HD photo archives and continuous vertical Book Mode monographs. Share with one link, let guests leave reactions and margin notes without creating an account, and offer optional HD or ZIP downloads.",
     actions: [
       { label: "View Gallery", href: "/demo/chapter", primary: true },
-      { label: "View Book Mode", href: "/demo/chapter?view=book", primary: false },
+      { label: "View Book", href: "/demo/chapter?view=book", primary: false },
     ],
   },
   {
@@ -28,27 +28,23 @@ const PRODUCT_SAMPLES = [
     beta: false,
     description:
       "Multi-day itinerary builder with Day Switcher, Stay and Transport cards, Bring Your Own AI JSON import at $0 AI cost, and PIN-protected companion viewing that links straight to your photo Chapter.",
-    actions: [{ label: "View Plan Sample", href: "/demo/plan", primary: true }],
+    actions: [{ label: "View Plan", href: "/demo/plan", primary: true }],
   },
   {
     num: "03",
-    title: "hiplah Finance",
-    beta: true,
-    description:
-      "Multi-currency Expense Tracker with a sticky Quick Currency Converter, daily FX rates, Bring Your Own AI bank or receipt screenshot import, flexible group splits, and simplified balance settlements.",
-    actions: [
-      { label: "View Finance Sample", href: "/demo/finance", primary: true },
-    ],
-  },
-  {
-    num: "04",
     title: "hiplah Vault",
     beta: true,
     description:
       "Private At-the-Counter booking cards with zero inbox OAuth. Copy PNR codes in one tap, open Show to Driver local-language taxi cards, view PDF and QR tickets in-app, split Personal vs Shared bookings for companions, and stay completely isolated from public Chapters.",
-    actions: [
-      { label: "View Vault Sample", href: "/demo/vault", primary: true },
-    ],
+    actions: [{ label: "View Vault", href: "/demo/vault", primary: true }],
+  },
+  {
+    num: "04",
+    title: "hiplah Finance",
+    beta: true,
+    description:
+      "Multi-currency Expense Tracker with a sticky Quick Currency Converter, daily FX rates, Bring Your Own AI bank or receipt screenshot import, flexible group splits, and simplified balance settlements.",
+    actions: [{ label: "View Finance", href: "/demo/finance", primary: true }],
   },
 ];
 

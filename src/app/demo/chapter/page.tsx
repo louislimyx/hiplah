@@ -20,9 +20,7 @@ export default async function DemoChapterPage({
 
   return (
     <>
-      <DemoPreviewBar
-        active={initialViewMode === "book" ? "book" : "chapter"}
-      />
+      <DemoPreviewBar active="chapter" />
       <Header />
       <ChapterViewer
         chapter={mockChapter}

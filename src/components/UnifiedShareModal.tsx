@@ -393,25 +393,6 @@ export default function UnifiedShareModal({
                       </label>
                     )}
 
-                    {links.trackerId && (
-                      <label className="unified-trip-check">
-                        <input
-                          type="checkbox"
-                          checked={state.companion.share_finance}
-                          disabled={saving}
-                          onChange={(event) =>
-                            void patchCompanion({
-                              shareFinance: event.target.checked,
-                            })
-                          }
-                        />
-                        <span>
-                          <strong>Finance</strong>
-                          <small>Shared expense tracker</small>
-                        </span>
-                      </label>
-                    )}
-
                     {links.vaultId && (
                       <label className="unified-trip-check">
                         <input
@@ -430,6 +411,25 @@ export default function UnifiedShareModal({
                             Shared bookings only (Personal bookings &amp; Drop
                             Box stay private)
                           </small>
+                        </span>
+                      </label>
+                    )}
+
+                    {links.trackerId && (
+                      <label className="unified-trip-check">
+                        <input
+                          type="checkbox"
+                          checked={state.companion.share_finance}
+                          disabled={saving}
+                          onChange={(event) =>
+                            void patchCompanion({
+                              shareFinance: event.target.checked,
+                            })
+                          }
+                        />
+                        <span>
+                          <strong>Finance</strong>
+                          <small>Shared expense tracker</small>
                         </span>
                       </label>
                     )}
@@ -560,24 +560,6 @@ export default function UnifiedShareModal({
                               </small>
                             </button>
                           )}
-                          {state.singleModuleLinks.finance && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void flashCopy(
-                                  "single-finance",
-                                  `${origin}/finance/${state.singleModuleLinks.finance!.share_token}`,
-                                )
-                              }
-                            >
-                              <span>Finance only (/finance/...)</span>
-                              <small>
-                                {copiedKey === "single-finance"
-                                  ? "Copied"
-                                  : "Copy"}
-                              </small>
-                            </button>
-                          )}
                           {state.singleModuleLinks.vault && (
                             <button
                               type="button"
@@ -591,6 +573,24 @@ export default function UnifiedShareModal({
                               <span>Vault only (/vault/...)</span>
                               <small>
                                 {copiedKey === "single-vault"
+                                  ? "Copied"
+                                  : "Copy"}
+                              </small>
+                            </button>
+                          )}
+                          {state.singleModuleLinks.finance && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void flashCopy(
+                                  "single-finance",
+                                  `${origin}/finance/${state.singleModuleLinks.finance!.share_token}`,
+                                )
+                              }
+                            >
+                              <span>Finance only (/finance/...)</span>
+                              <small>
+                                {copiedKey === "single-finance"
                                   ? "Copied"
                                   : "Copy"}
                               </small>

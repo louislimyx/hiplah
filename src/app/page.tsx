@@ -93,6 +93,17 @@ async function HomeContent() {
             <article>
               <span>03</span>
               <h2>
+                hiplah Vault <span className="public-beta-badge">Beta</span>
+              </h2>
+              <p>
+                Private booking confirmations, PNR codes, local taxi cards, and
+                in-app PDF tickets kept completely separate from public
+                chapters.
+              </p>
+            </article>
+            <article>
+              <span>04</span>
+              <h2>
                 hiplah Finance{" "}
                 <span className="public-beta-badge">Beta</span>
               </h2>
@@ -100,17 +111,6 @@ async function HomeContent() {
                 Multi-currency Expense Tracker with live FX converter, AI
                 screenshot import, and fair group splits for shared trips and
                 celebrations.
-              </p>
-            </article>
-            <article>
-              <span>04</span>
-              <h2>
-                hiplah Vault <span className="public-beta-badge">Beta</span>
-              </h2>
-              <p>
-                Private booking confirmations, PNR codes, local taxi cards, and
-                in-app PDF tickets kept completely separate from public
-                chapters.
               </p>
             </article>
             <div className="landing-pillars-offline">
