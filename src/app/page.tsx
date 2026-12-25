@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import { createClient } from "@/lib/supabase/server";
 import landingPhoto from "../../public/sample-photos/Landing/Singapore.jpg";
@@ -43,7 +44,7 @@ async function HomeContent() {
               Start a Chapter
             </Link>
             <Link className="landing-secondary" href="/demo">
-              Try Samples <span aria-hidden="true">↗</span>
+              View Samples <span aria-hidden="true">↗</span>
             </Link>
             <Link className="landing-install" href="/install">
               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -119,25 +120,7 @@ async function HomeContent() {
           </div>
         </section>
       </main>
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <div className="landing-footer-brand-wrap">
-            <span className="landing-footer-brand">hiplah</span>
-            <span>
-              Ad-free photo chapters and group tools for trips and special
-              moments.
-            </span>
-          </div>
-          <nav aria-label="Footer">
-            <Link href="/demo">Samples</Link>
-            <Link href="/about">About</Link>
-            <Link href="/install">Install</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/privacy">Privacy</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

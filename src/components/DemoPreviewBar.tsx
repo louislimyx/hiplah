@@ -52,7 +52,7 @@ export default function DemoPreviewBar({
             Home
           </Link>
           <Link href="/login" className="demo-preview-cta">
-            Try hiplah
+            Get Started
           </Link>
         </div>
       </div>

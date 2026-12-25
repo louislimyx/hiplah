@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import BrandMark from "@/components/BrandMark";
 import { createClient } from "@/lib/supabase/client";
@@ -13,7 +12,6 @@ export default function PublicHeader({
   isSignedIn?: boolean;
   showBeta?: boolean;
 }) {
-  const pathname = usePathname();
   const [signedIn, setSignedIn] = useState(isSignedIn ?? false);
   const needsClientCheck = isSignedIn === undefined;
 
@@ -38,9 +36,6 @@ export default function PublicHeader({
     };
   }, [needsClientCheck]);
 
-  const isSamplesActive = pathname === "/demo" || pathname.startsWith("/demo/");
-  const isAboutActive = pathname === "/about";
-
   return (
     <header className="public-header">
       <div className="public-header-inner">
@@ -57,20 +52,6 @@ export default function PublicHeader({
         </Link>
 
         <nav className="public-nav" aria-label="Primary">
-          <Link
-            className={`public-nav-link ${isSamplesActive ? "is-active" : ""}`}
-            href="/demo"
-            aria-current={isSamplesActive ? "page" : undefined}
-          >
-            Samples
-          </Link>
-          <Link
-            className={`public-nav-link ${isAboutActive ? "is-active" : ""}`}
-            href="/about"
-            aria-current={isAboutActive ? "page" : undefined}
-          >
-            About
-          </Link>
           <a
             className="public-nav-link"
             href={signedIn ? "/dashboard" : "/login"}

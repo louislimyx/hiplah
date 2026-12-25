@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 import {
   MAX_CHAPTERS_PER_USER,
@@ -76,7 +77,7 @@ export default function AboutPage() {
           <section>
             <h2>Explore Live Samples</h2>
             <p>
-              Try every part of the suite right away with no account required:
+              View every part of the suite right away with no account required:
             </p>
             <div className="about-sample-pills">
               <Link href="/demo">All Products &amp; Samples</Link>
@@ -140,29 +141,8 @@ export default function AboutPage() {
             </dl>
           </section>
         </div>
-
-        <nav className="about-footer-links" aria-label="About page links">
-          <Link href="/demo">Explore Samples</Link>
-          <Link href="/login">Get Started</Link>
-          <Link href="/install">Install on Mobile</Link>
-          <Link href="/terms">Terms &amp; Conditions</Link>
-        </nav>
       </main>
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <div className="landing-footer-brand-wrap">
-            <span className="landing-footer-brand">hiplah</span>
-            <span>Plan the moments. Keep the memories.</span>
-          </div>
-          <nav aria-label="Footer">
-            <Link href="/">Home</Link>
-            <Link href="/demo">Samples</Link>
-            <Link href="/install">Install</Link>
-            <Link href="/terms">Terms</Link>
-            <Link href="/privacy">Privacy</Link>
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

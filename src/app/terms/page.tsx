@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 
 export const metadata: Metadata = {
@@ -273,6 +274,7 @@ export default function TermsPage() {
           </li>
         </ol>
       </main>
+      <PublicFooter />
     </div>
   );
 }
