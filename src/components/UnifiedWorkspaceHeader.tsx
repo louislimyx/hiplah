@@ -705,7 +705,20 @@ export default function UnifiedWorkspaceHeader({
               <h1 className="unified-ws-title">
                 {title.trim() || "Untitled Trip"}
               </h1>
-              {metaText && <p className="unified-ws-meta">{metaText}</p>}
+              {(metaText || centerControls) && (
+                <div className="unified-ws-meta-row">
+                  {metaText ? (
+                    <p className="unified-ws-meta">{metaText}</p>
+                  ) : (
+                    <span className="unified-ws-meta-spacer" aria-hidden="true" />
+                  )}
+                  {centerControls && (
+                    <div className="unified-ws-meta-mode-controls">
+                      {centerControls}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

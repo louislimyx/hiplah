@@ -898,7 +898,31 @@ export default function ChapterViewer({
           canShareLink={!embeddedInOwnerShell && canShareLink && Boolean(shareToken || isDemo)}
           embeddedInOwnerShell={embeddedInOwnerShell}
           floatingRightControls={
-            embeddedInOwnerShell ? undefined : (
+            embeddedInOwnerShell ? (
+              <div
+                className="viewer-mode-toggle book-floating-toggle book-floating-toggle-mobile-only"
+                role="tablist"
+                aria-label="Chapter view mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => switchViewMode("gallery")}
+                >
+                  Gallery
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={true}
+                  className="is-active"
+                  onClick={() => switchViewMode("book")}
+                >
+                  Book
+                </button>
+              </div>
+            ) : (
             <>
               {ownerPlanHref ? (
                 <Link className="viewer-itinerary-button book-floating-itinerary" href={ownerPlanHref}>

@@ -21949,9 +21949,7 @@ a:focus-visible,
   margin: 0 calc(-1 * clamp(20px, 4vw, 64px));
   padding: 0 clamp(14px, 4vw, 64px);
   height: 56px;
-  background: rgba(18, 18, 18, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--charcoal);
   border-bottom: 1px solid var(--line);
   box-sizing: border-box;
 }
@@ -21962,6 +21960,7 @@ a:focus-visible,
   height: 100%;
   margin: 0 auto;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -21971,13 +21970,19 @@ a:focus-visible,
 .unified-ws-topbar-left,
 .unified-ws-topbar-right {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 
+.unified-ws-topbar-left {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
 .unified-ws-topbar-right {
-  flex-shrink: 0;
+  flex: 0 0 auto;
 }
 
 .unified-ws-topbar-center {
@@ -22084,9 +22089,31 @@ a:focus-visible,
 
 .unified-ws-identity-row {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   padding-top: 12px;
   min-width: 0;
+}
+
+.unified-ws-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.unified-ws-meta-spacer {
+  flex: 1 1 0;
+}
+
+.unified-ws-meta-mode-controls {
+  display: none;
+  flex: 0 0 auto;
+}
+
+.book-floating-toggle-mobile-only {
+  display: none;
 }
 
 .unified-ws-header .unified-ws-add-btn {
@@ -22352,5 +22379,72 @@ a:focus-visible,
   .unified-share-done-btn {
     width: 100%;
     min-height: 42px;
+  }
+}
+
+/* Narrow mobile (< 520px): keep top bar spacious & relocate Gallery | Book */
+@media (max-width: 519px) {
+  .unified-ws-topbar-center {
+    display: none;
+  }
+
+  .unified-ws-meta-mode-controls {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .unified-ws-meta-mode-controls .unified-ws-mode-toggle button {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .book-floating-toggle-mobile-only {
+    display: inline-flex;
+  }
+
+  .book-floating-toggle-mobile-only button {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .unified-ws-back-text {
+    display: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .unified-ws-topbar {
+    padding: 0 10px;
+  }
+
+  .unified-ws-topbar-inner {
+    gap: 4px;
+  }
+
+  .unified-ws-topbar-left,
+  .unified-ws-topbar-right {
+    gap: 4px;
+  }
+
+  .unified-ws-back-btn,
+  .unified-ws-icon-btn,
+  .unified-ws-topbar .unified-ws-share-btn,
+  .unified-ws-topbar .workspace-menu-trigger {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+
+  .unified-ws-topbar .unified-ws-edit-btn {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 11.5px;
   }
 }
