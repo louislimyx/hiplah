@@ -400,8 +400,8 @@ export default function DashboardClient({
           </div>
         </section>
 
-        <div className="dashboard-header-controls chapters-hub-controls">
-          {activeItems.length > 0 && (
+        {activeItems.length > 0 && (
+          <div className="dashboard-header-controls chapters-hub-controls">
             <div className="dashboard-filter-toolbar chapters-utility-toolbar">
               <button
                 className="dashboard-filter-toggle"
@@ -454,22 +454,22 @@ export default function DashboardClient({
                 <span className="dashboard-toolbar-label">Map</span>
               </button>
             </div>
-          )}
 
-          <button
-            className="new-chapter-toggle"
-            type="button"
-            onMouseEnter={() => void loadUnifiedCreateModal()}
-            onFocus={() => void loadUnifiedCreateModal()}
-            onClick={() => {
-              setUnifiedCreateMounted(true);
-              setUnifiedCreateOpen(true);
-            }}
-          >
-            <span aria-hidden="true">+</span>
-            New
-          </button>
-        </div>
+            <button
+              className="new-chapter-toggle"
+              type="button"
+              onMouseEnter={() => void loadUnifiedCreateModal()}
+              onFocus={() => void loadUnifiedCreateModal()}
+              onClick={() => {
+                setUnifiedCreateMounted(true);
+                setUnifiedCreateOpen(true);
+              }}
+            >
+              <span aria-hidden="true">+</span>
+              New
+            </button>
+          </div>
+        )}
       </div>
 
       {activeItems.length > 0 && (
@@ -602,7 +602,7 @@ export default function DashboardClient({
                   setUnifiedCreateOpen(true);
                 }}
               >
-                + New
+                Start now
               </button>
             )}
           </div>
