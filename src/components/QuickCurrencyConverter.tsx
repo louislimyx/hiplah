@@ -214,32 +214,48 @@ export default function QuickCurrencyConverter({
               placeholder="0.00"
             />
             {!swapped ? (
-              <select
-                className="finance-select finance-fx-currency-select"
-                aria-label="Foreign currency"
-                value={foreignCurrency}
-                onChange={(event) => handleForeignChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{foreignCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Foreign currency"
+                  value={foreignCurrency}
+                  onChange={(event) => handleForeignChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : onBaseCurrencyChange ? (
-              <select
-                className="finance-select finance-fx-currency-select finance-fx-base-select"
-                aria-label="Base currency"
-                title="Base currency"
-                value={baseCurrency}
-                onChange={(event) => handleBaseChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap finance-fx-base-select">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{baseCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Base currency"
+                  title="Base currency"
+                  value={baseCurrency}
+                  onChange={(event) => handleBaseChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : (
               <span className="finance-fx-base-pill" title="Your base currency">
                 {baseCurrency}
@@ -278,32 +294,48 @@ export default function QuickCurrencyConverter({
                 : "-"}
             </div>
             {swapped ? (
-              <select
-                className="finance-select finance-fx-currency-select"
-                aria-label="Foreign currency"
-                value={foreignCurrency}
-                onChange={(event) => handleForeignChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{foreignCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Foreign currency"
+                  value={foreignCurrency}
+                  onChange={(event) => handleForeignChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : onBaseCurrencyChange ? (
-              <select
-                className="finance-select finance-fx-currency-select finance-fx-base-select"
-                aria-label="Base currency"
-                title="Base currency"
-                value={baseCurrency}
-                onChange={(event) => handleBaseChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap finance-fx-base-select">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{baseCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Base currency"
+                  title="Base currency"
+                  value={baseCurrency}
+                  onChange={(event) => handleBaseChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : (
               <span className="finance-fx-base-pill" title="Your base currency">
                 {baseCurrency}

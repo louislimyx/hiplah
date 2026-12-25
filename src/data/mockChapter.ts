@@ -53,6 +53,24 @@ const reactions = (photos: Photo[]): Reaction[] =>
     count: photoHearts[item.id],
   }));
 
+const tramPhoto = photo(
+  "tram-corridor",
+  "PXL_20261112_050002328.jpg",
+  "Historic green Route 35 City Circle tram passing Melbourne Central and State Library Stop 6",
+  1995,
+  3547,
+  "Route 35 clattered past Melbourne Central right after our first Collins Street flat white.",
+);
+const domePhoto = photo(
+  "domed-garden",
+  "PXL_20261112_054218753.jpg",
+  "Royal Exhibition Building dome framed by green trees in Carlton Gardens under blue sky",
+  2268,
+  4032,
+  "The Royal Exhibition Building dome peeking through Carlton Gardens under a clear sky.",
+);
+const dayOnePhotos = [tramPhoto, domePhoto];
+
 const riverPhoto = photo(
   "river-skyline",
   "PXL_20261113_015050982.jpg",
@@ -64,22 +82,24 @@ const riverPhoto = photo(
   "1/160s",
   { latitude: -37.8206, longitude: 144.9652 },
 );
-const tramPhoto = photo(
-  "tram-corridor",
-  "PXL_20261112_050002328.jpg",
-  "Historic green Route 35 City Circle tram passing Melbourne Central and State Library Stop 6",
-  1995,
-  3547,
-  "Route 35 clattered past Melbourne Central right after our first Fitzroy flat white.",
+const clockPhoto = photo(
+  "stone-clock",
+  "PXL_20261114_030054846.jpg",
+  "Ornate stone clock tower above Bourke Street framed by Melbourne tram wires",
+  2268,
+  3447,
+  "The old Bourke Street clock tower keeping its own unhurried time above the wires.",
 );
-const domePhoto = photo(
-  "domed-garden",
-  "PXL_20261112_054218753.jpg",
-  "Royal Exhibition Building dome framed by green trees in Carlton Gardens under blue sky",
+const cafePhoto = photo(
+  "cafe-counter",
+  "PXL_20261114_032340096.jpg",
+  "Block Arcade patisserie window stacked with meringue tarts, pear tarts, and almond cakes",
   2268,
   4032,
-  "The Royal Exhibition Building dome peeking through Carlton Gardens under a clear sky.",
+  "Tiered passionfruit meringue and almond cakes in the Block Arcade window - impossible to rush.",
 );
+const dayTwoPhotos = [riverPhoto, clockPhoto, cafePhoto];
+
 const stationPhoto = photo(
   "station-front",
   "PXL_20261114_042711387.jpg",
@@ -91,8 +111,6 @@ const stationPhoto = photo(
   "1/500s",
   { latitude: -37.8183, longitude: 144.9671 },
 );
-const dayOnePhotos = [riverPhoto, tramPhoto, domePhoto, stationPhoto];
-
 const cathedralPhoto = photo(
   "cathedral-geometry",
   "PXL_20261114_052553416.jpg",
@@ -118,22 +136,6 @@ const riverfrontPhoto = photo(
   "Moored boats and afternoon chatter along Riverland on the Yarra waterfront.",
   24,
 );
-const clockPhoto = photo(
-  "stone-clock",
-  "PXL_20261114_030054846.jpg",
-  "Ornate stone clock tower above Bourke Street framed by Melbourne tram wires",
-  2268,
-  3447,
-  "The old Bourke Street clock tower keeping its own unhurried time above the wires.",
-);
-const cafePhoto = photo(
-  "cafe-counter",
-  "PXL_20261114_032340096.jpg",
-  "Block Arcade patisserie window stacked with meringue tarts, pear tarts, and almond cakes",
-  2268,
-  4032,
-  "Tiered passionfruit meringue and almond cakes in the Block Arcade window - impossible to rush.",
-);
 const memorialPhoto = photo(
   "memorial-lawn",
   "PXL_20261114_070619518.jpg",
@@ -145,23 +147,32 @@ const memorialPhoto = photo(
   "1/640s",
   { latitude: -37.8305, longitude: 144.9734 },
 );
-const dayTwoPhotos = [
+const dayThreePhotos = [
+  stationPhoto,
   cathedralPhoto,
   bridgePhoto,
   riverfrontPhoto,
-  clockPhoto,
-  cafePhoto,
   memorialPhoto,
 ];
 
 const notes = {
+  tram: [
+    {
+      id: "demo-note-tram-sam",
+      photoId: tramPhoto.id,
+      author: "Sam",
+      initials: "S",
+      body: "Still thinking about how good the flat whites near Collins Street were that morning.",
+      date: "12 Nov, 4:26 PM",
+    },
+  ],
   river: [
     {
       id: "demo-note-river-maya",
       photoId: riverPhoto.id,
       author: "Maya",
       initials: "M",
-      body: "That first evening walk along Southbank after the flight hit just right.",
+      body: "That evening walk along Southbank hit just right after a full day in the city.",
       date: "13 Nov, 6:42 PM",
     },
     {
@@ -189,14 +200,22 @@ const notes = {
       date: "13 Nov, 7:11 PM",
     },
   ],
-  tram: [
+  cafe: [
     {
-      id: "demo-note-tram-sam",
-      photoId: tramPhoto.id,
+      id: "demo-note-cafe-sam",
+      photoId: cafePhoto.id,
       author: "Sam",
       initials: "S",
-      body: "Still thinking about how good the flat whites in Fitzroy were that morning.",
-      date: "12 Nov, 4:26 PM",
+      body: "I would cross town again for that passionfruit meringue tart.",
+      date: "13 Nov, 3:37 PM",
+    },
+    {
+      id: "demo-note-cafe-maya",
+      photoId: cafePhoto.id,
+      author: "Maya",
+      initials: "M",
+      body: "That window looked too pretty to touch, glad we grabbed a box anyway.",
+      date: "13 Nov, 3:45 PM",
     },
   ],
   station: [
@@ -206,7 +225,7 @@ const notes = {
       author: "Ben",
       initials: "B",
       body: "We walked past Flinders Street twice before looking up at the copper domes.",
-      date: "14 Nov, 5:18 PM",
+      date: "14 Nov, 2:18 PM",
     },
   ],
   cathedral: [
@@ -216,7 +235,7 @@ const notes = {
       author: "Maya",
       initials: "M",
       body: "The bright clouds behind St Paul's made the sandstone glow.",
-      date: "14 Nov, 11:04 AM",
+      date: "14 Nov, 3:04 PM",
     },
     {
       id: "demo-note-cathedral-alex",
@@ -224,25 +243,7 @@ const notes = {
       author: "Alex",
       initials: "A",
       body: "Old stone in front of all that glass. Classic Melbourne contrast.",
-      date: "14 Nov, 11:12 AM",
-    },
-  ],
-  cafe: [
-    {
-      id: "demo-note-cafe-sam",
-      photoId: cafePhoto.id,
-      author: "Sam",
-      initials: "S",
-      body: "I would cross town again for that passionfruit meringue tart.",
-      date: "14 Nov, 3:37 PM",
-    },
-    {
-      id: "demo-note-cafe-maya",
-      photoId: cafePhoto.id,
-      author: "Maya",
-      initials: "M",
-      body: "That window looked too pretty to touch, glad we grabbed a box anyway.",
-      date: "14 Nov, 3:45 PM",
+      date: "14 Nov, 3:12 PM",
     },
   ],
   memorial: [
@@ -260,27 +261,38 @@ const notes = {
 const subchapters: Chapter[] = [
   {
     id: "day-1",
-    title: "Day 1 · Carlton & Southbank",
-    subtitle: "Fitzroy flat whites, Route 35 trams, Carlton Gardens, and Southbank at dusk.",
-    dateRange: "12 NOV - 13 NOV 2026",
-    location: "Carlton & Southbank",
+    title: "Day 1 · Arrival & Carlton",
+    subtitle: "Collins Street flat whites, Route 35 trams, and Carlton Gardens.",
+    dateRange: "12 NOV 2026",
+    location: "CBD & Carlton",
     city: "Melbourne",
     category: "Trip",
     tag: "City",
     eventDate: "2026-11-12",
-    coverPhotoId: riverPhoto.id,
+    coverPhotoId: tramPhoto.id,
     photos: dayOnePhotos,
-    guestNotes: [
-      ...notes.river,
-      ...notes.tram,
-      ...notes.station,
-    ],
+    guestNotes: [...notes.tram],
     reactions: reactions(dayOnePhotos),
   },
   {
     id: "day-2",
-    title: "Day 3 · Arcades, River & Shrine",
-    subtitle: "St Paul's spires, Block Arcade pastries, Yarra boats, and the Shrine lawn.",
+    title: "Day 2 · River & Laneways",
+    subtitle: "Southbank reflections, Bourke Street clock tower, and Block Arcade pastries.",
+    dateRange: "13 NOV 2026",
+    location: "Southbank & CBD",
+    city: "Melbourne",
+    category: "Trip",
+    tag: "Food",
+    eventDate: "2026-11-13",
+    coverPhotoId: riverPhoto.id,
+    photos: dayTwoPhotos,
+    guestNotes: [...notes.river, ...notes.cafe],
+    reactions: reactions(dayTwoPhotos),
+  },
+  {
+    id: "day-3",
+    title: "Day 3 · Flinders Street & Shrine",
+    subtitle: "Flinders Street domes, St Paul's spires, Yarra boats, and the Shrine lawn.",
     dateRange: "14 NOV 2026",
     location: "CBD & Domain",
     city: "Melbourne",
@@ -288,13 +300,9 @@ const subchapters: Chapter[] = [
     tag: "Culture",
     eventDate: "2026-11-14",
     coverPhotoId: cathedralPhoto.id,
-    photos: dayTwoPhotos,
-    guestNotes: [
-      ...notes.cathedral,
-      ...notes.cafe,
-      ...notes.memorial,
-    ],
-    reactions: reactions(dayTwoPhotos),
+    photos: dayThreePhotos,
+    guestNotes: [...notes.station, ...notes.cathedral, ...notes.memorial],
+    reactions: reactions(dayThreePhotos),
   },
 ];
 

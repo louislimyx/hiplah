@@ -74,9 +74,9 @@ const SAMPLE_STAY_VOUCHER_SVG = svgToDataUrl(`
   <rect x="20" y="20" width="640" height="68" fill="#151515"/>
   <text x="44" y="54" fill="#d6c7a9" font-family="Georgia, serif" font-size="22" letter-spacing="1">STAY CONFIRMATION VOUCHER</text>
   <text x="44" y="74" fill="#a8a399" font-family="Arial, sans-serif" font-size="11" letter-spacing="2">SAMPLE BOOKING FOR HIPLAH VAULT PREVIEW</text>
-  <text x="44" y="132" fill="#151515" font-family="Georgia, serif" font-size="28" font-weight="bold">Collingwood Loft Apartments</text>
-  <text x="44" y="158" fill="#5e5a52" font-family="Arial, sans-serif" font-size="14">88 Smith Street, Collingwood VIC 3066, Australia</text>
-  <text x="44" y="180" fill="#3a3630" font-family="Arial, sans-serif" font-size="14">Corner of Smith St &amp; Stanley St · Tram 86 Stop 15</text>
+  <text x="44" y="132" fill="#151515" font-family="Georgia, serif" font-size="28" font-weight="bold">Grand Hyatt Melbourne</text>
+  <text x="44" y="158" fill="#5e5a52" font-family="Arial, sans-serif" font-size="14">123 Collins Street, Melbourne VIC 3000, Australia</text>
+  <text x="44" y="180" fill="#3a3630" font-family="Arial, sans-serif" font-size="14">Corner of Collins St &amp; Russell St · Free Tram Zone</text>
   <line x1="44" y1="204" x2="636" y2="204" stroke="#e4dfd4" stroke-width="1"/>
   <text x="44" y="236" fill="#8b8374" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.5">CHECK-IN</text>
   <text x="44" y="258" fill="#151515" font-family="Arial, sans-serif" font-size="16" font-weight="bold">12 Nov 2026 · 15:00</text>
@@ -84,8 +84,8 @@ const SAMPLE_STAY_VOUCHER_SVG = svgToDataUrl(`
   <text x="260" y="258" fill="#151515" font-family="Arial, sans-serif" font-size="16" font-weight="bold">14 Nov 2026 · 11:00</text>
   <text x="480" y="236" fill="#8b8374" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.5">CONFIRMATION</text>
   <text x="480" y="258" fill="#151515" font-family="monospace" font-size="17" font-weight="bold">MEL9C4Q</text>
-  <text x="44" y="308" fill="#8b8374" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.5">APARTMENT</text>
-  <text x="44" y="330" fill="#151515" font-family="Arial, sans-serif" font-size="15">2-Bedroom Loft · Self Check-In Keypad · 2 Nights</text>
+  <text x="44" y="308" fill="#8b8374" font-family="Arial, sans-serif" font-size="11" letter-spacing="1.5">ROOM TYPE</text>
+  <text x="44" y="330" fill="#151515" font-family="Arial, sans-serif" font-size="15">King City View Room · Breakfast Included · 2 Nights</text>
   <text x="44" y="368" fill="#2e6b4a" font-family="Arial, sans-serif" font-size="13" font-weight="bold">Free cancellation until 28 Dec 2026 (23:59 AEDT)</text>
 </svg>
 `);
@@ -139,12 +139,12 @@ export const DEMO_PLAN_DETAIL: PlanDetail = {
       plan_id: "demo-plan-melbourne",
       day_number: 1,
       plan_date: "2026-11-12",
-      title: "Arrival, Fitzroy Coffee & Carlton Gardens",
+      title: "Arrival, Collins Street & Carlton Gardens",
       summary:
-        "Land at MEL, ride SkyBus into the city, grab first flat whites in Fitzroy, and loop past Melbourne Central and the Royal Exhibition Building.",
-      night_area: "Collingwood, Melbourne",
-      stay_name: "Collingwood Loft Apartments",
-      stay_map_url: "https://maps.google.com/?q=Smith+Street+Collingwood+VIC",
+        "Land at MEL, ride SkyBus into the CBD, drop bags at Grand Hyatt Melbourne, grab first flat whites, and loop past Melbourne Central and Carlton Gardens.",
+      night_area: "Melbourne CBD",
+      stay_name: "Grand Hyatt Melbourne",
+      stay_map_url: "https://maps.google.com/?q=Grand+Hyatt+Melbourne",
       transports: ["Flight SQ237 (SIN -> MEL)", "SkyBus & Route 35 Tram"],
       linked_subchapter_id: null,
       sort_order: 0,
@@ -157,12 +157,12 @@ export const DEMO_PLAN_DETAIL: PlanDetail = {
       plan_id: "demo-plan-melbourne",
       day_number: 2,
       plan_date: "2026-11-13",
-      title: "Queen Victoria Market, Laneways & Southbank",
+      title: "River, Bourke Street & Block Arcade",
       summary:
-        "Morning produce boxes and jam doughnuts at Queen Victoria Market, State Library Victoria under the dome, and dusk skyline reflections on the Yarra.",
-      night_area: "Collingwood, Melbourne",
-      stay_name: "Collingwood Loft Apartments",
-      stay_map_url: "https://maps.google.com/?q=Smith+Street+Collingwood+VIC",
+        "Morning market brunch, Bourke Street clock tower and Block Arcade meringue tarts, then dusk skyline reflections along Southbank on the Yarra.",
+      night_area: "Melbourne CBD",
+      stay_name: "Grand Hyatt Melbourne",
+      stay_map_url: "https://maps.google.com/?q=Grand+Hyatt+Melbourne",
       transports: ["Free Tram Zone", "Yarra River Walk"],
       linked_subchapter_id: null,
       sort_order: 1,
@@ -175,9 +175,9 @@ export const DEMO_PLAN_DETAIL: PlanDetail = {
       plan_id: "demo-plan-melbourne",
       day_number: 3,
       plan_date: "2026-11-14",
-      title: "Flinders Street, Block Arcade & Shrine of Remembrance",
+      title: "Flinders Street, Riverland & Shrine of Remembrance",
       summary:
-        "Bourke Street clock tower and Block Arcade meringue tarts, St Paul's Cathedral, Princes Bridge and Riverland, then a final pause at the Shrine before the airport.",
+        "Flinders Street Station and St Paul's Cathedral, Princes Bridge and Riverland waterfront, then a final pause on the Shrine lawn before SkyBus to MEL.",
       night_area: null,
       stay_name: null,
       stay_map_url: null,
@@ -201,7 +201,7 @@ export const DEMO_PLAN_DETAIL: PlanDetail = {
       map_url: "https://maps.google.com/?q=Melbourne+Airport+Terminal+2",
       drive_duration: "25 min SkyBus to Southern Cross",
       notes: "Scan SkyBus return code SKY74210 from hiplah Vault and pick up Myki cards at Southern Cross.",
-      backup_option: "Direct rideshare to Smith Street if traveling with extra bags.",
+      backup_option: "Direct rideshare to Collins Street if traveling with extra bags.",
       added_by: null,
       created_at: "2026-10-01T08:00:00.000Z",
       updated_at: "2026-10-01T08:00:00.000Z",
@@ -212,11 +212,11 @@ export const DEMO_PLAN_DETAIL: PlanDetail = {
       plan_id: "demo-plan-melbourne",
       sort_order: 1,
       start_time: "13:15",
-      title: "Bag Drop, Fitzroy Flat Whites & Melbourne Central",
-      address: "Gertrude St, Fitzroy & La Trobe St, Melbourne VIC",
+      title: "Bag Drop, Collins Street Coffee & Melbourne Central",
+      address: "123 Collins St & La Trobe St, Melbourne VIC 3000",
       map_url: "https://maps.google.com/?q=Melbourne+Central+Station",
       drive_duration: "10 min tram",
-      notes: "Drop bags at Collingwood Loft Apartments, grab coffee on Gertrude St, and hop Route 35 past Stop 6.",
+      notes: "Drop bags at Grand Hyatt Melbourne, grab flat whites off Collins St, and hop Route 35 past Stop 6.",
       backup_option: "State Library Victoria reading room if an afternoon shower passes through.",
       added_by: null,
       created_at: "2026-10-01T08:00:00.000Z",
@@ -400,7 +400,7 @@ const DEMO_ENTRIES: ExpenseEntry[] = [
     client_tx_id: "demo-tx-1",
     entry_type: "expense",
     plan_day_id: "demo-day-1",
-    title: "Collingwood Loft Apartments (2 nights)",
+    title: "Grand Hyatt Melbourne (2 nights)",
     category: "Stay",
     amount_minor: 56000,
     currency: "AUD",
@@ -409,7 +409,7 @@ const DEMO_ENTRIES: ExpenseEntry[] = [
     paid_by_member_id: "demo-m-maya",
     split_type: "equal",
     expense_date: "2026-11-12",
-    notes: "Pushed from hiplah Vault · Shared stay deposit",
+    notes: "Pushed from hiplah Vault · Shared hotel booking",
     added_by: "Maya",
     created_at: "2026-11-12T06:00:00.000Z",
     updated_at: "2026-11-12T06:00:00.000Z",
@@ -452,7 +452,7 @@ const DEMO_ENTRIES: ExpenseEntry[] = [
     client_tx_id: "demo-tx-3",
     entry_type: "expense",
     plan_day_id: "demo-day-1",
-    title: "Fitzroy Flat Whites & Pastries",
+    title: "Collins Street Flat Whites & Pastries",
     category: "Food",
     amount_minor: 4800,
     currency: "AUD",
@@ -461,7 +461,7 @@ const DEMO_ENTRIES: ExpenseEntry[] = [
     paid_by_member_id: "demo-m-sam",
     split_type: "equal",
     expense_date: "2026-11-12",
-    notes: "First morning round on Gertrude St",
+    notes: "First morning round near the hotel",
     added_by: "Sam",
     created_at: "2026-11-12T13:30:00.000Z",
     updated_at: "2026-11-12T13:30:00.000Z",
@@ -728,8 +728,8 @@ export const DEMO_VAULT_DETAIL: VaultDetail = {
       id: "demo-bk-hotel",
       vault_id: "demo-vault-melbourne",
       category: "hotel",
-      title: "Collingwood Loft Apartments (2 Nights)",
-      provider: "Direct Stay",
+      title: "Grand Hyatt Melbourne (2 Nights)",
+      provider: "World of Hyatt",
       confirmation_code: "MEL9C4Q",
       status: "confirmed",
       visibility: "shared",
@@ -738,19 +738,19 @@ export const DEMO_VAULT_DETAIL: VaultDetail = {
       timezone: "Australia/Melbourne",
       end_timezone: "Australia/Melbourne",
       all_day: false,
-      location_name: "Collingwood Loft Apartments",
-      address: "88 Smith St, Collingwood VIC 3066, Australia",
+      location_name: "Grand Hyatt Melbourne",
+      address: "123 Collins St, Melbourne VIC 3000, Australia",
       local_address:
-        "Collingwood Loft Apartments\n88 Smith Street, Collingwood VIC 3066\nCorner of Smith St & Stanley St · Tram 86 Stop 15",
-      map_url: "https://maps.google.com/?q=Smith+Street+Collingwood+VIC",
+        "Grand Hyatt Melbourne\n123 Collins Street, Melbourne VIC 3000\nCorner of Collins St & Russell St · Free Tram Zone",
+      map_url: "https://maps.google.com/?q=Grand+Hyatt+Melbourne",
       free_cancel_until: "2026-12-28T23:59:00+11:00",
       amount_minor: 56000,
       currency: "AUD",
-      notes: "2-bedroom loft with self check-in keypad. Bag drop available from 12:30.",
+      notes: "King City View rooms with breakfast included. Concierge bag drop available from 11:30.",
       details_json: {
-        room_type: "2-Bedroom Loft · Non-smoking",
+        room_type: "King City View · Non-smoking",
+        breakfast_included: "Included daily (06:30 - 10:30)",
         check_in_window: "15:00 check-in · 11:00 check-out",
-        guests_count: "4 Adults",
       },
       pushed_plan_stop_id: "demo-stop-2",
       pushed_finance_entry_id: "demo-exp-1",
@@ -764,7 +764,7 @@ export const DEMO_VAULT_DETAIL: VaultDetail = {
           id: "demo-att-hotel",
           booking_id: "demo-bk-hotel",
           vault_id: "demo-vault-melbourne",
-          original_filename: "Collingwood-Loft-Voucher-Sample.png",
+          original_filename: "Grand-Hyatt-Melbourne-Voucher-Sample.png",
           mime_type: "image/png",
           file_size_bytes: 3600,
           file_hash: null,
