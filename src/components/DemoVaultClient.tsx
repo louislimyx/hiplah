@@ -133,7 +133,7 @@ export default function DemoVaultClient() {
             <p className="plan-kicker">HIPLAH VAULT · PRIVATE BOOKINGS</p>
             <h1>{DEMO_VAULT_DETAIL.title}</h1>
             <p className="demo-pillar-meta">
-              Tap Copy PNR, Show Ticket, or Show to Driver (Japanese taxi card).
+              Tap Copy PNR, Show Ticket, or Show to Driver (large-text taxi card).
               Toggle Personal vs Shared to see how companion sharing stays isolated.
             </p>
           </div>

@@ -17,26 +17,26 @@ type FinanceTab = "expenses" | "balances" | "settlements";
 const SAMPLE_QUICK_EXPENSES: {
   title: string;
   category: string;
-  amountJpy: number;
+  amountAudMinor: number;
   paidBy: string;
 }[] = [
   {
-    title: "Matcha Parfait in Uji",
+    title: "Block Arcade Meringue Tarts",
     category: "Food",
-    amountJpy: 3600,
-    paidBy: "demo-m-min",
+    amountAudMinor: 3600,
+    paidBy: "demo-m-sam",
   },
   {
-    title: "Kyoto Taxi to Gion",
+    title: "Geelong Waterfront Coffee Stop",
+    category: "Food",
+    amountAudMinor: 2800,
+    paidBy: "demo-m-ben",
+  },
+  {
+    title: "Torquay Surf Coast Parking",
     category: "Transport",
-    amountJpy: 1900,
-    paidBy: "demo-m-kai",
-  },
-  {
-    title: "Namba Coffee & Pastries",
-    category: "Food",
-    amountJpy: 2800,
-    paidBy: "demo-m-avery",
+    amountAudMinor: 1600,
+    paidBy: "demo-m-maya",
   },
 ];
 
@@ -69,15 +69,15 @@ export default function DemoFinanceClient() {
   function handleAddSampleExpense() {
     const preset =
       SAMPLE_QUICK_EXPENSES[sampleAddIdx % SAMPLE_QUICK_EXPENSES.length];
-    const fxRate = DEMO_FINANCE_DETAIL.tracker.fx_rates.JPY ?? 0.0088;
+    const fxRate = DEMO_FINANCE_DETAIL.tracker.fx_rates.AUD ?? 0.87;
     const baseMinor = convertMinorAmount(
-      preset.amountJpy,
-      "JPY",
+      preset.amountAudMinor,
+      "AUD",
       DEMO_FINANCE_DETAIL.tracker.base_currency,
       fxRate,
     );
     const splitResult = calculateEqualSplits(
-      preset.amountJpy,
+      preset.amountAudMinor,
       baseMinor,
       members.map((m) => m.id),
     );
@@ -91,13 +91,13 @@ export default function DemoFinanceClient() {
       plan_day_id: "demo-day-3",
       title: `${preset.title} (Demo)`,
       category: preset.category,
-      amount_minor: preset.amountJpy,
-      currency: "JPY",
+      amount_minor: preset.amountAudMinor,
+      currency: "AUD",
       fx_rate: fxRate,
       base_amount_minor: baseMinor,
       paid_by_member_id: preset.paidBy,
       split_type: "equal",
-      expense_date: "2026-11-16",
+      expense_date: "2026-11-14",
       notes: "Added locally in sample preview",
       added_by: memberNameById.get(preset.paidBy) ?? "Demo",
       created_at: new Date().toISOString(),
@@ -137,7 +137,7 @@ export default function DemoFinanceClient() {
             </div>
             <QuickCurrencyConverter
               baseCurrency={baseCurrency}
-              initialForeignCurrency="JPY"
+              initialForeignCurrency="AUD"
               demoRates={DEMO_FX_RATES}
               onBaseCurrencyChange={setBaseCurrency}
               compact
