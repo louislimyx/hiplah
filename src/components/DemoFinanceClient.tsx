@@ -21,21 +21,21 @@ const SAMPLE_QUICK_EXPENSES: {
   paidBy: string;
 }[] = [
   {
-    title: "Block Arcade Meringue Tarts",
+    title: "Degraves Street Espresso Round",
     category: "Food",
-    amountAudMinor: 3600,
+    amountAudMinor: 2800,
     paidBy: "demo-m-sam",
   },
   {
-    title: "Geelong Waterfront Coffee Stop",
-    category: "Food",
-    amountAudMinor: 2800,
+    title: "Myki Tram Card Top-Up",
+    category: "Transport",
+    amountAudMinor: 2400,
     paidBy: "demo-m-ben",
   },
   {
-    title: "Torquay Surf Coast Parking",
-    category: "Transport",
-    amountAudMinor: 1600,
+    title: "Carlton Gelato Stop",
+    category: "Food",
+    amountAudMinor: 3200,
     paidBy: "demo-m-maya",
   },
 ];
