@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import DemoPreviewBar from "@/components/DemoPreviewBar";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import VaultBookingCard from "@/components/VaultBookingCard";
 import { DEMO_ATTACHMENT_URLS, DEMO_VAULT_DETAIL } from "@/lib/demoSamples";
 import { formatMinorAmount } from "@/lib/financeMath";
@@ -125,25 +125,47 @@ export default function DemoVaultClient() {
     }
   }
 
+  const sharedCount = useMemo(
+    () => allBookings.filter((b) => b.visibility === "shared").length,
+    [allBookings],
+  );
+
   return (
-    <div className="demo-suite-page">
-      <DemoPreviewBar active="vault" />
-      <main className="plan-shell demo-suite-shell">
-        <header className="demo-pillar-head">
-          <div>
-            <p className="plan-kicker">HIPLAH VAULT · PRIVATE BOOKINGS</p>
-            <h1>{DEMO_VAULT_DETAIL.title}</h1>
-            <p className="demo-pillar-meta">
-              Tap Copy PNR, Show Ticket, or Show to Driver (large-text taxi card).
-              Toggle Personal vs Shared to see how companion sharing stays isolated.
-            </p>
+    <main className="plan-shell vault-workspace-shell">
+      <UnifiedWorkspaceHeader
+        mode="sample"
+        activeModule="vault"
+        title={DEMO_VAULT_DETAIL.title}
+        country={DEMO_VAULT_DETAIL.country}
+        startDate={DEMO_VAULT_DETAIL.start_date}
+        endDate={DEMO_VAULT_DETAIL.end_date}
+        category="Trip"
+      />
+
+      <section className="vault-workspace-hero vault-workspace-subbar">
+        <div className="vault-hero-main">
+          <div className="vault-subbar-meta">
+            <span>
+              {[
+                `${allBookings.length} ${
+                  allBookings.length === 1 ? "booking" : "bookings"
+                }`,
+                `${sharedCount} shared`,
+                `${allBookings.length - sharedCount} personal`,
+              ].join(" · ")}
+            </span>
           </div>
-          <div className="demo-vault-vis-pills" role="group" aria-label="Filter visibility">
+
+          <div
+            className="demo-vault-vis-pills"
+            role="group"
+            aria-label="Filter visibility"
+          >
             {(
               [
-                ["all", "Owner View (All 5)"],
-                ["shared", "Companion View (Shared only · 3)"],
-                ["personal", "Personal Only (2)"],
+                ["all", `Owner View (${allBookings.length})`],
+                ["shared", `Companion View (${sharedCount})`],
+                ["personal", `Personal (${allBookings.length - sharedCount})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -158,7 +180,8 @@ export default function DemoVaultClient() {
               </button>
             ))}
           </div>
-        </header>
+        </div>
+      </section>
 
         {freeCancelAlerts.length > 0 && (
           <section
@@ -521,7 +544,6 @@ export default function DemoVaultClient() {
           resolveAttachmentUrl={(att) => DEMO_ATTACHMENT_URLS[att.id] ?? null}
           onClose={() => setTicketViewerState(null)}
         />
-      </main>
-    </div>
+    </main>
   );
 }

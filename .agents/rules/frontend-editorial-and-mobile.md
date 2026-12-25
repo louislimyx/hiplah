@@ -47,6 +47,13 @@ defined in `docs/UX_FLOW_REDESIGN.md`. For a full build-and-verify loop use the 
   `guestToken.ts`, `supabase/service.ts`); shared types live in `src/lib/plan-types.ts` / `src/types/*`.
 
 ## Navigation, Multi-Select & Finance Layout Rules
+- **Single-source Sample & Actual UI (no forked designs):** UI changes to `Chapter`, `Plan`, `Vault`, `Finance`, or the
+  workspace top bar must be implemented in the shared component tree (`UnifiedWorkspaceHeader`,
+  `ChapterPresentationWorkspace`, `ChapterViewer`, `TripPlanOptionCView`, `VaultBookingCard`, `QuickCurrencyConverter`)
+  parameterized by `mode` (`'owner' | 'sample' | 'public' | 'companion'`) rather than forked separately for `/demo/*` vs.
+  `/dashboard/*`. Module tab order is always `Chapter | Plan | Vault | Finance`, centered in the single sticky `56px`
+  desktop bar (`>= 768px`) and tucked into a single-row mobile tab bar below `768px`. Owner-only controls render only
+  in `owner` mode and never leak into Sample, Public, or Companion views.
 - **Single far-right unified `≡` menu (`PlanDashboardHeader` + `UnifiedWorkspaceHeader` + `WorkspaceMenu`):** Top-level
   Hub/Account pages (`/dashboard`, `/offline`, `/dashboard/profile`) use `PlanDashboardHeader` with the `hiplah` wordmark
   on the far left and ONLY the single `≡` hamburger button anchored strictly to the far right edge. Detail workspaces

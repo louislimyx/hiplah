@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import Header from "@/components/Header";
-import ChapterViewer from "@/components/ChapterViewer";
-import DemoPreviewBar from "@/components/DemoPreviewBar";
+import ChapterPresentationWorkspace from "@/app/dashboard/chapters/[id]/ChapterPresentationWorkspace";
 import { mockChapter } from "@/data/mockChapter";
 
 export const metadata: Metadata = {
@@ -17,17 +15,25 @@ export default async function DemoChapterPage({
 }) {
   const { view } = await searchParams;
   const initialViewMode = view === "book" ? "book" : "gallery";
+  const totalPhotoCount =
+    mockChapter.photos.length +
+    (mockChapter.subchapters ?? []).reduce(
+      (sum, sub) => sum + sub.photos.length,
+      0,
+    );
 
   return (
-    <>
-      <DemoPreviewBar active="chapter" />
-      <Header />
-      <ChapterViewer
-        chapter={mockChapter}
-        eyebrow="SAMPLE CHAPTER"
-        initialViewMode={initialViewMode}
-        isDemo
-      />
-    </>
+    <ChapterPresentationWorkspace
+      mode="sample"
+      viewerChapter={mockChapter}
+      totalPhotoCount={totalPhotoCount}
+      canShareLink
+      country={mockChapter.country ?? "Australia"}
+      startDate={mockChapter.eventDate ?? "2026-11-12"}
+      endDate={mockChapter.endDate ?? "2026-11-14"}
+      category={mockChapter.category ?? "Trip"}
+      initialViewMode={initialViewMode}
+      eyebrow="SAMPLE CHAPTER"
+    />
   );
 }

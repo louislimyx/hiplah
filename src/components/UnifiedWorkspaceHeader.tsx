@@ -15,6 +15,7 @@ import type { AccountQuotaUsage } from "@/lib/quotas";
 const UnifiedShareModal = dynamic(loadUnifiedShareModal, { ssr: false });
 
 export type WorkspaceModuleKey = "chapter" | "plan" | "vault" | "finance";
+export type WorkspaceShellMode = "owner" | "sample";
 
 export type WorkspaceLinks = {
   chapterId: string | null;
@@ -24,13 +25,14 @@ export type WorkspaceLinks = {
 };
 
 export type UnifiedWorkspaceHeaderProps = {
+  mode?: WorkspaceShellMode;
   activeModule: WorkspaceModuleKey;
   title: string;
   country?: string | null;
   startDate?: string | null;
   endDate?: string | null;
   category?: string | null;
-  links: WorkspaceLinks;
+  links?: WorkspaceLinks;
   backHref?: string;
   backLabel?: string;
   ownerDisplayName?: string | null;
@@ -45,6 +47,7 @@ export type UnifiedWorkspaceHeaderProps = {
   onNavigate?: (label: string, run: () => void) => void;
   hideTabs?: boolean;
   hideTitleRow?: boolean;
+  showMobileModeRow?: boolean;
   purePhotoOverflow?: boolean;
 };
 
@@ -52,12 +55,20 @@ const MODULE_META: Array<{
   key: WorkspaceModuleKey;
   label: string;
   addLabel: string;
+  sampleHref: string;
 }> = [
-  { key: "chapter", label: "Chapter", addLabel: "Add Chapter" },
-  { key: "plan", label: "Plan", addLabel: "Add Plan" },
-  { key: "vault", label: "Vault", addLabel: "Add Vault" },
-  { key: "finance", label: "Finance", addLabel: "Add Finance" },
+  { key: "chapter", label: "Chapter", addLabel: "Add Chapter", sampleHref: "/demo/chapter" },
+  { key: "plan", label: "Plan", addLabel: "Add Plan", sampleHref: "/demo/plan" },
+  { key: "vault", label: "Vault", addLabel: "Add Vault", sampleHref: "/demo/vault" },
+  { key: "finance", label: "Finance", addLabel: "Add Finance", sampleHref: "/demo/finance" },
 ];
+
+const EMPTY_LINKS: WorkspaceLinks = {
+  chapterId: null,
+  planId: null,
+  vaultId: null,
+  trackerId: null,
+};
 
 function computePackId(links: WorkspaceLinks): string | null {
   if (links.planId) return `trip-${links.planId}`;
@@ -78,15 +89,16 @@ function formatSyncedAge(iso: string): string {
 }
 
 export default function UnifiedWorkspaceHeader({
+  mode = "owner",
   activeModule,
   title,
   country,
   startDate,
   endDate,
   category,
-  links,
-  backHref = "/dashboard",
-  backLabel = "Home",
+  links = EMPTY_LINKS,
+  backHref,
+  backLabel,
   ownerDisplayName,
   defaultBaseCurrency = "SGD",
   profileDisplayName,
@@ -99,13 +111,18 @@ export default function UnifiedWorkspaceHeader({
   onNavigate,
   hideTabs = false,
   hideTitleRow = false,
+  showMobileModeRow = false,
   purePhotoOverflow = false,
 }: UnifiedWorkspaceHeaderProps) {
   const router = useRouter();
   const online = useOnlineStatus();
+  const isSample = mode === "sample";
 
-  const packId = computePackId(links);
-  const canSaveOffline = Boolean(packId);
+  const resolvedBackHref = backHref ?? (isSample ? "/demo" : "/dashboard");
+  const resolvedBackLabel = backLabel ?? (isSample ? "Samples" : "Home");
+
+  const packId = isSample ? null : computePackId(links);
+  const canSaveOffline = !isSample && Boolean(packId);
 
   const [savedPack, setSavedPack] = useState<TripPackRecord | null>(null);
   const activeSavedPack =
@@ -120,7 +137,9 @@ export default function UnifiedWorkspaceHeader({
   const [creatingModule, setCreatingModule] =
     useState<WorkspaceModuleKey | null>(null);
   const [addError, setAddError] = useState("");
-  const addMenuRef = useRef<HTMLDivElement>(null);
+  const desktopAddMenuRef = useRef<HTMLDivElement>(null);
+  const mobileAddMenuRef = useRef<HTMLDivElement>(null);
+  const overflowAddMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!packId) return;
@@ -140,10 +159,11 @@ export default function UnifiedWorkspaceHeader({
   useEffect(() => {
     if (!addMenuOpen) return;
     const handleOutside = (event: MouseEvent) => {
-      if (
-        addMenuRef.current &&
-        !addMenuRef.current.contains(event.target as Node)
-      ) {
+      const target = event.target as Node;
+      const insideDesktop = desktopAddMenuRef.current?.contains(target);
+      const insideMobile = mobileAddMenuRef.current?.contains(target);
+      const insideOverflow = overflowAddMenuRef.current?.contains(target);
+      if (!insideDesktop && !insideMobile && !insideOverflow) {
         setAddMenuOpen(false);
       }
     };
@@ -167,6 +187,9 @@ export default function UnifiedWorkspaceHeader({
     .join(" · ");
 
   function getHrefForModule(key: WorkspaceModuleKey): string | null {
+    if (isSample) {
+      return MODULE_META.find((m) => m.key === key)?.sampleHref ?? null;
+    }
     if (key === "chapter" && links.chapterId) {
       return `/dashboard/chapters/${links.chapterId}`;
     }
@@ -182,21 +205,28 @@ export default function UnifiedWorkspaceHeader({
     return null;
   }
 
-  const linkedModules = MODULE_META.filter(
-    (m) => m.key === activeModule || Boolean(getHrefForModule(m.key)),
-  );
-  const missingModules = MODULE_META.filter(
-    (m) => m.key !== activeModule && !getHrefForModule(m.key),
-  );
+  const linkedModules = isSample
+    ? MODULE_META
+    : MODULE_META.filter(
+        (m) => m.key === activeModule || Boolean(getHrefForModule(m.key)),
+      );
+  const missingModules = isSample
+    ? []
+    : MODULE_META.filter(
+        (m) => m.key !== activeModule && !getHrefForModule(m.key),
+      );
 
-  const isPurePhotoChapter = purePhotoOverflow && linkedModules.length === 1;
+  const isPurePhotoChapter =
+    !isSample && purePhotoOverflow && linkedModules.length === 1;
   const showTabBar = !hideTabs && !isPurePhotoChapter;
   const showOverflowAddMenu = isPurePhotoChapter && missingModules.length > 0;
-  const canShare = Boolean(
-    links.chapterId || links.planId || links.vaultId || links.trackerId,
-  );
+  const canShare =
+    !isSample &&
+    Boolean(
+      links.chapterId || links.planId || links.vaultId || links.trackerId,
+    );
 
-  const cleanBackLabel = backLabel.replace(/^←\s*/, "").trim() || "Home";
+  const cleanBackLabel = resolvedBackLabel.replace(/^←\s*/, "").trim() || "Home";
 
   function navigateWithGuard(label: string, href: string) {
     if (onNavigate) {
@@ -244,7 +274,7 @@ export default function UnifiedWorkspaceHeader({
   }
 
   async function handleAddModule(target: WorkspaceModuleKey) {
-    if (creatingModule || !online) return;
+    if (isSample || creatingModule || !online) return;
     const runCreate = async () => {
       setCreatingModule(target);
       setAddError("");
@@ -417,6 +447,50 @@ export default function UnifiedWorkspaceHeader({
     }
   }
 
+  function renderModuleTabs() {
+    return linkedModules.map((mod) => {
+      const isActive = mod.key === activeModule;
+      const href = getHrefForModule(mod.key);
+      if (isActive || !href) {
+        return (
+          <span
+            key={mod.key}
+            role="tab"
+            aria-selected={isActive}
+            className={`unified-ws-tab ${isActive ? "is-active" : ""}`}
+          >
+            {mod.label}
+          </span>
+        );
+      }
+      if (onNavigate) {
+        return (
+          <button
+            key={mod.key}
+            type="button"
+            role="tab"
+            aria-selected={false}
+            className="unified-ws-tab"
+            onClick={() => navigateWithGuard(mod.label, href)}
+          >
+            {mod.label}
+          </button>
+        );
+      }
+      return (
+        <Link
+          key={mod.key}
+          href={href}
+          role="tab"
+          aria-selected={false}
+          className="unified-ws-tab"
+        >
+          {mod.label}
+        </Link>
+      );
+    });
+  }
+
   const offlineTooltip = !online
     ? "Reconnect to refresh offline pack"
     : offlineSyncing
@@ -428,9 +502,9 @@ export default function UnifiedWorkspaceHeader({
   return (
     <>
       <div
-        className="unified-ws-topbar"
+        className={`unified-ws-topbar ${isSample ? "is-sample-mode" : ""}`}
         role="banner"
-        aria-label="Workspace navigation"
+        aria-label={isSample ? "Sample preview navigation" : "Workspace navigation"}
       >
         <div className="unified-ws-topbar-inner">
           <div className="unified-ws-topbar-left">
@@ -439,7 +513,7 @@ export default function UnifiedWorkspaceHeader({
                 type="button"
                 className="unified-ws-back-btn"
                 aria-label={`Back to ${cleanBackLabel}`}
-                onClick={() => navigateWithGuard(cleanBackLabel, backHref)}
+                onClick={() => navigateWithGuard(cleanBackLabel, resolvedBackHref)}
               >
                 <svg
                   viewBox="0 0 18 18"
@@ -458,7 +532,7 @@ export default function UnifiedWorkspaceHeader({
               </button>
             ) : (
               <Link
-                href={backHref}
+                href={resolvedBackHref}
                 className="unified-ws-back-btn"
                 aria-label={`Back to ${cleanBackLabel}`}
               >
@@ -484,178 +558,211 @@ export default function UnifiedWorkspaceHeader({
             )}
           </div>
 
-          <div className="unified-ws-topbar-right">
-            {extraActions}
-
-            {canSaveOffline && (
-              <button
-                type="button"
-                className={`unified-ws-icon-btn ${activeSavedPack ? "is-ready" : ""} ${offlineSyncing ? "is-syncing" : ""}`}
-                disabled={offlineSyncing || !online}
-                aria-label={offlineTooltip}
-                title={offlineTooltip}
-                onClick={() => void handleSaveOffline()}
-              >
-                <svg
-                  viewBox="0 0 18 18"
-                  width="16"
-                  height="16"
-                  aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {activeSavedPack ? (
-                    <path d="M3.5 9.5 7 13l7.5-8" />
-                  ) : (
-                    <path d="M9 3v8.5m0 0-3-3m3 3 3-3M3.5 14.5h11" />
+          {showTabBar && (
+            <nav
+              className="unified-ws-topbar-tabs"
+              aria-label="Trip modules"
+            >
+              <div className="unified-ws-tabs" role="tablist">
+                {renderModuleTabs()}
+              </div>
+              {missingModules.length > 0 && (
+                <div className="unified-ws-add-wrap" ref={desktopAddMenuRef}>
+                  <button
+                    type="button"
+                    className={`unified-ws-add-btn ${addMenuOpen ? "is-open" : ""}`}
+                    aria-expanded={addMenuOpen}
+                    aria-haspopup="menu"
+                    disabled={Boolean(creatingModule) || !online}
+                    title={!online ? "Reconnect to add a tool" : "Add trip tool"}
+                    onClick={() => setAddMenuOpen((open) => !open)}
+                  >
+                    <span aria-hidden="true">+</span>
+                    <span className="unified-ws-add-label">
+                      {creatingModule
+                        ? `Adding ${
+                            MODULE_META.find((m) => m.key === creatingModule)
+                              ?.label ?? "tool"
+                          }...`
+                        : "Add"}
+                    </span>
+                  </button>
+                  {addMenuOpen && (
+                    <div
+                      className="unified-ws-add-menu"
+                      role="menu"
+                      aria-label="Add trip module"
+                    >
+                      {missingModules.map((mod) => (
+                        <button
+                          key={mod.key}
+                          type="button"
+                          role="menuitem"
+                          className="unified-ws-add-item"
+                          onClick={() => void handleAddModule(mod.key)}
+                        >
+                          <span>{mod.addLabel}</span>
+                        </button>
+                      ))}
+                    </div>
                   )}
-                </svg>
-              </button>
-            )}
+                </div>
+              )}
+            </nav>
+          )}
 
-            {canShare && (
-              <button
-                type="button"
-                className="unified-ws-share-btn"
-                aria-label="Share"
-                onMouseEnter={() => void loadUnifiedShareModal()}
-                onFocus={() => void loadUnifiedShareModal()}
-                onClick={() => {
-                  setShareMounted(true);
-                  setShareOpen(true);
-                }}
-              >
-                <svg
-                  viewBox="0 0 18 18"
-                  width="14"
-                  height="14"
-                  aria-hidden="true"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M11.5 3.5h3v3M8 10l6.5-6.5M14 10v4.5h-10v-10H8.5" />
-                </svg>
-                <span className="unified-ws-share-text">Share</span>
-              </button>
-            )}
+          <div className="unified-ws-topbar-right">
+            {isSample ? (
+              <>
+                <Link href="/" className="unified-ws-sample-home">
+                  Home
+                </Link>
+                <Link href="/login" className="unified-ws-sample-cta">
+                  Get Started
+                </Link>
+              </>
+            ) : (
+              <>
+                {extraActions}
 
-            {showOverflowAddMenu && (
-              <div className="unified-ws-add-wrap" ref={addMenuRef}>
-                <button
-                  type="button"
-                  className={`unified-ws-icon-btn ${addMenuOpen ? "is-open" : ""}`}
-                  aria-label="Add trip tool"
-                  aria-expanded={addMenuOpen}
-                  aria-haspopup="menu"
-                  disabled={Boolean(creatingModule) || !online}
-                  title={!online ? "Reconnect to add a tool" : "Add trip tool"}
-                  onClick={() => setAddMenuOpen((open) => !open)}
-                >
-                  <svg
-                    viewBox="0 0 18 18"
-                    width="16"
-                    height="16"
-                    aria-hidden="true"
-                    fill="currentColor"
+                {canSaveOffline && (
+                  <button
+                    type="button"
+                    className={`unified-ws-icon-btn ${activeSavedPack ? "is-ready" : ""} ${offlineSyncing ? "is-syncing" : ""}`}
+                    disabled={offlineSyncing || !online}
+                    aria-label={offlineTooltip}
+                    title={offlineTooltip}
+                    onClick={() => void handleSaveOffline()}
                   >
-                    <circle cx="4" cy="9" r="1.35" />
-                    <circle cx="9" cy="9" r="1.35" />
-                    <circle cx="14" cy="9" r="1.35" />
-                  </svg>
-                </button>
+                    <svg
+                      viewBox="0 0 18 18"
+                      width="16"
+                      height="16"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      {activeSavedPack ? (
+                        <path d="M3.5 9.5 7 13l7.5-8" />
+                      ) : (
+                        <path d="M9 3v8.5m0 0-3-3m3 3 3-3M3.5 14.5h11" />
+                      )}
+                    </svg>
+                  </button>
+                )}
 
-                {addMenuOpen && (
-                  <div
-                    className="unified-ws-add-menu"
-                    role="menu"
-                    aria-label="Add trip module"
+                {canShare && (
+                  <button
+                    type="button"
+                    className="unified-ws-share-btn"
+                    aria-label="Share"
+                    onMouseEnter={() => void loadUnifiedShareModal()}
+                    onFocus={() => void loadUnifiedShareModal()}
+                    onClick={() => {
+                      setShareMounted(true);
+                      setShareOpen(true);
+                    }}
                   >
-                    {missingModules.map((mod) => (
-                      <button
-                        key={mod.key}
-                        type="button"
-                        role="menuitem"
-                        className="unified-ws-add-item"
-                        onClick={() => void handleAddModule(mod.key)}
+                    <svg
+                      viewBox="0 0 18 18"
+                      width="14"
+                      height="14"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M11.5 3.5h3v3M8 10l6.5-6.5M14 10v4.5h-10v-10H8.5" />
+                    </svg>
+                    <span className="unified-ws-share-text">Share</span>
+                  </button>
+                )}
+
+                {showOverflowAddMenu && (
+                  <div className="unified-ws-add-wrap" ref={overflowAddMenuRef}>
+                    <button
+                      type="button"
+                      className={`unified-ws-icon-btn ${addMenuOpen ? "is-open" : ""}`}
+                      aria-label="Add trip tool"
+                      aria-expanded={addMenuOpen}
+                      aria-haspopup="menu"
+                      disabled={Boolean(creatingModule) || !online}
+                      title={!online ? "Reconnect to add a tool" : "Add trip tool"}
+                      onClick={() => setAddMenuOpen((open) => !open)}
+                    >
+                      <svg
+                        viewBox="0 0 18 18"
+                        width="16"
+                        height="16"
+                        aria-hidden="true"
+                        fill="currentColor"
                       >
-                        <span>{mod.addLabel}</span>
-                      </button>
-                    ))}
+                        <circle cx="4" cy="9" r="1.35" />
+                        <circle cx="9" cy="9" r="1.35" />
+                        <circle cx="14" cy="9" r="1.35" />
+                      </svg>
+                    </button>
+
+                    {addMenuOpen && (
+                      <div
+                        className="unified-ws-add-menu"
+                        role="menu"
+                        aria-label="Add trip module"
+                      >
+                        {missingModules.map((mod) => (
+                          <button
+                            key={mod.key}
+                            type="button"
+                            role="menuitem"
+                            className="unified-ws-add-item"
+                            onClick={() => void handleAddModule(mod.key)}
+                          >
+                            <span>{mod.addLabel}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
 
-            <WorkspaceMenu
-              displayName={profileDisplayName ?? ownerDisplayName}
-              username={profileUsername}
-              avatarUrl={profileAvatarUrl}
-              email={profileEmail}
-              quota={profileQuota}
-            />
+                <WorkspaceMenu
+                  displayName={profileDisplayName ?? ownerDisplayName}
+                  username={profileUsername}
+                  avatarUrl={profileAvatarUrl}
+                  email={profileEmail}
+                  quota={profileQuota}
+                />
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {(showTabBar || !hideTitleRow || offlineError || addError) && (
+      {(showTabBar ||
+        !hideTitleRow ||
+        (showMobileModeRow && Boolean(centerControls)) ||
+        offlineError ||
+        addError) && (
         <header
           className={`unified-ws-header ${hideTitleRow ? "is-title-hidden" : ""}`}
           aria-label="Trip workspace header"
         >
           {showTabBar && (
-            <nav className="unified-ws-tabbar" aria-label="Trip modules">
+            <nav
+              className="unified-ws-tabbar unified-ws-mobile-tabbar"
+              aria-label="Trip modules"
+            >
               <div className="unified-ws-tabs" role="tablist">
-                {linkedModules.map((mod) => {
-                  const isActive = mod.key === activeModule;
-                  const href = getHrefForModule(mod.key);
-                  if (isActive || !href) {
-                    return (
-                      <span
-                        key={mod.key}
-                        role="tab"
-                        aria-selected={isActive}
-                        className={`unified-ws-tab ${isActive ? "is-active" : ""}`}
-                      >
-                        {mod.label}
-                      </span>
-                    );
-                  }
-                  if (onNavigate) {
-                    return (
-                      <button
-                        key={mod.key}
-                        type="button"
-                        role="tab"
-                        aria-selected={false}
-                        className="unified-ws-tab"
-                        onClick={() => navigateWithGuard(mod.label, href)}
-                      >
-                        {mod.label}
-                      </button>
-                    );
-                  }
-                  return (
-                    <Link
-                      key={mod.key}
-                      href={href}
-                      role="tab"
-                      aria-selected={false}
-                      className="unified-ws-tab"
-                    >
-                      {mod.label}
-                    </Link>
-                  );
-                })}
+                {renderModuleTabs()}
               </div>
 
               {missingModules.length > 0 && (
-                <div className="unified-ws-add-wrap" ref={addMenuRef}>
+                <div className="unified-ws-add-wrap" ref={mobileAddMenuRef}>
                   <button
                     type="button"
                     className={`unified-ws-add-btn ${addMenuOpen ? "is-open" : ""}`}
@@ -722,6 +829,15 @@ export default function UnifiedWorkspaceHeader({
             </div>
           )}
 
+          {hideTitleRow && showMobileModeRow && centerControls && (
+            <div className="unified-ws-mobile-mode-strip">
+              {metaText && <p className="unified-ws-meta">{metaText}</p>}
+              <div className="unified-ws-meta-mode-controls">
+                {centerControls}
+              </div>
+            </div>
+          )}
+
           {(offlineError || addError) && (
             <p className="unified-ws-error" role="alert">
               {offlineError || addError}
@@ -730,7 +846,7 @@ export default function UnifiedWorkspaceHeader({
         </header>
       )}
 
-      {shareMounted && shareOpen && (
+      {!isSample && shareMounted && shareOpen && (
         <UnifiedShareModal
           title={title}
           links={links}

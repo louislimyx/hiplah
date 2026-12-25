@@ -5,12 +5,14 @@ import { useState } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import UnifiedWorkspaceHeader, {
   type WorkspaceLinks,
+  type WorkspaceShellMode,
 } from "@/components/UnifiedWorkspaceHeader";
 import { loadChapterBookView } from "@/lib/lazy-modals";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import type { Chapter } from "@/types/chapter";
 
 export default function ChapterPresentationWorkspace({
+  mode = "owner",
   chapterId,
   viewerChapter,
   totalPhotoCount,
@@ -22,34 +24,38 @@ export default function ChapterPresentationWorkspace({
   endDate,
   category,
   initialViewMode,
-  profileDisplayName,
-  profileUsername,
-  profileAvatarUrl,
-  profileEmail,
-  profileQuota,
+  eyebrow,
+  profileDisplayName = null,
+  profileUsername = null,
+  profileAvatarUrl = null,
+  profileEmail = null,
+  profileQuota = null,
 }: {
-  chapterId: string;
+  mode?: WorkspaceShellMode;
+  chapterId?: string;
   viewerChapter: Chapter;
   totalPhotoCount: number;
-  shareToken: string;
+  shareToken?: string;
   canShareLink: boolean;
-  links: WorkspaceLinks;
+  links?: WorkspaceLinks;
   country: string | null;
   startDate: string | null;
   endDate: string | null;
   category: string | null;
   initialViewMode: "gallery" | "book";
+  eyebrow?: string;
   creatorProfile?: {
     username: string;
     displayName: string | null;
     avatarUrl: string | null;
   } | null;
-  profileDisplayName: string | null;
-  profileUsername: string | null;
-  profileAvatarUrl: string | null;
-  profileEmail: string | null;
-  profileQuota: AccountQuotaUsage | null;
+  profileDisplayName?: string | null;
+  profileUsername?: string | null;
+  profileAvatarUrl?: string | null;
+  profileEmail?: string | null;
+  profileQuota?: AccountQuotaUsage | null;
 }) {
+  const isSample = mode === "sample";
   const [viewMode, setViewMode] = useState<"gallery" | "book">(initialViewMode);
 
   function handleViewModeChange(nextMode: "gallery" | "book") {
@@ -68,6 +74,7 @@ export default function ChapterPresentationWorkspace({
   return (
     <main className="plan-shell chapter-presentation-shell">
       <UnifiedWorkspaceHeader
+        mode={mode}
         activeModule="chapter"
         title={viewerChapter.title}
         country={country}
@@ -75,17 +82,17 @@ export default function ChapterPresentationWorkspace({
         endDate={endDate}
         category={category}
         links={links}
-        backHref="/dashboard"
-        backLabel="Home"
+        backHref={isSample ? "/demo" : "/dashboard"}
+        backLabel={isSample ? "Samples" : "Home"}
         ownerDisplayName={profileDisplayName}
         profileDisplayName={profileDisplayName}
         profileUsername={profileUsername}
         profileAvatarUrl={profileAvatarUrl}
         profileEmail={profileEmail}
         profileQuota={profileQuota}
-        purePhotoOverflow
-        hideTabs={viewMode === "book"}
-        hideTitleRow={viewMode === "book"}
+        purePhotoOverflow={!isSample}
+        hideTitleRow
+        showMobileModeRow={viewMode === "gallery"}
         centerControls={
           totalPhotoCount > 0 ? (
             <div
@@ -117,16 +124,18 @@ export default function ChapterPresentationWorkspace({
           ) : undefined
         }
         extraActions={
-          <Link
-            href={`/dashboard/chapters/${chapterId}?mode=edit`}
-            className="unified-ws-edit-btn"
-          >
-            Edit
-          </Link>
+          !isSample && chapterId ? (
+            <Link
+              href={`/dashboard/chapters/${chapterId}?mode=edit`}
+              className="unified-ws-edit-btn"
+            >
+              Edit
+            </Link>
+          ) : undefined
         }
       />
 
-      {totalPhotoCount === 0 ? (
+      {totalPhotoCount === 0 && !isSample && chapterId ? (
         <section className="chapter-presentation-empty">
           <p className="chapter-kicker">CHAPTER</p>
           <h2>No photos in this chapter yet</h2>
@@ -144,9 +153,11 @@ export default function ChapterPresentationWorkspace({
         <div className="chapter-presentation-stage">
           <ChapterViewer
             chapter={viewerChapter}
-            interactionsEnabled
-            isOwner
-            canDownload
+            eyebrow={eyebrow ?? (isSample ? "SAMPLE CHAPTER" : "CHAPTER")}
+            interactionsEnabled={!isSample}
+            isDemo={isSample}
+            isOwner={!isSample}
+            canDownload={!isSample}
             canShareLink={canShareLink}
             shareToken={shareToken}
             creatorProfile={null}

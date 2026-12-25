@@ -282,7 +282,7 @@ const subchapters: Chapter[] = [
     location: "Southbank & CBD",
     city: "Melbourne",
     category: "Trip",
-    tag: "Food",
+    tag: "Food & Cafe",
     eventDate: "2026-11-13",
     coverPhotoId: riverPhoto.id,
     photos: dayTwoPhotos,

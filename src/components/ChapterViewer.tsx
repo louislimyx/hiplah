@@ -246,10 +246,47 @@ export default function ChapterViewer({
   const [itineraryOpen, setItineraryOpen] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
+  const subchapterNavRef = useRef<HTMLElement>(null);
+  const [subchapterScroll, setSubchapterScroll] = useState({
+    canLeft: false,
+    canRight: false,
+  });
   const initialFilmstripScroll = useRef(true);
   const visitorIdRef = useRef("");
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
+
+  const updateSubchapterScroll = useCallback(() => {
+    const el = subchapterNavRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setSubchapterScroll({
+      canLeft: el.scrollLeft > 4,
+      canRight: maxScroll > 4 && el.scrollLeft < maxScroll - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    updateSubchapterScroll();
+    const el = subchapterNavRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => updateSubchapterScroll());
+    ro.observe(el);
+    window.addEventListener("resize", updateSubchapterScroll);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateSubchapterScroll);
+    };
+  }, [availableSubchapters.length, viewMode, updateSubchapterScroll]);
+
+  function scrollSubchaptersBy(direction: -1 | 1) {
+    const el = subchapterNavRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction * Math.max(220, Math.round(el.clientWidth * 0.6)),
+      behavior: "smooth",
+    });
+  }
 
   const activeChapter =
     availableSubchapters.find((subchapter) => subchapter.id === activeChapterId) ??
@@ -771,15 +808,8 @@ export default function ChapterViewer({
   }
 
   const showInlineShare =
-    !embeddedInOwnerShell && canShareLink && Boolean(shareToken || isDemo);
+    (!embeddedInOwnerShell || isDemo) && canShareLink && Boolean(shareToken || isDemo);
   const ShellTag = embeddedInOwnerShell ? "div" : "main";
-  const hasEmbeddedSubtitle =
-    Boolean(activeChapter.subtitle?.trim()) &&
-    activeChapter.subtitle.trim() !== "A quiet collection of moments.";
-  const showEmbeddedIntro =
-    activeChapter.id !== chapter.id ||
-    hasEmbeddedSubtitle ||
-    Boolean(chapter.parent);
 
   return (
     <ShellTag
@@ -977,31 +1007,60 @@ export default function ChapterViewer({
       ) : (
         <>
       {availableSubchapters.length > 0 && (
-        <nav className="subchapter-switcher" aria-label="Chapter sections">
-          {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
+        <div
+          className={`subchapter-switcher-wrap ${subchapterScroll.canLeft ? "is-fade-left" : ""} ${subchapterScroll.canRight ? "is-fade-right" : ""}`}
+        >
+          {subchapterScroll.canLeft && (
             <button
               type="button"
-              className={activeChapterId === chapter.id ? "subchapter-tab-active" : ""}
-              onClick={() => selectChapter(chapter.id)}
-              aria-current={activeChapterId === chapter.id ? "page" : undefined}
+              className="subchapter-scroll-btn subchapter-scroll-btn-left"
+              aria-label="Scroll sections left"
+              onClick={() => scrollSubchaptersBy(-1)}
             >
-              Overview
+              ‹
             </button>
-          ) : null}
-          {availableSubchapters.map((subchapter) => (
+          )}
+          <nav
+            ref={subchapterNavRef}
+            className="subchapter-switcher"
+            aria-label="Chapter sections"
+            onScroll={updateSubchapterScroll}
+          >
+            {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
+              <button
+                type="button"
+                className={activeChapterId === chapter.id ? "subchapter-tab-active" : ""}
+                onClick={() => selectChapter(chapter.id)}
+                aria-current={activeChapterId === chapter.id ? "page" : undefined}
+              >
+                Overview
+              </button>
+            ) : null}
+            {availableSubchapters.map((subchapter) => (
+              <button
+                type="button"
+                className={activeChapterId === subchapter.id ? "subchapter-tab-active" : ""}
+                key={subchapter.id}
+                onClick={() => selectChapter(subchapter.id)}
+                disabled={subchapter.photos.length === 0}
+                aria-current={activeChapterId === subchapter.id ? "page" : undefined}
+              >
+                <span>{subchapter.title}</span>
+                {subchapter.city && <small>{subchapter.city}</small>}
+              </button>
+            ))}
+          </nav>
+          {subchapterScroll.canRight && (
             <button
               type="button"
-              className={activeChapterId === subchapter.id ? "subchapter-tab-active" : ""}
-              key={subchapter.id}
-              onClick={() => selectChapter(subchapter.id)}
-              disabled={subchapter.photos.length === 0}
-              aria-current={activeChapterId === subchapter.id ? "page" : undefined}
+              className="subchapter-scroll-btn subchapter-scroll-btn-right"
+              aria-label="Scroll sections right"
+              onClick={() => scrollSubchaptersBy(1)}
             >
-              <span>{subchapter.title}</span>
-              {subchapter.city && <small>{subchapter.city}</small>}
+              ›
             </button>
-          ))}
-        </nav>
+          )}
+        </div>
       )}
       <section
         className={`viewer-main ${activePhoto.orientation === "portrait" ? "viewer-main-portrait" : ""}`}
@@ -1071,46 +1130,31 @@ export default function ChapterViewer({
               </div>
             </div>
 
-            {(!embeddedInOwnerShell || showEmbeddedIntro) && (
-              <>
-                <div className="portrait-divider" />
+            <div className="portrait-divider" />
 
-                <div className="portrait-chapter-copy">
-                  {!embeddedInOwnerShell && (
-                    <>
-                      <div className="chapter-kicker-row">
-                        <p className="chapter-kicker">{eyebrow}</p>
-                        {activeChapter.tag && (
-                          <span className="subchapter-tag-pill">{activeChapter.tag}</span>
-                        )}
-                      </div>
-                      <h2>{activeChapter.title}</h2>
-                      {activeChapter.id !== chapter.id && (
-                        <p className="portrait-parent-context">{chapter.title}</p>
-                      )}
-                    </>
-                  )}
-                  {embeddedInOwnerShell && activeChapter.id !== chapter.id && (
-                    <h2>{activeChapter.title}</h2>
-                  )}
-                  {chapter.parent && (
-                    <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
-                      Back to {chapter.parent.title}
-                    </a>
-                  )}
-                  {(!embeddedInOwnerShell || hasEmbeddedSubtitle) && (
-                    <p>{activeChapter.subtitle}</p>
-                  )}
-                  {!embeddedInOwnerShell && (
-                    <div className="chapter-meta">
-                      <span>{activeChapter.dateRange}</span>
-                      {activeChapter.city && <span>{activeChapter.city}</span>}
-                      {activeChapter.category && <span>{activeChapter.category}</span>}
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
+            <div className="portrait-chapter-copy">
+              <div className="chapter-kicker-row">
+                <p className="chapter-kicker">{eyebrow}</p>
+                {activeChapter.tag && (
+                  <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+                )}
+              </div>
+              <h2>{activeChapter.title}</h2>
+              {activeChapter.id !== chapter.id && (
+                <p className="portrait-parent-context">{chapter.title}</p>
+              )}
+              {chapter.parent && (
+                <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
+                  Back to {chapter.parent.title}
+                </a>
+              )}
+              <p>{activeChapter.subtitle}</p>
+              <div className="chapter-meta">
+                <span>{activeChapter.dateRange}</span>
+                {activeChapter.city && <span>{activeChapter.city}</span>}
+                {activeChapter.category && <span>{activeChapter.category}</span>}
+              </div>
+            </div>
 
             <div className="portrait-interactions">
               <div className="reactions-block">
@@ -1256,49 +1300,41 @@ export default function ChapterViewer({
         Magic link copied
       </div>
 
-      {(!embeddedInOwnerShell || showEmbeddedIntro) && (
-        <section
-          className={`chapter-intro ${embeddedInOwnerShell ? "chapter-intro-embedded" : ""}`}
-          aria-labelledby={embeddedInOwnerShell ? undefined : "chapter-title"}
-        >
-          {!embeddedInOwnerShell && (
-            <div>
-              <div className="chapter-kicker-row">
-                <p className="chapter-kicker">{eyebrow}</p>
-                {activeChapter.id === chapter.id && activeChapter.tag && (
-                  <span className="subchapter-tag-pill">{activeChapter.tag}</span>
-                )}
-              </div>
-              <h1 id="chapter-title">{chapter.title}</h1>
-            </div>
-          )}
-          <div className="chapter-summary">
-            {activeChapter.id !== chapter.id && (
-              <div className="active-subchapter-heading">
-                <h2 className="active-subchapter-title">{activeChapter.title}</h2>
-                {activeChapter.tag && (
-                  <span className="subchapter-tag-pill">{activeChapter.tag}</span>
-                )}
-              </div>
-            )}
-            {(!embeddedInOwnerShell || hasEmbeddedSubtitle) && (
-              <p>{activeChapter.subtitle}</p>
-            )}
-            {!embeddedInOwnerShell && (
-              <div className="chapter-meta">
-                <span>{activeChapter.dateRange}</span>
-                {activeChapter.city && <span>{activeChapter.city}</span>}
-                {activeChapter.category && <span>{activeChapter.category}</span>}
-              </div>
-            )}
-            {chapter.parent && (
-              <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
-                Part of {chapter.parent.title} ↗
-              </a>
+      <section
+        className="chapter-intro"
+        aria-labelledby="chapter-title"
+      >
+        <div>
+          <div className="chapter-kicker-row">
+            <p className="chapter-kicker">{eyebrow}</p>
+            {activeChapter.id === chapter.id && activeChapter.tag && (
+              <span className="subchapter-tag-pill">{activeChapter.tag}</span>
             )}
           </div>
-        </section>
-      )}
+          <h1 id="chapter-title">{chapter.title}</h1>
+        </div>
+        <div className="chapter-summary">
+          {activeChapter.id !== chapter.id && (
+            <div className="active-subchapter-heading">
+              <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+              {activeChapter.tag && (
+                <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+              )}
+            </div>
+          )}
+          <p>{activeChapter.subtitle}</p>
+          <div className="chapter-meta">
+            <span>{activeChapter.dateRange}</span>
+            {activeChapter.city && <span>{activeChapter.city}</span>}
+            {activeChapter.category && <span>{activeChapter.category}</span>}
+          </div>
+          {chapter.parent && (
+            <a className="parent-chapter-link" href={`/c/${chapter.parent.shareToken}`}>
+              Part of {chapter.parent.title} ↗
+            </a>
+          )}
+        </div>
+      </section>
 
       <aside className="notes-sidebar" aria-label="Guest notes and heart reaction">
           <div className="reactions-block">

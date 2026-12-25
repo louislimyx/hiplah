@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import DemoPreviewBar from "@/components/DemoPreviewBar";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { DEMO_FINANCE_DETAIL, DEMO_FX_RATES } from "@/lib/demoSamples";
 import {
   calculateEqualSplits,
@@ -118,62 +118,82 @@ export default function DemoFinanceClient() {
   const trackerCurrency = DEMO_FINANCE_DETAIL.tracker.base_currency;
 
   return (
-    <div className="demo-suite-page">
-      <DemoPreviewBar active="finance" />
-      <main className="plan-shell finance-shell demo-suite-shell">
-        {showFx && (
-          <section
-            className="finance-converter-section finance-converter-top"
-            aria-label="Quick currency converter"
-          >
-            <div className="finance-converter-top-head">
-              <div className="finance-converter-top-title">
-                <span className="plan-kicker">QUICK FX · SAMPLE RATES</span>
-                <strong>Currency Converter</strong>
-              </div>
-              <span className="finance-converter-base-note">
-                Base currency: {baseCurrency}
-              </span>
-            </div>
-            <QuickCurrencyConverter
-              baseCurrency={baseCurrency}
-              initialForeignCurrency="AUD"
-              demoRates={DEMO_FX_RATES}
-              onBaseCurrencyChange={setBaseCurrency}
-              compact
-            />
-          </section>
-        )}
+    <main className="plan-shell finance-shell">
+      <UnifiedWorkspaceHeader
+        mode="sample"
+        activeModule="finance"
+        title={DEMO_FINANCE_DETAIL.tracker.title}
+        country="Australia"
+        startDate="2026-11-12"
+        endDate="2026-11-14"
+        category="Trip"
+        defaultBaseCurrency={trackerCurrency}
+      />
 
-        <header className="demo-pillar-head">
-          <div>
-            <p className="plan-kicker">HIPLAH FINANCE · EXPENSE TRACKER</p>
-            <h1>{DEMO_FINANCE_DETAIL.tracker.title}</h1>
-            <p className="demo-pillar-meta">
-              {members.map((m) => m.name).join(" · ")} · Base currency{" "}
-              {trackerCurrency} · Total{" "}
-              {formatMinorAmount(calc.totalSpentMinor, trackerCurrency)}
-            </p>
-          </div>
-          <div className="demo-pillar-head-actions">
+      {showFx && (
+        <section
+          className="finance-converter-section finance-converter-top"
+          aria-label="Quick currency converter"
+        >
+          <div className="finance-converter-top-head">
+            <div className="finance-converter-top-title">
+              <span className="plan-kicker">QUICK FX · SAMPLE RATES</span>
+              <strong>Currency Converter</strong>
+            </div>
             <button
               type="button"
-              className="plan-secondary-button"
+              className="finance-text-btn"
+              onClick={() => setShowFx(false)}
+            >
+              Hide
+            </button>
+          </div>
+          <QuickCurrencyConverter
+            baseCurrency={baseCurrency}
+            initialForeignCurrency="AUD"
+            demoRates={DEMO_FX_RATES}
+            onBaseCurrencyChange={setBaseCurrency}
+            compact
+          />
+        </section>
+      )}
+
+      <div className="plan-option-c finance-workspace">
+        <section className="finance-subbar">
+          <div className="finance-hero-pills">
+            <span className="finance-meta-pill">Base: {trackerCurrency}</span>
+            <span className="finance-meta-pill">
+              {members.length} {members.length === 1 ? "member" : "members"}
+            </span>
+            <span className="finance-meta-pill">
+              Total {formatMinorAmount(calc.totalSpentMinor, trackerCurrency)}
+            </span>
+          </div>
+
+          <div className="finance-hero-actions">
+            <button
+              type="button"
+              className={`finance-secondary-btn ${showFx ? "is-active" : ""}`}
+              aria-expanded={showFx}
               onClick={() => setShowFx((v) => !v)}
             >
-              {showFx ? "Hide FX" : "Show FX"}
+              FX
             </button>
             <button
               type="button"
-              className="plan-primary-button"
+              className="finance-primary-btn"
               onClick={handleAddSampleExpense}
             >
-              + Add Sample Expense
+              + Add Expense
             </button>
           </div>
-        </header>
+        </section>
 
-        <div className="demo-finance-tabs" role="tablist" aria-label="Expense tracker views">
+        <div
+          className="finance-tab-bar"
+          role="tablist"
+          aria-label="Expense tracker views"
+        >
           {(
             [
               ["expenses", `Expenses (${entries.length})`],
@@ -186,7 +206,7 @@ export default function DemoFinanceClient() {
               type="button"
               role="tab"
               aria-selected={activeTab === key}
-              className={`demo-finance-tab ${activeTab === key ? "is-active" : ""}`}
+              className={`finance-tab-btn ${activeTab === key ? "is-active" : ""}`}
               onClick={() => setActiveTab(key)}
             >
               {label}
@@ -293,7 +313,7 @@ export default function DemoFinanceClient() {
             )}
           </div>
         )}
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
