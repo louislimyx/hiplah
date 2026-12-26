@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import { getOwnedVault, isUuid } from "@/lib/vault";
@@ -44,7 +45,7 @@ export async function PATCH(_request: Request, context: Context) {
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/[attachmentId]", error, "Request failed. Please try again.", 500);
   }
   if (!updated) {
     return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
@@ -92,7 +93,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("owner_id", user.id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/[attachmentId]", error, "Request failed. Please try again.", 500);
   }
 
   await deleteVaultR2ObjectsInBatches([existing.r2_key]);

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import {
   calculateEqualSplits,
@@ -246,10 +247,7 @@ export async function POST(request: Request, context: Context) {
         { status: 409 },
       );
     }
-    return NextResponse.json(
-      { error: entryError?.message ?? "Unable to log expense." },
-      { status: 400 },
-    );
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/push-finance", entryError, "Unable to log expense.", 400);
   }
 
   const { error: splitsError } = await supabase
@@ -270,7 +268,7 @@ export async function POST(request: Request, context: Context) {
       .delete()
       .eq("id", createdEntry.id)
       .eq("tracker_id", tracker.id);
-    return NextResponse.json({ error: splitsError.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/push-finance", splitsError, "Request failed. Please try again.", 400);
   }
 
   const bookingUpdates: {

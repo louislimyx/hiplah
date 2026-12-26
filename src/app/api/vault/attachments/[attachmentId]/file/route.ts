@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { connection } from "next/server";
 import { NextResponse } from "next/server";
 import { getVaultObjectStream } from "@/lib/r2";
@@ -34,7 +35,7 @@ export async function GET(request: Request, context: Context) {
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/attachments/[attachmentId]/file", error, "Request failed. Please try again.", 500);
   }
   if (!attachment) {
     return NextResponse.json({ error: "Attachment not found." }, { status: 404 });

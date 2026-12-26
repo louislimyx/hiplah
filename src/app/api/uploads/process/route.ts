@@ -17,6 +17,8 @@ import {
 import { deleteR2Objects, generateMediaUrl, r2 } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 
+const SHARP_INPUT_LIMIT_OPTIONS = { limitInputPixels: 100_000_000 };
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -128,7 +130,7 @@ export async function POST(request: Request) {
     });
     const safeExif = readSafeExif(exif);
 
-    const normalized = await sharp(originalBuffer)
+    const normalized = await sharp(originalBuffer, SHARP_INPUT_LIMIT_OPTIONS)
       .rotate()
       .toBuffer({ resolveWithObject: true });
     const exactWidth = normalized.info.width;
@@ -141,11 +143,11 @@ export async function POST(request: Request) {
     derivativeKeys = [thumbKey, displayKey];
 
     const [thumb, display] = await Promise.all([
-      sharp(normalized.data)
+      sharp(normalized.data, SHARP_INPUT_LIMIT_OPTIONS)
         .resize({ width: 400, withoutEnlargement: true })
         .webp({ quality: 80 })
         .toBuffer(),
-      sharp(normalized.data)
+      sharp(normalized.data, SHARP_INPUT_LIMIT_OPTIONS)
         .resize({ width: 2560, withoutEnlargement: true })
         .webp({ quality: 84 })
         .toBuffer(),

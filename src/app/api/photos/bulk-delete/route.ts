@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { isUuid } from "@/lib/plans";
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (chapterError) {
-    return Response.json({ error: chapterError.message }, { status: 500 });
+    return apiErrorResponse("api/photos/bulk-delete", chapterError, "Request failed. Please try again.", 500);
   }
   if (!chapter) {
     return Response.json(
@@ -104,7 +105,7 @@ export async function POST(request: Request) {
     );
 
   if (photoQueryError) {
-    return Response.json({ error: photoQueryError.message }, { status: 500 });
+    return apiErrorResponse("api/photos/bulk-delete", photoQueryError, "Request failed. Please try again.", 500);
   }
 
   if (verifiedPhotos.length === 0) {
@@ -135,7 +136,7 @@ export async function POST(request: Request) {
     .in("id", verifiedIds);
 
   if (deleteError) {
-    return Response.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/photos/bulk-delete", deleteError, "Request failed. Please try again.", 500);
   }
 
   let newCoverPhotoId: string | null = null;

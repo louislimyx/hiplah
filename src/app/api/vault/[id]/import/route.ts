@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { MAX_VAULT_BOOKINGS_PER_VAULT } from "@/lib/quotas";
 import { MAX_VAULT_IMPORT_ROWS } from "@/lib/vaultImport";
@@ -53,7 +54,7 @@ export async function POST(request: Request, context: Context) {
     .eq("vault_id", vault.id);
 
   if (countError) {
-    return NextResponse.json({ error: countError.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/import", countError, "Request failed. Please try again.", 500);
   }
 
   const remainingSlots = MAX_VAULT_BOOKINGS_PER_VAULT - (existingCount ?? 0);
@@ -85,7 +86,7 @@ export async function POST(request: Request, context: Context) {
     .select(VAULT_BOOKING_SELECT);
 
   if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]/import", insertError, "Request failed. Please try again.", 400);
   }
 
   await supabase

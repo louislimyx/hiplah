@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRIES } from "@/lib/taxonomy";
 
@@ -37,7 +38,7 @@ export async function PATCH(request: Request) {
     .select("favorite_countries")
     .maybeSingle();
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/profile/favorite-countries", error, "Request failed. Please try again.", 500);
   }
   if (!profile) {
     return Response.json({ error: "Profile not found." }, { status: 404 });

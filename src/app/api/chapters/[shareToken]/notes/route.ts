@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   apiError,
   getAccessibleChapter,
@@ -86,7 +87,14 @@ export async function POST(
     })
     .select("id, photo_id, author_name, body, created_at, updated_at")
     .single();
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/notes",
+      error,
+      "Unable to save note.",
+      500,
+    );
+  }
 
   if (guestToken) {
     cookieStore.set(GUEST_TOKEN_COOKIE, guestToken, GUEST_TOKEN_COOKIE_OPTIONS);

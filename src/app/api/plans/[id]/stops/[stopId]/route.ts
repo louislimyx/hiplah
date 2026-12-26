@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   getOwnedPlan,
   isUuid,
@@ -94,7 +95,7 @@ export async function PATCH(request: Request, context: Context) {
     .eq("plan_id", owned.plan.id)
     .select(STOP_SELECT)
     .maybeSingle();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/stops/[stopId]", error, "Request failed. Please try again.", 500);
   if (!stop) {
     return Response.json({ error: "Plan stop not found." }, { status: 404 });
   }
@@ -115,7 +116,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("plan_id", owned.plan.id)
     .select("id")
     .maybeSingle();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/stops/[stopId]", error, "Request failed. Please try again.", 500);
   if (!stop) {
     return Response.json({ error: "Plan stop not found." }, { status: 404 });
   }

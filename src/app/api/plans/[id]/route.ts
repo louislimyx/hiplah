@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import {
@@ -20,7 +21,7 @@ export async function GET(_request: Request, context: Context) {
 
   const contents = await getPlanContents(owned.supabase, [owned.plan.id]);
   if (contents.error) {
-    return Response.json({ error: contents.error.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]", contents.error, "Unable to load plan.", 500);
   }
   const linkedChapterId = owned.plan.chapter_id;
   const linkedSubchapterIds = contents.days
@@ -85,7 +86,7 @@ export async function GET(_request: Request, context: Context) {
     subchapterError ??
     photoError;
   if (loadError) {
-    return Response.json({ error: loadError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]", loadError, "Request failed. Please try again.", 500);
   }
   const { data: linkedPlans, error: linkedPlanError } = await owned.supabase
     .from("trip_plans")
@@ -93,7 +94,7 @@ export async function GET(_request: Request, context: Context) {
     .eq("owner_id", owned.user.id)
     .not("chapter_id", "is", null);
   if (linkedPlanError) {
-    return Response.json({ error: linkedPlanError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]", linkedPlanError, "Request failed. Please try again.", 500);
   }
   const serviceSupabase = createServiceClient();
   const [
@@ -132,7 +133,7 @@ export async function GET(_request: Request, context: Context) {
           .limit(1),
   ]);
   if (companionError) {
-    return Response.json({ error: companionError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]", companionError, "Request failed. Please try again.", 500);
   }
   const linkedFinanceRow = financeError
     ? null
@@ -276,7 +277,7 @@ export async function PATCH(request: Request, context: Context) {
     .eq("owner_id", owned.user.id)
     .select(PLAN_SELECT)
     .single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]", error, "Request failed. Please try again.", 500);
   return Response.json({ plan });
 }
 
@@ -290,6 +291,6 @@ export async function DELETE(_request: Request, context: Context) {
     .delete()
     .eq("id", owned.plan.id)
     .eq("owner_id", owned.user.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]", error, "Request failed. Please try again.", 500);
   return Response.json({ deleted: true });
 }

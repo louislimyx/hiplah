@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import { isUuid } from "@/lib/vault";
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
     .in("id", vaultIds);
 
   if (loadError) {
-    return NextResponse.json({ error: loadError.message }, { status: 500 });
+    return apiErrorResponse("api/vault/bulk-delete", loadError, "Request failed. Please try again.", 500);
   }
 
   const ownedIds = (ownedVaults ?? []).map((v) => v.id);
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
     .in("id", ownedIds);
 
   if (deleteError) {
-    return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/vault/bulk-delete", deleteError, "Request failed. Please try again.", 500);
   }
 
   if (r2Keys.length > 0) {

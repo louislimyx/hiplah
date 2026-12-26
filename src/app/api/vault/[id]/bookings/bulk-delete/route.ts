@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import { getOwnedVault, isUuid } from "@/lib/vault";
@@ -59,7 +60,7 @@ export async function POST(request: Request, context: Context) {
     .select("id");
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings/bulk-delete", error, "Request failed. Please try again.", 500);
   }
 
   if (r2Keys.length > 0) {

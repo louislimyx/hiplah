@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { isUuid, readJson } from "@/lib/plans";
 import { getOwnedTracker, loadTrackerDetail } from "@/lib/finance";
 import { validateEntryInput } from "@/lib/financeEntries";
@@ -20,7 +21,7 @@ export async function PATCH(request: Request, context: Context) {
     .eq("tracker_id", auth.tracker.id)
     .maybeSingle();
   if (lookupError) {
-    return Response.json({ error: lookupError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", lookupError, "Request failed. Please try again.", 500);
   }
   if (!existingEntry) {
     return Response.json({ error: "Expense entry not found." }, { status: 404 });
@@ -68,7 +69,7 @@ export async function PATCH(request: Request, context: Context) {
     .eq("tracker_id", auth.tracker.id);
 
   if (updateError) {
-    return Response.json({ error: updateError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", updateError, "Request failed. Please try again.", 500);
   }
 
   const { error: deleteSplitsError } = await auth.supabase
@@ -76,7 +77,7 @@ export async function PATCH(request: Request, context: Context) {
     .delete()
     .eq("entry_id", entryId);
   if (deleteSplitsError) {
-    return Response.json({ error: deleteSplitsError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", deleteSplitsError, "Request failed. Please try again.", 500);
   }
 
   const { error: insertSplitsError } = await auth.supabase
@@ -91,7 +92,7 @@ export async function PATCH(request: Request, context: Context) {
       })),
     );
   if (insertSplitsError) {
-    return Response.json({ error: insertSplitsError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", insertSplitsError, "Request failed. Please try again.", 500);
   }
 
   await auth.supabase
@@ -114,15 +115,7 @@ export async function PATCH(request: Request, context: Context) {
       total_spent_minor: detail.total_spent_minor,
     });
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Entry updated, but unable to recompute balances.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", error, "Entry updated, but unable to recompute balances.", 500);
   }
 }
 
@@ -142,7 +135,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("tracker_id", auth.tracker.id);
 
   if (deleteError) {
-    return Response.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", deleteError, "Request failed. Please try again.", 500);
   }
 
   await auth.supabase
@@ -165,14 +158,6 @@ export async function DELETE(_request: Request, context: Context) {
       total_spent_minor: detail.total_spent_minor,
     });
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Entry deleted, but unable to recompute balances.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/entries/[entryId]", error, "Entry deleted, but unable to recompute balances.", 500);
   }
 }

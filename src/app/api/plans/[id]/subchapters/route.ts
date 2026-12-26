@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { getOwnedPlan, isUuid, readJson } from "@/lib/plans";
 import { getRegionForCountry } from "@/lib/taxonomy";
 import { MAX_SUBCHAPTERS_PER_CHAPTER } from "@/lib/quotas";
@@ -47,13 +48,13 @@ export async function POST(request: Request, context: Context) {
       .eq("owner_id", owned.user.id),
   ]);
   if (parentError) {
-    return Response.json({ error: parentError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/subchapters", parentError, "Request failed. Please try again.", 500);
   }
   if (daysError) {
-    return Response.json({ error: daysError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/subchapters", daysError, "Request failed. Please try again.", 500);
   }
   if (countError) {
-    return Response.json({ error: countError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/subchapters", countError, "Request failed. Please try again.", 500);
   }
   if (!parent || parent.parent_chapter_id) {
     return Response.json(
@@ -140,7 +141,7 @@ export async function POST(request: Request, context: Context) {
     .from("chapters")
     .insert(insertedRows)
     .select(CHAPTER_SELECT);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/subchapters", error, "Request failed. Please try again.", 500);
 
   for (const [index, day] of unlinkedDays.entries()) {
     const subchapter = subchapters?.[index];
@@ -175,7 +176,7 @@ export async function POST(request: Request, context: Context) {
           (subchapters ?? []).map((chapter) => chapter.id),
         )
         .eq("owner_id", owned.user.id);
-      return Response.json({ error: linkError.message }, { status: 500 });
+      return apiErrorResponse("api/plans/[id]/subchapters", linkError, "Request failed. Please try again.", 500);
     }
   }
 

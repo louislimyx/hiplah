@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { MAX_VAULT_BOOKINGS_PER_VAULT } from "@/lib/quotas";
 import {
@@ -30,7 +31,7 @@ export async function POST(request: Request, context: Context) {
     .eq("vault_id", vault.id);
 
   if (countError) {
-    return NextResponse.json({ error: countError.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings", countError, "Request failed. Please try again.", 500);
   }
   if ((count ?? 0) >= MAX_VAULT_BOOKINGS_PER_VAULT) {
     return NextResponse.json(
@@ -64,7 +65,7 @@ export async function POST(request: Request, context: Context) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]/bookings", error, "Request failed. Please try again.", 400);
   }
 
   await supabase

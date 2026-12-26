@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { apiError, getAccessibleChapter, getReactionCounts } from "@/lib/chapter-interactions";
 import {
   GUEST_TOKEN_COOKIE,
@@ -21,7 +22,14 @@ export async function GET(
     .in("chapter_id", chapterIds)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
-  if (photoError) return apiError(photoError.message, 500);
+  if (photoError) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/interactions",
+      photoError,
+      "Unable to load interactions.",
+      500,
+    );
+  }
 
   const photoIds = (photos ?? []).map((photo) => photo.id);
   if (photoIds.length === 0) {
@@ -36,7 +44,14 @@ export async function GET(
       p_guest_token_hash: guestToken ? hashGuestToken(guestToken) : null,
     }),
   ]);
-  if (notesResult.error) return apiError(notesResult.error.message, 500);
+  if (notesResult.error) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/interactions",
+      notesResult.error,
+      "Unable to load interactions.",
+      500,
+    );
+  }
 
   const notes = Object.fromEntries(
     photoIds.map((photoId) => [

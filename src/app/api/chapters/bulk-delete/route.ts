@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { isUuid } from "@/lib/plans";
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
     .in("id", uniqueChapterIds);
 
   if (targetError) {
-    return Response.json({ error: targetError.message }, { status: 500 });
+    return apiErrorResponse("api/chapters/bulk-delete", targetError, "Request failed. Please try again.", 500);
   }
 
   const verifiedTargets = ownedTargets ?? [];
@@ -100,7 +101,7 @@ export async function POST(request: Request) {
       .in("parent_chapter_id", topLevelIds);
 
     if (childError) {
-      return Response.json({ error: childError.message }, { status: 500 });
+      return apiErrorResponse("api/chapters/bulk-delete", childError, "Request failed. Please try again.", 500);
     }
     nestedChildIds = (nestedChildren ?? []).map((item) => item.id);
   }
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
   );
 
   if (photoError) {
-    return Response.json({ error: photoError.message }, { status: 500 });
+    return apiErrorResponse("api/chapters/bulk-delete", photoError, "Request failed. Please try again.", 500);
   }
 
   const freedBytes = photos.reduce(
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
     .in("id", verifiedTargetIds);
 
   if (deleteError) {
-    return Response.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/chapters/bulk-delete", deleteError, "Request failed. Please try again.", 500);
   }
 
   await deleteR2ObjectsInBatches(r2Keys);

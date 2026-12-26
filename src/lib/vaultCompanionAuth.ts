@@ -12,6 +12,7 @@ import {
   recordCompanionFailure,
   verifyCompanionPin,
 } from "@/lib/planCompanionAuth";
+import { getClientIp } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/service";
 import { sanitizeVaultDetailsJson } from "@/lib/vault";
 import type { VaultBooking, VaultCompanionDetail } from "@/lib/vault-types";
@@ -47,12 +48,7 @@ export function vaultCompanionCookieName(vaultId: string) {
 }
 
 export function vaultThrottleKey(request: Request, vaultToken: string) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  return `vault_companion_pin:${ip}:${vaultToken}`;
+  return `vault_companion_pin:${getClientIp(request)}:${vaultToken}`;
 }
 
 function vaultSignature(payload: string, auth: VaultCompanionAuth) {

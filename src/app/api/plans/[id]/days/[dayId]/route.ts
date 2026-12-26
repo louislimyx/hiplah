@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { isValidDateString } from "@/lib/dates";
 import {
   DAY_SELECT,
@@ -110,7 +111,7 @@ export async function PATCH(request: Request, context: Context) {
         .eq("parent_chapter_id", owned.plan.chapter_id)
         .eq("owner_id", owned.user.id)
         .maybeSingle();
-      if (error) return Response.json({ error: error.message }, { status: 500 });
+      if (error) return apiErrorResponse("api/plans/[id]/days/[dayId]", error, "Request failed. Please try again.", 500);
       if (!subchapter) {
         return Response.json(
           { error: "You cannot link that subchapter." },
@@ -128,7 +129,7 @@ export async function PATCH(request: Request, context: Context) {
     .eq("plan_id", owned.plan.id)
     .select(DAY_SELECT)
     .single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/days/[dayId]", error, "Request failed. Please try again.", 500);
   return Response.json({ day });
 }
 
@@ -144,14 +145,14 @@ export async function DELETE(_request: Request, context: Context) {
     .delete()
     .eq("id", found.day.id)
     .eq("plan_id", owned.plan.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/days/[dayId]", error, "Request failed. Please try again.", 500);
 
   const { data: days, error: dayError } = await owned.supabase
     .from("trip_plan_days")
     .select("id")
     .eq("plan_id", owned.plan.id)
     .order("sort_order", { ascending: true });
-  if (dayError) return Response.json({ error: dayError.message }, { status: 500 });
+  if (dayError) return apiErrorResponse("api/plans/[id]/days/[dayId]", dayError, "Request failed. Please try again.", 500);
   for (const [index, day] of (days ?? []).entries()) {
     const { error: updateError } = await owned.supabase
       .from("trip_plan_days")
@@ -163,7 +164,7 @@ export async function DELETE(_request: Request, context: Context) {
       .eq("id", day.id)
       .eq("plan_id", owned.plan.id);
     if (updateError) {
-      return Response.json({ error: updateError.message }, { status: 500 });
+      return apiErrorResponse("api/plans/[id]/days/[dayId]", updateError, "Request failed. Please try again.", 500);
     }
   }
   return Response.json({ deleted: true });

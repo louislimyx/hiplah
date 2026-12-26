@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { normalizeCreationDateRange } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -71,7 +72,7 @@ export async function POST(request: Request) {
         .select("id", { count: "exact", head: true })
         .eq("parent_chapter_id", parentChapterId),
     ]);
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/dashboard/chapters", error, "Request failed. Please try again.", 500);
     if (!parent) return Response.json({ error: "Parent chapter not found." }, { status: 403 });
     if (parent.parent_chapter_id) {
       return Response.json(
@@ -84,17 +85,14 @@ export async function POST(request: Request) {
     inheritedAllowDownloads = parent.allow_downloads;
     inheritedCountry = parent.country;
     if (countError) {
-      return Response.json({ error: countError.message }, { status: 500 });
+      return apiErrorResponse("api/dashboard/chapters", countError, "Request failed. Please try again.", 500);
     }
     count = subchapterCount ?? 0;
   } else {
     try {
       count = (await getUserQuotaUsage(supabase)).topLevelChapterCount;
     } catch (error) {
-      return Response.json(
-        { error: error instanceof Error ? error.message : "Unable to load quota." },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/dashboard/chapters", error, "Unable to load quota.", 500);
     }
   }
   const limit = parentChapterId
@@ -179,7 +177,7 @@ export async function POST(request: Request) {
     })
     .select("*")
     .single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters", error, "Request failed. Please try again.", 500);
 
   revalidatePath("/dashboard");
   if (parentChapterId) {

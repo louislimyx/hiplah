@@ -24,8 +24,9 @@ export async function POST(request: NextRequest) {
 
   const { error } = await supabase.auth.signOut();
   if (error) {
+    console.error("[auth/signout] Sign-out failed:", error);
     const errorResponse = NextResponse.json(
-      { ok: false, error: error.message },
+      { ok: false, error: "Unable to sign out." },
       { status: 500 },
     );
     response.headers.getSetCookie().forEach((cookie) => {

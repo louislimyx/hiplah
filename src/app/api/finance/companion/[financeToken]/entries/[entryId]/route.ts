@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { isUuid, readJson } from "@/lib/plans";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
@@ -81,7 +82,7 @@ export async function PATCH(request: Request, context: Context) {
   );
 
   if (rpcError) {
-    return Response.json({ error: rpcError.message }, { status: 400 });
+    return apiErrorResponse("api/finance/companion/[financeToken]/entries/[entryId]", rpcError, "Request failed. Please try again.", 400);
   }
 
   const detail = await loadFinanceCompanionDetail(trackerMeta.id);
@@ -114,7 +115,7 @@ export async function DELETE(_request: Request, context: Context) {
   );
 
   if (rpcError) {
-    return Response.json({ error: rpcError.message }, { status: 400 });
+    return apiErrorResponse("api/finance/companion/[financeToken]/entries/[entryId]", rpcError, "Request failed. Please try again.", 400);
   }
   if (!deleted) {
     return Response.json(

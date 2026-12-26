@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { normalizeDateRange } from "@/lib/dates";
@@ -153,7 +154,7 @@ export async function PATCH(
     .select("*")
     .maybeSingle();
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/dashboard/chapters/[id]", error, "Request failed. Please try again.", 500);
   }
   if (!updatedChapter) {
     return Response.json(
@@ -182,7 +183,7 @@ export async function DELETE(
     .eq("parent_chapter_id", chapter.id)
     .eq("owner_id", user.id);
   if (childError) {
-    return Response.json({ error: childError.message }, { status: 500 });
+    return apiErrorResponse("api/dashboard/chapters/[id]", childError, "Request failed. Please try again.", 500);
   }
   const chapterIds = [chapter.id, ...(children ?? []).map((item) => item.id)];
   const { data: photos, error: photoError } = await fetchRowsInChunks<{
@@ -198,7 +199,7 @@ export async function DELETE(
       .range(from, to),
   );
   if (photoError) {
-    return Response.json({ error: photoError.message }, { status: 500 });
+    return apiErrorResponse("api/dashboard/chapters/[id]", photoError, "Request failed. Please try again.", 500);
   }
 
   try {
@@ -222,7 +223,7 @@ export async function DELETE(
     .delete()
     .eq("id", chapter.id)
     .eq("owner_id", user.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]", error, "Request failed. Please try again.", 500);
 
   revalidatePath("/dashboard");
   return Response.json({ deleted: true });

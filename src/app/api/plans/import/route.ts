@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import { MAX_CHAPTERS_PER_USER } from "@/lib/quotas";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
       .eq("id", input.chapterId)
       .eq("owner_id", user.id)
       .maybeSingle();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/import", error, "Request failed. Please try again.", 500);
     if (!chapter || chapter.parent_chapter_id) {
       return Response.json(
         { error: "You can only link a top-level chapter you own." },
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
       .select("id")
       .eq("chapter_id", chapter.id)
       .maybeSingle();
-    if (linkedError) return Response.json({ error: linkedError.message }, { status: 500 });
+    if (linkedError) return apiErrorResponse("api/plans/import", linkedError, "Request failed. Please try again.", 500);
     if (linkedPlan) {
       return Response.json(
         { error: "That chapter already has a plan." },
@@ -101,10 +102,7 @@ export async function POST(request: Request) {
     try {
       usage = await getUserQuotaUsage(supabase);
     } catch (error) {
-      return Response.json(
-        { error: error instanceof Error ? error.message : "Unable to load quota." },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans/import", error, "Unable to load quota.", 500);
     }
     if (usage.topLevelChapterCount >= MAX_CHAPTERS_PER_USER) {
       return Response.json(
@@ -129,7 +127,7 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/import", error, "Request failed. Please try again.", 500);
     chapterId = chapter.id;
     createdChapterId = chapter.id;
   } else if (
@@ -159,9 +157,13 @@ export async function POST(request: Request) {
     .single();
   if (planError) {
     await cleanupImport(supabase, null, createdChapterId, user.id);
-    return Response.json(
-      { error: planError.message },
-      { status: planError.code === "23505" ? 409 : 500 },
+    return apiErrorResponse(
+      "api/plans/import",
+      planError,
+      planError.code === "23505"
+        ? "That chapter is already linked to another plan."
+        : "Unable to create plan.",
+      planError.code === "23505" ? 409 : 500,
     );
   }
 
@@ -187,10 +189,7 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     await cleanupImport(supabase, plan.id, createdChapterId, user.id);
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to import plan." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/plans/import", error, "Unable to import plan.", 500);
   }
 }
 

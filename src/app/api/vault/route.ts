@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import {
   VAULT_SELECT,
@@ -26,7 +27,7 @@ export async function GET() {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault", error, "Request failed. Please try again.", 500);
   }
 
   return NextResponse.json({ vaults: data ?? [] });
@@ -166,7 +167,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault", error, "Request failed. Please try again.", 400);
   }
 
   return NextResponse.json({ vault: data, vaultId: data.id }, { status: 201 });

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { isUuid } from "@/lib/plans";
 import { getOwnedTracker, loadTrackerDetail } from "@/lib/finance";
 
@@ -56,7 +57,7 @@ export async function POST(request: Request, context: Context) {
     .select("id");
 
   if (deleteError) {
-    return Response.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries/bulk-delete", deleteError, "Request failed. Please try again.", 500);
   }
 
   const deletedIds = (deletedRows ?? []).map((row) => row.id);
@@ -81,14 +82,6 @@ export async function POST(request: Request, context: Context) {
       total_spent_minor: detail.total_spent_minor,
     });
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Expenses deleted, but unable to recompute balances.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/entries/bulk-delete", error, "Expenses deleted, but unable to recompute balances.", 500);
   }
 }

@@ -63,8 +63,9 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
     if (error) {
+      console.error("[proxy] Unable to load profile:", error);
       return NextResponse.json(
-        { error: `Unable to load profile: ${error.message}` },
+        { error: "Unable to load profile." },
         { status: 500 },
       );
     }

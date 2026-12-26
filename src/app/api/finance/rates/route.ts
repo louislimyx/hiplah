@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import type { FxRatesResponse } from "@/lib/finance-types";
 
 const RATES_URL = "https://open.er-api.com/v6/latest/USD";
@@ -67,14 +68,6 @@ export async function GET() {
         },
       });
     }
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to fetch live exchange rates.",
-      },
-      { status: 502 },
-    );
+    return apiErrorResponse("api/finance/rates", error, "Unable to fetch live exchange rates.", 502);
   }
 }

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { toAccountQuotaUsage } from "@/lib/quotas";
@@ -17,12 +18,6 @@ export async function GET() {
     const usage = await getUserQuotaUsage(supabase);
     return NextResponse.json(toAccountQuotaUsage(usage));
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Unable to load quota usage.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/account/quota", error, "Unable to load quota usage.", 500);
   }
 }

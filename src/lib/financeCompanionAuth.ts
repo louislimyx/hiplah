@@ -12,6 +12,7 @@ import {
   recordCompanionFailure,
   verifyCompanionPin,
 } from "@/lib/planCompanionAuth";
+import { getClientIp } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
   computeBalancesAndSettlements,
@@ -56,12 +57,7 @@ export function financeCompanionCookieName(trackerId: string) {
 }
 
 export function financeThrottleKey(request: Request, financeToken: string) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  return `finance_companion_pin:${ip}:${financeToken}`;
+  return `finance_companion_pin:${getClientIp(request)}:${financeToken}`;
 }
 
 function financeSignature(payload: string, auth: FinanceCompanionAuth) {

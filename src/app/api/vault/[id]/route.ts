@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import {
@@ -31,10 +32,7 @@ export async function GET(_request: Request, context: Context) {
     }
     return NextResponse.json(detail);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to load Vault." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/vault/[id]", error, "Unable to load Vault.", 500);
   }
 }
 
@@ -123,7 +121,7 @@ export async function PATCH(request: Request, context: Context) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]", error, "Request failed. Please try again.", 400);
   }
 
   return NextResponse.json({ vault: data });
@@ -159,7 +157,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("owner_id", user.id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]", error, "Request failed. Please try again.", 500);
   }
 
   if (r2Keys.length > 0) {

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
@@ -103,7 +104,7 @@ export async function POST(request: Request, context: Context) {
     .eq("owner_id", user.id);
 
   if (countError) {
-    return NextResponse.json({ error: countError.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/presign", countError, "Request failed. Please try again.", 500);
   }
   if ((attachmentCount ?? 0) >= MAX_VAULT_ATTACHMENTS_PER_BOOKING) {
     return NextResponse.json(
@@ -118,13 +119,7 @@ export async function POST(request: Request, context: Context) {
   try {
     totalStorageBytes = (await getUserQuotaUsage(supabase)).totalStorageBytes;
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Unable to load storage quota.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/presign", error, "Unable to load storage quota.", 500);
   }
 
   if (totalStorageBytes + fileSize > MAX_STORAGE_BYTES_PER_USER) {

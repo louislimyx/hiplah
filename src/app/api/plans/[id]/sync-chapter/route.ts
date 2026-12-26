@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import {
   getOwnedPlan,
@@ -149,9 +150,6 @@ export async function POST(_request: Request, context: Context) {
       ),
     });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to sync chapter." },
-      { status: 400 },
-    );
+    return apiErrorResponse("api/plans/[id]/sync-chapter", error, "Unable to sync chapter.", 400);
   }
 }

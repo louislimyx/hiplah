@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { getOwnedDay, getOwnedPlan, readJson } from "@/lib/plans";
 
 type Context = { params: Promise<{ id: string; dayId: string }> };
@@ -24,7 +25,7 @@ export async function PATCH(request: Request, context: Context) {
     .select("id")
     .eq("day_id", found.day.id)
     .eq("plan_id", owned.plan.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/days/[dayId]/stops/reorder", error, "Request failed. Please try again.", 500);
   const validIds = new Set((stops ?? []).map((stop) => stop.id));
   if (
     orderedIds.length !== validIds.size ||
@@ -47,7 +48,7 @@ export async function PATCH(request: Request, context: Context) {
       .eq("day_id", found.day.id)
       .eq("plan_id", owned.plan.id);
     if (updateError) {
-      return Response.json({ error: updateError.message }, { status: 500 });
+      return apiErrorResponse("api/plans/[id]/days/[dayId]/stops/reorder", updateError, "Request failed. Please try again.", 500);
     }
   }
   return Response.json({ orderedStopIds: orderedIds });

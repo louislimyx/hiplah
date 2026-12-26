@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { generateMediaUrl } from "@/lib/r2";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeUsername, validateUsername } from "@/lib/username";
@@ -17,7 +18,7 @@ export async function GET() {
     .select("*")
     .eq("id", user.id)
     .maybeSingle();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/profile", error, "Request failed. Please try again.", 500);
 
   return Response.json(await serializeProfile(profile));
 }
@@ -43,7 +44,7 @@ export async function PATCH(request: Request) {
     .eq("id", user.id)
     .maybeSingle();
   if (existingError) {
-    return Response.json({ error: existingError.message }, { status: 500 });
+    return apiErrorResponse("api/profile", existingError, "Request failed. Please try again.", 500);
   }
 
   const usernameValue =
@@ -109,10 +110,7 @@ export async function PATCH(request: Request) {
     .limit(1)
     .maybeSingle();
   if (usernameLookupError) {
-    return Response.json(
-      { error: usernameLookupError.message },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/profile", usernameLookupError, "Request failed. Please try again.", 500);
   }
   if (usernameOwner) {
     return Response.json(
@@ -141,7 +139,7 @@ export async function PATCH(request: Request) {
         { status: 409 },
       );
     }
-    return Response.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/profile", error, "Request failed. Please try again.", 500);
   }
 
   return Response.json(await serializeProfile(profile));

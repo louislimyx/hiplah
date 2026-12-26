@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 
@@ -24,7 +25,7 @@ export async function PATCH(
     p_chapter_id: chapter.id,
     p_photo_id: photoId,
   });
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]/cover", error, "Request failed. Please try again.", 500);
 
   revalidatePath(`/dashboard/chapters/${chapter.id}`);
   revalidatePath("/dashboard");

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { getOwnedTracker } from "@/lib/finance";
 import {
   hashCompanionPin,
@@ -66,10 +67,7 @@ export async function PATCH(request: Request, context: Context) {
 
   if (error) {
     console.error("Unable to update finance companion access:", error);
-    return Response.json(
-      { error: error.message || "Unable to save companion access." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/companion", error, "Unable to save companion access.", 500);
   }
 
   const status = data?.[0];

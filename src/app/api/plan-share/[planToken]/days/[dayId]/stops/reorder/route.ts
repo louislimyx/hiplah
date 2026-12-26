@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
 import { isUuid, readJson } from "@/lib/plans";
 
@@ -27,6 +28,6 @@ export async function PATCH(request: Request, context: Context) {
       p_allow_owner: access.isOwner,
     },
   );
-  if (error) return Response.json({ error: error.message }, { status: 400 });
+  if (error) return apiErrorResponse("api/plan-share/[planToken]/days/[dayId]/stops/reorder", error, "Request failed. Please try again.", 400);
   return Response.json({ orderedStopIds: input.orderedStopIds });
 }

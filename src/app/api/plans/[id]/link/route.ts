@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   getOwnedPlan,
   isUuid,
@@ -55,10 +56,7 @@ export async function PATCH(request: Request, context: Context) {
     try {
       usage = await getUserQuotaUsage(owned.supabase);
     } catch (error) {
-      return Response.json(
-        { error: error instanceof Error ? error.message : "Unable to load quota." },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans/[id]/link", error, "Unable to load quota.", 500);
     }
     if (usage.topLevelChapterCount >= MAX_CHAPTERS_PER_USER) {
       return Response.json(
@@ -83,7 +81,7 @@ export async function PATCH(request: Request, context: Context) {
       })
       .select("id")
       .single();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/[id]/link", error, "Request failed. Please try again.", 500);
     chapterId = chapter.id;
     createdChapterId = chapter.id;
   } else {
@@ -96,7 +94,7 @@ export async function PATCH(request: Request, context: Context) {
       .eq("id", input.chapterId)
       .eq("owner_id", owned.user.id)
       .maybeSingle();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/[id]/link", error, "Request failed. Please try again.", 500);
     if (!chapter || chapter.parent_chapter_id) {
       return Response.json(
         { error: "You can only link a top-level chapter you own." },
@@ -110,7 +108,7 @@ export async function PATCH(request: Request, context: Context) {
       .neq("id", owned.plan.id)
       .maybeSingle();
     if (linkedError) {
-      return Response.json({ error: linkedError.message }, { status: 500 });
+      return apiErrorResponse("api/plans/[id]/link", linkedError, "Request failed. Please try again.", 500);
     }
     if (linkedPlan) {
       return Response.json(
@@ -145,9 +143,13 @@ export async function PATCH(request: Request, context: Context) {
         .eq("id", createdChapterId)
         .eq("owner_id", owned.user.id);
     }
-    return Response.json(
-      { error: error.message },
-      { status: error.code === "23505" ? 409 : 500 },
+    return apiErrorResponse(
+      "api/plans/[id]/link",
+      error,
+      error.code === "23505"
+        ? "That chapter is already linked to another plan."
+        : "Unable to link chapter.",
+      error.code === "23505" ? 409 : 500,
     );
   }
   if (owned.plan.chapter_id !== chapterId) {
@@ -159,10 +161,7 @@ export async function PATCH(request: Request, context: Context) {
       })
       .eq("plan_id", owned.plan.id);
     if (clearSubchaptersError) {
-      return Response.json(
-        { error: clearSubchaptersError.message },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans/[id]/link", clearSubchaptersError, "Request failed. Please try again.", 500);
     }
   }
   if (createdChapterId) {
@@ -173,15 +172,7 @@ export async function PATCH(request: Request, context: Context) {
         owned.plan.id,
       );
     } catch (syncError) {
-      return Response.json(
-        {
-          error:
-            syncError instanceof Error
-              ? syncError.message
-              : "Chapter created but its day subchapters could not be synced.",
-        },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans/[id]/link", syncError, "Chapter created but its day subchapters could not be synced.", 500);
     }
   }
   return Response.json({ plan });

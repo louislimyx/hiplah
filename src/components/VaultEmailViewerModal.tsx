@@ -22,6 +22,7 @@ function buildSandboxedSrcDoc(sanitizedHtml: string): string {
 <html>
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline';" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <style>
   html, body {

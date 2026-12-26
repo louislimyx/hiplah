@@ -17,6 +17,7 @@ import {
   type MemberBalance,
   type SuggestedSettlement,
 } from "@/lib/financeMath";
+import { getClientIp } from "@/lib/rate-limit";
 import { createServiceClient } from "@/lib/supabase/service";
 import { sanitizeVaultDetailsJson } from "@/lib/vault";
 import type {
@@ -107,12 +108,7 @@ export function unifiedCompanionCookieName(linkId: string) {
 }
 
 export function unifiedThrottleKey(request: Request, token: string) {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const ip =
-    forwarded?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown";
-  return `trip_companion_pin:${ip}:${token}`;
+  return `trip_companion_pin:${getClientIp(request)}:${token}`;
 }
 
 function unifiedSignature(payload: string, auth: UnifiedCompanionAuth) {

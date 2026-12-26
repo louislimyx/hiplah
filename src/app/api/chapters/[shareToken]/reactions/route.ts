@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   apiError,
   getAccessibleChapter,
@@ -64,7 +65,14 @@ export async function POST(
     .eq("emoji", HEART_REACTION)
     .eq("visitor_id", visitorId)
     .maybeSingle();
-  if (lookupError) return apiError(lookupError.message, 500);
+  if (lookupError) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/reactions",
+      lookupError,
+      "Unable to update reaction.",
+      500,
+    );
+  }
 
   const result = existing
     ? await supabase
@@ -76,7 +84,14 @@ export async function POST(
         emoji: HEART_REACTION,
         visitor_id: visitorId,
       });
-  if (result.error) return apiError(result.error.message, 500);
+  if (result.error) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/reactions",
+      result.error,
+      "Unable to update reaction.",
+      500,
+    );
+  }
 
   const reactions = await getReactionCounts(supabase, [photoId], visitorId);
   return Response.json({ reactions: reactions[photoId] });
