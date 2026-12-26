@@ -512,6 +512,7 @@ export default function VaultCompanionClient({
                 onOpenDetails={(b) => setDrawerBooking(b)}
                 onOpenDriverCard={(b) => setDriverBooking(b)}
                 onOpenTicketViewer={(b) => setTicketViewerState({ booking: b })}
+                onOpenEmail={(b) => setEmailViewerBooking(b)}
               />
             </section>
           )}
@@ -606,6 +607,7 @@ export default function VaultCompanionClient({
                         onOpenTicketViewer={(b) =>
                           setTicketViewerState({ booking: b })
                         }
+                        onOpenEmail={(b) => setEmailViewerBooking(b)}
                       />
                     ))}
                   </div>

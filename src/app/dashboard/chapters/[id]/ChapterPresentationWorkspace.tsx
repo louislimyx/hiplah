@@ -93,6 +93,7 @@ export default function ChapterPresentationWorkspace({
         purePhotoOverflow={!isSample}
         hideTitleRow
         showMobileModeRow={viewMode === "gallery"}
+        defaultChapterShareView={viewMode}
         centerControls={
           totalPhotoCount > 0 ? (
             <div

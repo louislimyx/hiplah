@@ -8,12 +8,14 @@ import { DEMO_ATTACHMENT_URLS, DEMO_VAULT_DETAIL } from "@/lib/demoSamples";
 import { formatMinorAmount } from "@/lib/financeMath";
 import {
   loadVaultDriverCardModal,
+  loadVaultEmailViewerModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import {
   VAULT_CATEGORIES,
   VAULT_CATEGORY_LABELS,
   VAULT_STATUS_LABELS,
+  bookingHasEmail,
   buildVaultMapLink,
   formatFreeCancelCountdown,
   formatVaultDateTime,
@@ -24,6 +26,9 @@ import {
 } from "@/lib/vault-types";
 
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
+  ssr: false,
+});
 const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
   ssr: false,
 });
@@ -46,6 +51,8 @@ export default function DemoVaultClient() {
   const [search, setSearch] = useState("");
   const [drawerBooking, setDrawerBooking] = useState<VaultBooking | null>(null);
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
     attachmentId?: string;
@@ -214,6 +221,7 @@ export default function DemoVaultClient() {
             onOpenDetails={setDrawerBooking}
             onOpenTicketViewer={(b) => setTicketViewerState({ booking: b })}
             onOpenDriverCard={setDriverBooking}
+            onOpenEmail={setEmailViewerBooking}
           />
         </section>
 
@@ -285,6 +293,7 @@ export default function DemoVaultClient() {
                       setTicketViewerState({ booking: b })
                     }
                     onOpenDriverCard={setDriverBooking}
+                    onOpenEmail={setEmailViewerBooking}
                   />
                 ))}
               </div>
@@ -544,6 +553,13 @@ export default function DemoVaultClient() {
           resolveAttachmentUrl={(att) => DEMO_ATTACHMENT_URLS[att.id] ?? null}
           onClose={() => setTicketViewerState(null)}
         />
+
+        {emailViewerBooking && bookingHasEmail(emailViewerBooking) && (
+          <VaultEmailViewerModal
+            booking={emailViewerBooking}
+            onClose={() => setEmailViewerBooking(null)}
+          />
+        )}
     </main>
   );
 }

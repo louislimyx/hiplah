@@ -195,6 +195,30 @@ export function sanitizeInboundEmailHtml(
     },
   );
 
+  // 5b. Strip blocked remote <img> tags (http://, https://, //) so strict srcDoc CSP
+  //     (img-src data: blob:) never renders ugly broken-image placeholders or alt="spacing".
+  //     Preserves inline data:/blob: images (QR codes, barcodes) and data-vault-cid markers.
+  html = html.replace(/<img\b[^>]*>/gi, (imgTag) => {
+    if (/\bdata-vault-cid\s*=/i.test(imgTag)) return imgTag;
+    const srcMatch = imgTag.match(
+      /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i,
+    );
+    if (!srcMatch) return "";
+    const rawSrc = (srcMatch[1] ?? srcMatch[2] ?? srcMatch[3] ?? "")
+      .replace(/[\u0000-\u0020]+/g, "")
+      .toLowerCase();
+    if (rawSrc.startsWith("data:") || rawSrc.startsWith("blob:")) {
+      if (
+        rawSrc.startsWith("data:image/svg") ||
+        rawSrc.startsWith("data:text/html")
+      ) {
+        return "";
+      }
+      return imgTag;
+    }
+    return "";
+  });
+
   // 6. Strip inline style javascript:/expression() values
   html = html.replace(
     /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi,

@@ -49,6 +49,7 @@ export type UnifiedWorkspaceHeaderProps = {
   hideTitleRow?: boolean;
   showMobileModeRow?: boolean;
   purePhotoOverflow?: boolean;
+  defaultChapterShareView?: "gallery" | "book";
 };
 
 const MODULE_META: Array<{
@@ -113,6 +114,7 @@ export default function UnifiedWorkspaceHeader({
   hideTitleRow = false,
   showMobileModeRow = false,
   purePhotoOverflow = false,
+  defaultChapterShareView = "gallery",
 }: UnifiedWorkspaceHeaderProps) {
   const router = useRouter();
   const online = useOnlineStatus();
@@ -850,6 +852,7 @@ export default function UnifiedWorkspaceHeader({
         <UnifiedShareModal
           title={title}
           links={links}
+          defaultChapterView={defaultChapterShareView}
           onClose={() => setShareOpen(false)}
         />
       )}
