@@ -20735,20 +20735,169 @@ a:focus-visible,
 
 @media (max-width: 640px) {
   .vault-email-overlay {
-    padding: 12px;
+    padding: 8px;
   }
 
   .vault-email-modal-shell {
-    height: calc(100dvh - 24px);
+    height: calc(100dvh - 16px);
   }
 
   .vault-email-modal-head {
-    padding: 14px;
+    padding: 10px 12px;
+    gap: 8px;
   }
 
   .vault-email-modal-titles h2 {
-    font-size: 17px;
+    font-size: 16px;
   }
+
+  .vault-email-meta-line {
+    margin-top: 3px;
+    font-size: 11.5px;
+  }
+}
+
+.vault-email-overlay.is-maximized {
+  padding: 0;
+  background: var(--charcoal);
+}
+
+.vault-email-modal-shell.is-maximized {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.vault-email-head-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vault-email-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.vault-email-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--accent);
+}
+
+.vault-email-slim-bar {
+  flex-shrink: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal-raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+.vault-email-slim-title {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 auto;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--paper);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-email-slim-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.vault-email-zoom-group {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--line-strong);
+  background: var(--charcoal);
+  flex-shrink: 0;
+}
+
+.vault-email-zoom-btn,
+.vault-email-zoom-pill {
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.vault-email-zoom-btn {
+  width: 28px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.vault-email-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vault-email-zoom-pill {
+  padding: 0 9px;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  color: var(--paper-muted);
+  white-space: nowrap;
+}
+
+.vault-email-zoom-pill.is-fit {
+  color: var(--accent-bright);
+}
+
+.vault-email-zoom-btn:not(:disabled):hover,
+.vault-email-zoom-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--paper);
+}
+
+.vault-email-slim-bar .vault-email-icon-btn {
+  width: 32px;
+  height: 32px;
+}
+
+.vault-email-slim-bar .vault-email-zoom-btn,
+.vault-email-slim-bar .vault-email-zoom-pill {
+  height: 30px;
 }
 
 /* DateRangeSelect Portal Positioning */
@@ -21531,6 +21680,40 @@ a:focus-visible,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.unified-share-view-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.unified-share-view-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.unified-share-view-label {
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.unified-share-url-preview {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: var(--charcoal);
+  border: 1px solid var(--line);
+  color: var(--paper-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .unified-share-action-row {

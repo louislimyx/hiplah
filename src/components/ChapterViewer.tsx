@@ -773,11 +773,18 @@ export default function ChapterViewer({
   }
 
   async function copyMagicLink() {
-    const shareUrl = isDemo
+    const baseUrl = isDemo
       ? `${window.location.origin}/demo/chapter`
       : shareToken
         ? `${window.location.origin}/c/${shareToken}`
         : window.location.href;
+    const url = new URL(baseUrl);
+    if (viewMode === "book") {
+      url.searchParams.set("view", "book");
+    } else {
+      url.searchParams.delete("view");
+    }
+    const shareUrl = url.toString();
     setShareLinkCopied(false);
     setShareQrUrl(shareUrl);
     const copied = await copyText(shareUrl);

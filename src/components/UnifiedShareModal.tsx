@@ -49,10 +49,12 @@ async function copyToClipboard(text: string): Promise<boolean> {
 export default function UnifiedShareModal({
   title,
   links,
+  defaultChapterView = "gallery",
   onClose,
 }: {
   title: string;
   links: WorkspaceLinks;
+  defaultChapterView?: "gallery" | "book";
   onClose: () => void;
 }) {
   const [state, setState] = useState<ShareState | null>(null);
@@ -60,6 +62,9 @@ export default function UnifiedShareModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [chapterView, setChapterView] = useState<"gallery" | "book">(
+    defaultChapterView,
+  );
   const [pinEditorOpen, setPinEditorOpen] = useState(false);
   const [pinDraft, setPinDraft] = useState("");
   const [singleLinksOpen, setSingleLinksOpen] = useState(false);
@@ -257,9 +262,13 @@ export default function UnifiedShareModal({
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "";
-  const journalUrl = state?.journal
+  const galleryUrl = state?.journal
     ? `${origin}/c/${state.journal.share_token}`
     : "";
+  const bookUrl = state?.journal
+    ? `${origin}/c/${state.journal.share_token}?view=book`
+    : "";
+  const activeJournalUrl = chapterView === "book" ? bookUrl : galleryUrl;
   const companionUrl = state?.companion
     ? `${origin}/trip/${state.companion.token}`
     : "";
@@ -367,21 +376,89 @@ export default function UnifiedShareModal({
                     </label>
                   </div>
 
+                  <div className="unified-share-view-block">
+                    <div className="unified-share-view-row">
+                      <span className="unified-share-view-label">
+                        Opening view
+                      </span>
+                      <div
+                        className="viewer-mode-toggle unified-share-mode-toggle"
+                        role="tablist"
+                        aria-label="Chapter share link view"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={chapterView === "gallery"}
+                          className={
+                            chapterView === "gallery" ? "is-active" : undefined
+                          }
+                          onClick={() => setChapterView("gallery")}
+                        >
+                          Gallery
+                        </button>
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={chapterView === "book"}
+                          className={
+                            chapterView === "book" ? "is-active" : undefined
+                          }
+                          onClick={() => setChapterView("book")}
+                        >
+                          Book
+                        </button>
+                      </div>
+                    </div>
+                    <code className="unified-share-url-preview">
+                      {activeJournalUrl}
+                    </code>
+                  </div>
+
                   <div className="unified-share-action-row">
                     <button
                       type="button"
-                      className="plan-primary-button"
+                      className={
+                        chapterView === "gallery"
+                          ? "plan-primary-button"
+                          : "plan-secondary-button"
+                      }
                       disabled={state.journal.visibility === "private"}
                       title={
                         state.journal.visibility === "private"
                           ? "Switch visibility to Link-only or On Profile to share"
                           : undefined
                       }
-                      onClick={() => void flashCopy("journal", journalUrl)}
+                      onClick={() => {
+                        setChapterView("gallery");
+                        void flashCopy("journal-gallery", galleryUrl);
+                      }}
                     >
-                      {copiedKey === "journal"
-                        ? "Copied Chapter Link"
-                        : "Copy Chapter Link"}
+                      {copiedKey === "journal-gallery"
+                        ? "Copied Gallery Link"
+                        : "Copy Gallery Link"}
+                    </button>
+                    <button
+                      type="button"
+                      className={
+                        chapterView === "book"
+                          ? "plan-primary-button"
+                          : "plan-secondary-button"
+                      }
+                      disabled={state.journal.visibility === "private"}
+                      title={
+                        state.journal.visibility === "private"
+                          ? "Switch visibility to Link-only or On Profile to share"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setChapterView("book");
+                        void flashCopy("journal-book", bookUrl);
+                      }}
+                    >
+                      {copiedKey === "journal-book"
+                        ? "Copied Book Link"
+                        : "Copy Book Link"}
                     </button>
                     {state.journal.visibility === "private" && (
                       <span className="unified-share-hint">
