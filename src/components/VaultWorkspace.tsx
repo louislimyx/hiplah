@@ -129,6 +129,8 @@ export default function VaultWorkspace({
   const [inboundError, setInboundError] = useState("");
   const [inboundMessage, setInboundMessage] = useState("");
   const [inboundInfoOpen, setInboundInfoOpen] = useState(false);
+  const [confirmRegenerateInbound, setConfirmRegenerateInbound] =
+    useState(false);
   const inboundInfoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -550,11 +552,14 @@ export default function VaultWorkspace({
       }));
       setInboundMessage(
         "action" in payload
-          ? "Forwarding address reset. The old address will no longer accept emails."
+          ? "Forwarding address regenerated. The old address will no longer accept emails."
           : payload.enabled
             ? "Email forwarding enabled."
             : "Email forwarding paused.",
       );
+      if ("action" in payload) {
+        setConfirmRegenerateInbound(false);
+      }
       router.refresh();
     } catch {
       setInboundError("Network error while updating forwarding settings.");
@@ -974,17 +979,48 @@ export default function VaultWorkspace({
                       ? "Enable forwarding"
                       : "Pause forwarding"}
                   </button>
-                  <button
-                    type="button"
-                    className="plan-secondary-button"
-                    disabled={inboundBusy}
-                    onClick={() =>
-                      void handleInboundAction({ action: "resetToken" })
-                    }
-                  >
-                    Reset address
-                  </button>
+                  {!confirmRegenerateInbound ? (
+                    <button
+                      type="button"
+                      className="plan-secondary-button"
+                      disabled={inboundBusy}
+                      onClick={() => setConfirmRegenerateInbound(true)}
+                    >
+                      Regenerate address
+                    </button>
+                  ) : (
+                    <div
+                      className="unified-share-reset-confirm"
+                      role="group"
+                      aria-label="Confirm regenerate forwarding address"
+                    >
+                      <button
+                        type="button"
+                        className="unified-share-danger-btn is-confirm"
+                        disabled={inboundBusy}
+                        onClick={() =>
+                          void handleInboundAction({ action: "resetToken" })
+                        }
+                      >
+                        {inboundBusy ? "Regenerating..." : "Confirm regenerate"}
+                      </button>
+                      <button
+                        type="button"
+                        className="unified-share-pill-btn"
+                        disabled={inboundBusy}
+                        onClick={() => setConfirmRegenerateInbound(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {confirmRegenerateInbound && (
+                  <p className="vault-privacy-banner">
+                    Warning: your old forwarding address will stop working
+                    immediately once regenerated.
+                  </p>
+                )}
               </div>
             ) : !inboundDomain ? (
               <p className="vault-privacy-banner">
@@ -1415,6 +1451,30 @@ export default function VaultWorkspace({
       {emailViewerBooking && (
         <VaultEmailViewerModal
           booking={emailViewerBooking}
+          emailFetchUrl={`/api/vault/${vault.id}/bookings/${emailViewerBooking.id}/email`}
+          onEmailLoaded={(bookingId, payload) => {
+            setVault((current) => ({
+              ...current,
+              bookings: current.bookings.map((b) =>
+                b.id === bookingId
+                  ? {
+                      ...b,
+                      email_text_body: payload.email_text_body,
+                      email_html_snapshot: payload.email_html_snapshot,
+                    }
+                  : b,
+              ),
+            }));
+            setEmailViewerBooking((curr) =>
+              curr && curr.id === bookingId
+                ? {
+                    ...curr,
+                    email_text_body: payload.email_text_body,
+                    email_html_snapshot: payload.email_html_snapshot,
+                  }
+                : curr,
+            );
+          }}
           onClose={() => setEmailViewerBooking(null)}
           onOpenAiImport={online ? openAiImport : undefined}
         />

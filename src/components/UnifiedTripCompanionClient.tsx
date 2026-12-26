@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import BrandMark from "@/components/BrandMark";
@@ -7,8 +8,17 @@ import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import { formatDateRange } from "@/lib/dates";
 import { formatMinorAmount } from "@/lib/financeMath";
-import { VAULT_CATEGORY_LABELS } from "@/lib/vault-types";
+import { loadVaultEmailViewerModal } from "@/lib/lazy-modals";
+import {
+  bookingHasEmail,
+  VAULT_CATEGORY_LABELS,
+  type VaultBooking,
+} from "@/lib/vault-types";
 import type { UnifiedCompanionTripData } from "@/lib/unifiedCompanionAuth";
+
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
+  ssr: false,
+});
 
 type CompanionTab = "plan" | "vault" | "finance";
 
@@ -37,6 +47,8 @@ export default function UnifiedTripCompanionClient({
   const [unlocking, setUnlocking] = useState(false);
   const [pinError, setPinError] = useState("");
   const [fxOpen, setFxOpen] = useState(false);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
 
   const initialTabs =
     initialState.status === "unlocked"
@@ -296,6 +308,15 @@ export default function UnifiedTripCompanionClient({
                       Open Map ↗
                     </a>
                   )}
+                  {bookingHasEmail(booking) && (
+                    <button
+                      type="button"
+                      className="plan-secondary-button"
+                      onClick={() => setEmailViewerBooking(booking)}
+                    >
+                      View original email
+                    </button>
+                  )}
                 </article>
               ))}
             </div>
@@ -408,6 +429,45 @@ export default function UnifiedTripCompanionClient({
             )}
           </div>
         </section>
+      )}
+      {emailViewerBooking && (
+        <VaultEmailViewerModal
+          booking={emailViewerBooking}
+          emailFetchUrl={`/api/trip-share/${encodeURIComponent(token)}/bookings/${emailViewerBooking.id}/email`}
+          onEmailLoaded={(bookingId, payload) => {
+            setState((curr) => {
+              if (curr.status !== "unlocked" || !curr.trip.vault) return curr;
+              return {
+                ...curr,
+                trip: {
+                  ...curr.trip,
+                  vault: {
+                    ...curr.trip.vault,
+                    bookings: curr.trip.vault.bookings.map((b) =>
+                      b.id === bookingId
+                        ? {
+                            ...b,
+                            email_text_body: payload.email_text_body,
+                            email_html_snapshot: payload.email_html_snapshot,
+                          }
+                        : b,
+                    ),
+                  },
+                },
+              };
+            });
+            setEmailViewerBooking((curr) =>
+              curr && curr.id === bookingId
+                ? {
+                    ...curr,
+                    email_text_body: payload.email_text_body,
+                    email_html_snapshot: payload.email_html_snapshot,
+                  }
+                : curr,
+            );
+          }}
+          onClose={() => setEmailViewerBooking(null)}
+        />
       )}
     </main>
   );

@@ -24,7 +24,8 @@ import {
 const ATTACHMENT_FETCH_CONCURRENCY = 3;
 const ATTACHMENT_FETCH_TIMEOUT_MS = 15_000;
 const MAX_ATTACHMENTS_TO_INSPECT = MAX_VAULT_ATTACHMENTS_PER_BOOKING * 3;
-const CHAPTER_ID_CHUNK_SIZE = 100;
+const MAX_INBOUND_EMAILS_PER_VAULT_PER_DAY = 25;
+const INBOUND_DAILY_WINDOW_SECONDS = 24 * 60 * 60;
 
 type ResendWebhookEvent = {
   type?: string;
@@ -227,41 +228,21 @@ async function mapWithConcurrency<T, R>(
 }
 
 /**
- * Computes total storage used (photos + vault attachments) for `ownerId` under
- * `service_role`. Note: `getUserQuotaUsage()` calls the 0-arg `get_user_quota_usage()`
- * RPC scoped to `auth.uid()`, which is null in an unauthenticated webhook context.
+ * Computes total storage used (photos + vault attachments) for `ownerId` via the
+ * `service_role`-only `get_owner_storage_bytes` RPC (mirrors `get_user_quota_usage()`).
  */
 async function fetchOwnerStorageUsedBytes(
   service: ReturnType<typeof createServiceClient>,
   ownerId: string,
 ): Promise<number> {
-  const [{ data: photoChapters }, { data: vaultAtts }] = await Promise.all([
-    service.from("chapters").select("id").eq("owner_id", ownerId),
-    service
-      .from("vault_attachments")
-      .select("file_size_bytes")
-      .eq("owner_id", ownerId),
-  ]);
-
-  let total = (vaultAtts ?? []).reduce(
-    (sum, row) => sum + Number(row.file_size_bytes || 0),
-    0,
-  );
-
-  const chapterIds = (photoChapters ?? []).map((c) => c.id);
-  for (let i = 0; i < chapterIds.length; i += CHAPTER_ID_CHUNK_SIZE) {
-    const chunk = chapterIds.slice(i, i + CHAPTER_ID_CHUNK_SIZE);
-    const { data: photos } = await service
-      .from("photos")
-      .select("file_size_bytes")
-      .in("chapter_id", chunk);
-    total += (photos ?? []).reduce(
-      (sum, row) => sum + Number(row.file_size_bytes || 0),
-      0,
-    );
+  const { data, error } = await service.rpc("get_owner_storage_bytes", {
+    p_owner_id: ownerId,
+  });
+  if (error) {
+    console.error("[resend/inbound] Failed to compute owner storage:", error);
+    return MAX_STORAGE_BYTES_PER_USER;
   }
-
-  return total;
+  return Number(data ?? 0);
 }
 
 export async function POST(request: Request) {
@@ -339,6 +320,23 @@ export async function POST(request: Request) {
 
   if (existingBooking) {
     return NextResponse.json({ duplicate: true, bookingId: existingBooking.id });
+  }
+
+  // Per-vault daily inbound cap (25 emails / rolling 24h) to block spam/abuse
+  // without triggering infinite Resend webhook retry storms.
+  const { data: rateLimitRows, error: rateLimitError } = await service.rpc(
+    "consume_rate_limit",
+    {
+      p_bucket: `vault_inbound_daily:${vaultRow.id}`,
+      p_limit: MAX_INBOUND_EMAILS_PER_VAULT_PER_DAY,
+      p_window_seconds: INBOUND_DAILY_WINDOW_SECONDS,
+    },
+  );
+  if (!rateLimitError && rateLimitRows?.[0] && !rateLimitRows[0].allowed) {
+    console.warn(
+      `[resend/inbound] Daily inbound cap exceeded for vault ${vaultRow.id}`,
+    );
+    return NextResponse.json({ ignored: true, rateLimited: true });
   }
 
   // Fetch full email body + attachments from Resend Receiving API

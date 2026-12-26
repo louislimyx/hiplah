@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { VaultBooking } from "@/lib/vault-types";
+import { bookingHasEmail, type VaultBooking } from "@/lib/vault-types";
+
+type LoadedEmailPayload = {
+  email_text_body: string | null;
+  email_html_snapshot: string | null;
+};
 
 function formatReceivedAt(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -49,15 +54,46 @@ export default function VaultEmailViewerModal({
   booking,
   onClose,
   onOpenAiImport,
+  emailFetchUrl,
+  onEmailLoaded,
 }: {
   booking: VaultBooking | null;
   onClose: () => void;
   onOpenAiImport?: () => void;
+  emailFetchUrl?: string;
+  onEmailLoaded?: (bookingId: string, payload: LoadedEmailPayload) => void;
 }) {
-  const hasHtml = Boolean(booking?.email_html_snapshot?.trim());
-  const hasText = Boolean(booking?.email_text_body?.trim());
-  const [mode, setMode] = useState<"html" | "text">(hasHtml ? "html" : "text");
+  const initialHtml = booking?.email_html_snapshot?.trim() ? booking.email_html_snapshot : null;
+  const initialText = booking?.email_text_body?.trim() ? booking.email_text_body : null;
+  const [fetched, setFetched] = useState<{
+    bookingId: string;
+    payload: LoadedEmailPayload;
+  } | null>(null);
+  const [loadErrorState, setLoadErrorState] = useState<{
+    bookingId: string;
+    message: string;
+  } | null>(null);
+  const [mode, setMode] = useState<"html" | "text">("html");
   const [copied, setCopied] = useState(false);
+
+  const fetchedForCurrent =
+    booking && fetched?.bookingId === booking.id ? fetched.payload : null;
+  const loadError =
+    booking && loadErrorState?.bookingId === booking.id
+      ? loadErrorState.message
+      : "";
+  const htmlSnapshot = initialHtml ?? fetchedForCurrent?.email_html_snapshot ?? null;
+  const textBody = initialText ?? fetchedForCurrent?.email_text_body ?? null;
+  const hasHtml = Boolean(htmlSnapshot?.trim());
+  const hasText = Boolean(textBody?.trim());
+  const loading = Boolean(
+    booking &&
+      !initialHtml &&
+      !initialText &&
+      emailFetchUrl &&
+      !fetchedForCurrent &&
+      !loadError,
+  );
 
   useEffect(() => {
     if (!booking) return;
@@ -68,7 +104,54 @@ export default function VaultEmailViewerModal({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [booking, onClose]);
 
-  if (!booking || (!hasHtml && !hasText)) return null;
+  useEffect(() => {
+    if (!booking) return;
+    if (initialHtml || initialText || !emailFetchUrl) return;
+
+    let active = true;
+    const bookingId = booking.id;
+
+    void fetch(emailFetchUrl, { cache: "no-store" })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          email_text_body?: string | null;
+          email_html_snapshot?: string | null;
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error ?? "Unable to load original email.");
+        }
+        const payload: LoadedEmailPayload = {
+          email_text_body: data.email_text_body ?? null,
+          email_html_snapshot: data.email_html_snapshot ?? null,
+        };
+        if (active) {
+          setFetched({ bookingId, payload });
+          onEmailLoaded?.(bookingId, payload);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        const offline =
+          typeof navigator !== "undefined" && navigator.onLine === false;
+        setLoadErrorState({
+          bookingId,
+          message: offline
+            ? "Original email is unavailable offline. Parsed booking details and saved PDF/QR tickets remain accessible."
+            : err instanceof Error
+              ? err.message
+              : "Unable to load original email.",
+        });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [booking, emailFetchUrl, initialHtml, initialText, onEmailLoaded]);
+
+  if (!booking || (!bookingHasEmail(booking) && !hasHtml && !hasText)) {
+    return null;
+  }
 
   const activeMode =
     mode === "html" && !hasHtml
@@ -78,7 +161,7 @@ export default function VaultEmailViewerModal({
         : mode;
 
   async function handleCopyText() {
-    const text = booking?.email_text_body?.trim();
+    const text = textBody?.trim();
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -184,17 +267,23 @@ export default function VaultEmailViewerModal({
         </header>
 
         <div className="vault-email-modal-body">
-          {activeMode === "html" && booking.email_html_snapshot ? (
+          {loading ? (
+            <p className="vault-email-plaintext">Loading original email...</p>
+          ) : loadError ? (
+            <p className="vault-email-plaintext" role="alert">
+              {loadError}
+            </p>
+          ) : activeMode === "html" && htmlSnapshot ? (
             <iframe
               className="vault-email-iframe"
               sandbox=""
               referrerPolicy="no-referrer"
               title={booking.source_email_subject || "Original booking email"}
-              srcDoc={buildSandboxedSrcDoc(booking.email_html_snapshot)}
+              srcDoc={buildSandboxedSrcDoc(htmlSnapshot)}
             />
           ) : (
             <pre className="vault-email-plaintext">
-              {booking.email_text_body || "No plain-text content available."}
+              {textBody || "No plain-text content available."}
             </pre>
           )}
         </div>

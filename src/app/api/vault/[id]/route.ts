@@ -9,6 +9,7 @@ import {
   parseDateOnly,
   parseOptionalText,
   parseRequiredText,
+  verifyOwnedVaultLinks,
 } from "@/lib/vault";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -104,6 +105,18 @@ export async function PATCH(request: Request, context: Context) {
     } else {
       return NextResponse.json({ error: "Invalid chapter ID." }, { status: 400 });
     }
+  }
+
+  const ownershipCheck = await verifyOwnedVaultLinks(supabase, user.id, {
+    planId: updates.plan_id ?? null,
+    financeTrackerId: updates.finance_tracker_id ?? null,
+    chapterId: updates.chapter_id ?? null,
+  });
+  if (!ownershipCheck.ok) {
+    return NextResponse.json(
+      { error: ownershipCheck.error },
+      { status: ownershipCheck.status },
+    );
   }
 
   const { data, error } = await supabase

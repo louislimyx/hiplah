@@ -7,6 +7,7 @@ import {
   parseDateOnly,
   parseOptionalText,
   parseRequiredText,
+  verifyOwnedVaultLinks,
 } from "@/lib/vault";
 import { createClient } from "@/lib/supabase/server";
 
@@ -81,6 +82,18 @@ export async function POST(request: Request) {
   }
   if (body.chapter_id && !chapterId) {
     return NextResponse.json({ error: "Invalid chapter ID." }, { status: 400 });
+  }
+
+  const ownershipCheck = await verifyOwnedVaultLinks(supabase, user.id, {
+    planId,
+    financeTrackerId,
+    chapterId,
+  });
+  if (!ownershipCheck.ok) {
+    return NextResponse.json(
+      { error: ownershipCheck.error },
+      { status: ownershipCheck.status },
+    );
   }
 
   // Smart sibling auto-pairing (only when sibling is not already linked to another Vault)
