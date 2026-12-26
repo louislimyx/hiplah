@@ -15,6 +15,7 @@ import {
 } from "@/lib/quotas";
 import type { ChapterVisibility } from "@/types/database";
 import { formatVisibilityLabel } from "@/lib/visibility";
+import BrandMark from "@/components/BrandMark";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
@@ -614,23 +615,9 @@ export default function DashboardClient({
               chapterId && selectedChapterIds.has(chapterId),
             );
             const target = resolveCardTarget(item);
-            const primaryModule: "chapter" | "plan" | "vault" | "finance" =
-              item.chapter
-                ? "chapter"
-                : item.plan
-                  ? "plan"
-                  : item.vault
-                    ? "vault"
-                    : "finance";
-            const showPlanPill = Boolean(item.plan && primaryModule !== "plan");
-            const showVaultPill = Boolean(
-              item.vault && primaryModule !== "vault",
+            const hasAnyModule = Boolean(
+              item.chapter || item.plan || item.vault || item.finance,
             );
-            const showFinancePill = Boolean(
-              item.finance && primaryModule !== "finance",
-            );
-            const hasSecondaryTools =
-              showPlanPill || showVaultPill || showFinancePill;
 
             return (
               <article
@@ -688,7 +675,7 @@ export default function DashboardClient({
                       />
                     ) : (
                       <span className="chapter-cover-placeholder">
-                        <span aria-hidden="true">◇</span>
+                        <BrandMark className="brand-mark chapter-cover-placeholder-logo" />
                         <span className="chapter-cover-placeholder-copy">
                           {target.placeholderLabel}
                         </span>
@@ -766,12 +753,25 @@ export default function DashboardClient({
 
                 <div className="chapter-card-actions chapter-card-actions-unified">
                   <div className="chapter-card-actions-left">
-                    {hasSecondaryTools && (
+                    {hasAnyModule && (
                       <div
                         className="home-module-pills"
-                        aria-label="Attached travel tools"
+                        aria-label="Active modules"
                       >
-                        {showPlanPill && item.plan && (
+                        {item.chapter && (
+                          <Link
+                            className="home-module-pill"
+                            href={`/dashboard/chapters/${item.chapter.id}`}
+                            tabIndex={selectMode ? -1 : undefined}
+                            onClick={(event) => {
+                              if (selectMode) event.preventDefault();
+                              else event.stopPropagation();
+                            }}
+                          >
+                            Chapter
+                          </Link>
+                        )}
+                        {item.plan && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/plans/${item.plan.id}`}
@@ -784,7 +784,7 @@ export default function DashboardClient({
                             Plan
                           </Link>
                         )}
-                        {showVaultPill && item.vault && (
+                        {item.vault && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/vault/${item.vault.id}`}
@@ -808,7 +808,7 @@ export default function DashboardClient({
                             )}
                           </Link>
                         )}
-                        {showFinancePill && item.finance && (
+                        {item.finance && (
                           <Link
                             className="home-module-pill"
                             href={`/dashboard/finance/${item.finance.id}`}
@@ -833,7 +833,10 @@ export default function DashboardClient({
                     onClick={
                       selectMode
                         ? (event) => event.preventDefault()
-                        : () => openShareModal(item)
+                        : (event) => {
+                            event.stopPropagation();
+                            openShareModal(item);
+                          }
                     }
                   >
                     Share
