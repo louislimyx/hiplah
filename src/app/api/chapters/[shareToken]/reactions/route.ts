@@ -8,6 +8,7 @@ import {
 } from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { HEART_REACTION } from "@/lib/reactions";
+import { createServiceClient } from "@/lib/supabase/service";
 import { isLinkAccessible } from "@/lib/visibility";
 
 type ReactionInput = {
@@ -58,7 +59,8 @@ export async function POST(
     return apiError("Photo not found.", 404);
   }
 
-  const { data: existing, error: lookupError } = await supabase
+  const service = createServiceClient();
+  const { data: existing, error: lookupError } = await service
     .from("photo_reactions")
     .select("id")
     .eq("photo_id", photoId)
@@ -75,11 +77,11 @@ export async function POST(
   }
 
   const result = existing
-    ? await supabase
+    ? await service
         .from("photo_reactions")
         .delete()
         .eq("id", existing.id)
-    : await supabase.from("photo_reactions").insert({
+    : await service.from("photo_reactions").insert({
         photo_id: photoId,
         emoji: HEART_REACTION,
         visitor_id: visitorId,

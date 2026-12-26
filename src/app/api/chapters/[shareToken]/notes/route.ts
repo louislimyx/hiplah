@@ -16,6 +16,7 @@ import {
   normalizeNoteBody,
 } from "@/lib/photo-notes";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { createServiceClient } from "@/lib/supabase/service";
 import { isLinkAccessible } from "@/lib/visibility";
 import { cookies } from "next/headers";
 
@@ -76,7 +77,8 @@ export async function POST(
   const guestToken = user
     ? null
     : cookieStore.get(GUEST_TOKEN_COOKIE)?.value || generateGuestToken();
-  const { data: note, error } = await supabase
+  const service = createServiceClient();
+  const { data: note, error } = await service
     .from("photo_notes")
     .insert({
       photo_id: photoId,

@@ -1,6 +1,7 @@
 import { apiErrorResponse } from "@/lib/apiError";
 import { apiError, getAccessibleChapter } from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { createServiceClient } from "@/lib/supabase/service";
 import { isLinkAccessible } from "@/lib/visibility";
 
 export async function POST(
@@ -38,7 +39,8 @@ export async function POST(
     return apiError("Chapter not found.", 404);
   }
 
-  const { error } = await supabase.rpc("increment_chapter_view_count", {
+  const service = createServiceClient();
+  const { error } = await service.rpc("increment_chapter_view_count", {
     target_chapter_id: chapter.id,
   });
   if (error) {
