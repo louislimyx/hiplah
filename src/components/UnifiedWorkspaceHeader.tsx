@@ -669,17 +669,21 @@ export default function UnifiedWorkspaceHeader({
                     }}
                   >
                     <svg
-                      viewBox="0 0 18 18"
-                      width="14"
-                      height="14"
+                      viewBox="0 0 24 24"
+                      width="15"
+                      height="15"
                       aria-hidden="true"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.5"
+                      strokeWidth="1.75"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      <path d="M11.5 3.5h3v3M8 10l6.5-6.5M14 10v4.5h-10v-10H8.5" />
+                      <circle cx="18" cy="5" r="3" />
+                      <circle cx="6" cy="12" r="3" />
+                      <circle cx="18" cy="19" r="3" />
+                      <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                      <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
                     </svg>
                     <span className="unified-ws-share-text">Share</span>
                   </button>

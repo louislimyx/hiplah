@@ -22235,10 +22235,10 @@ a:focus-visible,
   justify-content: center;
   height: 36px;
   padding: 0 14px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--line-strong);
   border-radius: 0;
-  background: rgba(214, 199, 169, 0.12);
-  color: var(--accent-bright);
+  background: transparent;
+  color: var(--paper);
   font-family: var(--font-sans), sans-serif;
   font-size: 12px;
   font-weight: 500;
@@ -22246,12 +22246,18 @@ a:focus-visible,
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 
 .unified-ws-edit-btn:hover {
-  background: rgba(214, 199, 169, 0.22);
-  color: var(--paper);
+  border-color: var(--accent);
+  color: var(--accent-bright);
+}
+
+.unified-ws-edit-btn.is-active {
+  border-color: var(--accent);
+  background: rgba(214, 199, 169, 0.12);
+  color: var(--accent-bright);
 }
 
 .chapter-presentation-shell {
