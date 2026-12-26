@@ -245,17 +245,15 @@ export default function VaultBookingCard({
               Map ↗
             </a>
           )}
-          {booking.needs_review &&
-            onOpenEmail &&
-            bookingHasEmail(booking) && (
-              <button
-                type="button"
-                className="plan-secondary-button vault-action-btn"
-                onClick={() => onOpenEmail(booking)}
-              >
-                View Email
-              </button>
-            )}
+          {onOpenEmail && bookingHasEmail(booking) && (
+            <button
+              type="button"
+              className="plan-secondary-button vault-action-btn"
+              onClick={() => onOpenEmail(booking)}
+            >
+              View email
+            </button>
+          )}
           <button
             type="button"
             className="plan-secondary-button vault-action-btn"

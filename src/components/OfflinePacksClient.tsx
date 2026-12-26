@@ -1325,6 +1325,7 @@ function OfflineTripReader({
                 onOpenDetails={(b) => setDrawerBooking(b)}
                 onOpenDriverCard={(b) => setDriverBooking(b)}
                 onOpenTicketViewer={(b) => setTicketViewerState({ booking: b })}
+                onOpenEmail={(b) => setEmailViewerBooking(b)}
               />
             </section>
           )}
