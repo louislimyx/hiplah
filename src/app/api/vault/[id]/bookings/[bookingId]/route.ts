@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import {
@@ -75,7 +76,7 @@ export async function PATCH(request: Request, context: Context) {
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]", error, "Request failed. Please try again.", 400);
   }
   if (!booking) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
@@ -142,7 +143,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("vault_id", vault.id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]", error, "Request failed. Please try again.", 500);
   }
 
   if (r2Keys.length > 0) {

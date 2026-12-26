@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { fetchRowsInChunks } from "@/lib/data/chapters";
 import { MAX_PLAN_DAYS, getOwnedPlan, getPlanContents, readJson } from "@/lib/plans";
 import {
@@ -39,7 +40,7 @@ export async function POST(request: Request, context: Context) {
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
   const contents = await getPlanContents(owned.supabase, [owned.plan.id]);
   if (contents.error) {
-    return Response.json({ error: contents.error.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/import", contents.error, "Unable to load plan.", 500);
   }
 
   const nextDayOffset =
@@ -100,10 +101,7 @@ export async function POST(request: Request, context: Context) {
       }
     }
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to import days." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/plans/[id]/import", error, "Unable to import days.", 500);
   }
 
   if (input.updateMetadata === true) {
@@ -118,7 +116,7 @@ export async function POST(request: Request, context: Context) {
       })
       .eq("id", owned.plan.id)
       .eq("owner_id", owned.user.id);
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/[id]/import", error, "Request failed. Please try again.", 500);
   }
 
   const refreshed = await loadOwnedDetail(

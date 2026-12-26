@@ -22,7 +22,7 @@ export const VAULT_SELECT =
   "id, owner_id, title, country, start_date, end_date, chapter_id, plan_id, finance_tracker_id, share_token, companion_enabled, pin_version, inbound_email_token, inbound_email_enabled, created_at, updated_at";
 
 export const VAULT_BOOKING_SELECT =
-  "id, vault_id, category, status, visibility, title, provider, confirmation_code, start_at, end_at, timezone, end_timezone, all_day, location_name, address, local_address, map_url, free_cancel_until, amount_minor, currency, details_json, notes, pushed_plan_stop_id, pushed_finance_entry_id, source, source_type, source_ref, needs_review, source_email_message_id, source_email_from, source_email_subject, source_email_received_at, email_text_body, email_html_snapshot, sort_order, created_at, updated_at";
+  "id, vault_id, category, status, visibility, title, provider, confirmation_code, start_at, end_at, timezone, end_timezone, all_day, location_name, address, local_address, map_url, free_cancel_until, amount_minor, currency, details_json, notes, pushed_plan_stop_id, pushed_finance_entry_id, source, source_type, source_ref, needs_review, source_email_message_id, source_email_from, source_email_subject, source_email_received_at, sort_order, created_at, updated_at";
 
 // Never expose r2_key to client payloads; only server streaming/delete routes read r2_key.
 export const VAULT_ATTACHMENT_CLIENT_SELECT =
@@ -230,6 +230,55 @@ export function parseVaultBookingInput(
   };
 }
 
+export async function verifyOwnedVaultLinks(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  links: {
+    planId?: string | null;
+    financeTrackerId?: string | null;
+    chapterId?: string | null;
+  },
+): Promise<{ ok: true } | { ok: false; error: string; status: 403 | 404 }> {
+  const [planRes, financeRes, chapterRes] = await Promise.all([
+    links.planId
+      ? supabase
+          .from("trip_plans")
+          .select("id")
+          .eq("id", links.planId)
+          .eq("owner_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: { id: "skip" }, error: null }),
+    links.financeTrackerId
+      ? supabase
+          .from("expense_trackers")
+          .select("id")
+          .eq("id", links.financeTrackerId)
+          .eq("owner_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: { id: "skip" }, error: null }),
+    links.chapterId
+      ? supabase
+          .from("chapters")
+          .select("id")
+          .eq("id", links.chapterId)
+          .eq("owner_id", userId)
+          .maybeSingle()
+      : Promise.resolve({ data: { id: "skip" }, error: null }),
+  ]);
+
+  if (links.planId && !planRes.data) {
+    return { ok: false, error: "Linked Plan not found.", status: 403 };
+  }
+  if (links.financeTrackerId && !financeRes.data) {
+    return { ok: false, error: "Linked Expense Tracker not found.", status: 403 };
+  }
+  if (links.chapterId && !chapterRes.data) {
+    return { ok: false, error: "Linked Chapter not found.", status: 403 };
+  }
+
+  return { ok: true };
+}
+
 export async function getOwnedVault(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -320,11 +369,21 @@ export async function loadVaultDetail(
     attachmentsByBooking.set(att.booking_id, list);
   }
 
-  const hydratedBookings: VaultBooking[] = (bookings ?? []).map((row) => ({
-    ...row,
-    details_json: sanitizeVaultDetailsJson(row.details_json as Json),
-    attachments: attachmentsByBooking.get(row.id) ?? [],
-  }));
+  const hydratedBookings: VaultBooking[] = (bookings ?? []).map((row) => {
+    const isInboundEmail =
+      row.source === "email_forward" ||
+      row.source_type === "email_inbound" ||
+      Boolean(row.source_email_message_id);
+    return {
+      ...row,
+      email_text_body: null,
+      email_html_snapshot: null,
+      has_email_body: isInboundEmail,
+      has_email_html: isInboundEmail,
+      details_json: sanitizeVaultDetailsJson(row.details_json as Json),
+      attachments: attachmentsByBooking.get(row.id) ?? [],
+    };
+  });
 
   return {
     ...vault,

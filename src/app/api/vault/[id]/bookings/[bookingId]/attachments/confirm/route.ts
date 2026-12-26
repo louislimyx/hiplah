@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import {
   MAX_STORAGE_BYTES_PER_USER,
@@ -159,13 +160,7 @@ export async function POST(request: Request, context: Context) {
     }
   } catch (error) {
     await deleteVaultR2ObjectsInBatches([r2Key]);
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error ? error.message : "Unable to verify quota.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/confirm", error, "Unable to verify quota.", 500);
   }
 
   const isPrimary =
@@ -199,7 +194,7 @@ export async function POST(request: Request, context: Context) {
 
   if (insertError) {
     await deleteVaultR2ObjectsInBatches([r2Key]);
-    return NextResponse.json({ error: insertError.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/attachments/confirm", insertError, "Request failed. Please try again.", 400);
   }
 
   await supabase

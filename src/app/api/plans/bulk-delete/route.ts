@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { isUuid } from "@/lib/plans";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
     .select("id");
 
   if (deleteError) {
-    return Response.json({ error: deleteError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/bulk-delete", deleteError, "Request failed. Please try again.", 500);
   }
 
   const deletedIds = (deletedRows ?? []).map((row) => row.id);

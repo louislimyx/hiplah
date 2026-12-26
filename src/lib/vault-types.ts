@@ -116,11 +116,28 @@ export type VaultBooking = {
   source_email_received_at?: string | null;
   email_text_body?: string | null;
   email_html_snapshot?: string | null;
+  has_email_body?: boolean;
+  has_email_html?: boolean;
   sort_order: number;
   created_at: string;
   updated_at: string;
   attachments: VaultAttachment[];
 };
+
+export function bookingHasEmail(
+  booking: Pick<
+    VaultBooking,
+    "email_html_snapshot" | "email_text_body" | "has_email_html" | "has_email_body"
+  > | null | undefined,
+): boolean {
+  if (!booking) return false;
+  return Boolean(
+    booking.has_email_html ||
+      booking.has_email_body ||
+      booking.email_html_snapshot?.trim() ||
+      booking.email_text_body?.trim(),
+  );
+}
 
 export type VaultLinkedPlan = {
   id: string;

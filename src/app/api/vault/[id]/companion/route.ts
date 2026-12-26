@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { generateVaultShareToken, getOwnedVault } from "@/lib/vault";
 import {
@@ -67,10 +68,7 @@ export async function PATCH(request: Request, context: Context) {
 
   if (error) {
     console.error("Unable to update vault companion access:", error);
-    return NextResponse.json(
-      { error: error.message || "Unable to save companion access." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/vault/[id]/companion", error, "Unable to save companion access.", 500);
   }
 
   const status = data?.[0];

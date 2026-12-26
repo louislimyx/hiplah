@@ -1,5 +1,50 @@
 import type { NextConfig } from "next";
 
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https:",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob:",
+].join("; ");
+
+const GLOBAL_SECURITY_HEADERS = [
+  {
+    key: "X-Content-Type-Options",
+    value: "nosniff",
+  },
+  {
+    key: "X-Frame-Options",
+    value: "DENY",
+  },
+  {
+    key: "Referrer-Policy",
+    value: "strict-origin-when-cross-origin",
+  },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), payment=(), usb=()",
+  },
+  {
+    key: "Content-Security-Policy-Report-Only",
+    value: CSP_REPORT_ONLY,
+  },
+];
+
+const TOKENIZED_ROUTE_HEADERS = [
+  {
+    key: "Referrer-Policy",
+    value: "no-referrer",
+  },
+];
+
 const nextConfig: NextConfig = {
   /* config options here */
   allowedDevOrigins: ["192.168.1.99", "127.0.0.1", "localhost"],
@@ -13,6 +58,30 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        source: "/(.*)",
+        headers: GLOBAL_SECURITY_HEADERS,
+      },
+      {
+        source: "/trip/:path*",
+        headers: TOKENIZED_ROUTE_HEADERS,
+      },
+      {
+        source: "/plan/:path*",
+        headers: TOKENIZED_ROUTE_HEADERS,
+      },
+      {
+        source: "/vault/:path*",
+        headers: TOKENIZED_ROUTE_HEADERS,
+      },
+      {
+        source: "/finance/:path*",
+        headers: TOKENIZED_ROUTE_HEADERS,
+      },
+      {
+        source: "/u/:path*",
+        headers: TOKENIZED_ROUTE_HEADERS,
+      },
       {
         source: "/sw.js",
         headers: [

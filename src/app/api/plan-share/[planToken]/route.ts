@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   companionUnauthorized,
   readCompanionDetail,
@@ -36,9 +37,6 @@ export async function GET(_request: Request, context: Context) {
       isOwner: access.isOwner,
     });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Unable to load this plan." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/plan-share/[planToken]", error, "Unable to load this plan.", 500);
   }
 }

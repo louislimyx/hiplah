@@ -19,12 +19,15 @@ const MAX_FALLBACK_KEYS = 2000;
 const requests = new Map<string, number[]>();
 
 export function getClientIp(request: Request) {
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  const vercelIp = vercelForwarded?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp;
+
   const forwardedFor = request.headers.get("x-forwarded-for");
-  return (
-    forwardedFor?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
+  const forwardedIp = forwardedFor?.split(",")[0]?.trim();
+  if (forwardedIp) return forwardedIp;
+
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 export async function rateLimit(

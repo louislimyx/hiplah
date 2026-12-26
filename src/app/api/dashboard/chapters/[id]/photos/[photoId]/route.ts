@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
@@ -38,7 +39,7 @@ export async function PATCH(request: Request, { params }: PhotoRouteContext) {
     .eq("chapter_id", chapter.id)
     .select("*")
     .maybeSingle();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]/photos/[photoId]", error, "Request failed. Please try again.", 500);
   if (!photo) return Response.json({ error: "Photo not found." }, { status: 404 });
 
   revalidatePath(`/dashboard/chapters/${chapter.id}`);
@@ -58,7 +59,7 @@ export async function DELETE(_request: Request, { params }: PhotoRouteContext) {
     .eq("chapter_id", chapter.id)
     .maybeSingle();
   if (photoError) {
-    return Response.json({ error: photoError.message }, { status: 500 });
+    return apiErrorResponse("api/dashboard/chapters/[id]/photos/[photoId]", photoError, "Request failed. Please try again.", 500);
   }
   if (!photo) return Response.json({ error: "Photo not found." }, { status: 404 });
 
@@ -81,7 +82,7 @@ export async function DELETE(_request: Request, { params }: PhotoRouteContext) {
     .delete()
     .eq("id", photoId)
     .eq("chapter_id", chapter.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]/photos/[photoId]", error, "Request failed. Please try again.", 500);
 
   revalidatePath(`/dashboard/chapters/${chapter.id}`);
   revalidatePath("/dashboard");

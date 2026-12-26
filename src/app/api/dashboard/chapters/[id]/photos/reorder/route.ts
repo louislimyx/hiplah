@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 
@@ -28,7 +29,7 @@ export async function PATCH(
     .from("photos")
     .select("id")
     .eq("chapter_id", chapter.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]/photos/reorder", error, "Request failed. Please try again.", 500);
 
   const chapterPhotoIds = new Set((photos ?? []).map((photo) => photo.id));
   if (
@@ -48,7 +49,7 @@ export async function PATCH(
       .eq("id", photoId)
       .eq("chapter_id", chapter.id);
     if (updateError) {
-      return Response.json({ error: updateError.message }, { status: 500 });
+      return apiErrorResponse("api/dashboard/chapters/[id]/photos/reorder", updateError, "Request failed. Please try again.", 500);
     }
   }
 

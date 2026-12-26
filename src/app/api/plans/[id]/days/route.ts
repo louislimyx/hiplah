@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   DAY_SELECT,
   getOwnedPlan,
@@ -96,7 +97,7 @@ export async function POST(request: Request, context: Context) {
       .eq("parent_chapter_id", owned.plan.chapter_id)
       .eq("owner_id", owned.user.id)
       .maybeSingle();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans/[id]/days", error, "Request failed. Please try again.", 500);
     if (!chapter) {
       return Response.json(
         { error: "You cannot link that subchapter." },
@@ -113,7 +114,7 @@ export async function POST(request: Request, context: Context) {
     .order("sort_order", { ascending: false })
     .limit(1);
   if (orderError) {
-    return Response.json({ error: orderError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/days", orderError, "Request failed. Please try again.", 500);
   }
   if ((count ?? 0) >= MAX_PLAN_DAYS) {
     return Response.json(
@@ -150,7 +151,7 @@ export async function POST(request: Request, context: Context) {
     })
     .select(DAY_SELECT)
     .single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/days", error, "Request failed. Please try again.", 500);
   if (owned.plan.chapter_id) {
     try {
       await syncPlanToLinkedChapter(
@@ -159,12 +160,10 @@ export async function POST(request: Request, context: Context) {
         owned.plan.id,
       );
     } catch (syncError) {
+      console.error("[api/plans/[id]/days] Subchapter sync failed:", syncError);
       return Response.json(
         {
-          error:
-            syncError instanceof Error
-              ? syncError.message
-              : "Day added but its subchapter could not be created.",
+          error: "Day added but its subchapter could not be created.",
           day: { ...day, stops: [] },
         },
         { status: 500 },

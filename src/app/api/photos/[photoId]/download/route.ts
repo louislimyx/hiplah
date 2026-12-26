@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { connection } from "next/server";
 import { NextResponse } from "next/server";
 import { resolveChapterDownloadAccess } from "@/lib/chapter-downloads";
@@ -23,7 +24,7 @@ export async function GET(
     .eq("id", photoId)
     .maybeSingle();
   if (photoError) {
-    return NextResponse.json({ error: photoError.message }, { status: 500 });
+    return apiErrorResponse("api/photos/[photoId]/download", photoError, "Request failed. Please try again.", 500);
   }
   if (!photo?.original_key) {
     return NextResponse.json({ error: "Original photo not found." }, { status: 404 });
@@ -37,7 +38,7 @@ export async function GET(
     .eq("id", photo.chapter_id)
     .maybeSingle();
   if (chapterError) {
-    return NextResponse.json({ error: chapterError.message }, { status: 500 });
+    return apiErrorResponse("api/photos/[photoId]/download", chapterError, "Request failed. Please try again.", 500);
   }
   if (
     !chapter ||
@@ -54,15 +55,7 @@ export async function GET(
       user?.id,
     );
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to check chapter download setting.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/photos/[photoId]/download", error, "Unable to check chapter download setting.", 500);
   }
   if (!downloadAccess.canDownload) {
     return NextResponse.json(

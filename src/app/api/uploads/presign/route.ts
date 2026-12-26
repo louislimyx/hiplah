@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import {
@@ -67,19 +68,13 @@ export async function POST(request: Request) {
     .select("id", { count: "exact", head: true })
     .eq("chapter_id", chapter.id);
   if (photoCountError) {
-    return NextResponse.json(
-      { error: photoCountError.message },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/uploads/presign", photoCountError, "Request failed. Please try again.", 500);
   }
   let totalStorageBytes = 0;
   try {
     totalStorageBytes = (await getUserQuotaUsage(supabase)).totalStorageBytes;
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to load quota." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/uploads/presign", error, "Unable to load quota.", 500);
   }
   if ((photoCount ?? 0) >= MAX_PHOTOS_PER_CHAPTER) {
     return NextResponse.json(

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { readJson } from "@/lib/plans";
 import { getOwnedTracker, loadTrackerDetail } from "@/lib/finance";
 import { validateBatchImportEntries } from "@/lib/financeEntries";
@@ -39,7 +40,7 @@ export async function POST(request: Request, context: Context) {
     .in("client_tx_id", txIds);
 
   if (existingError) {
-    return Response.json({ error: existingError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/import", existingError, "Request failed. Please try again.", 500);
   }
 
   const existingTxIds = new Set(
@@ -76,7 +77,7 @@ export async function POST(request: Request, context: Context) {
 
     if (insertError) {
       const status = insertError.code === "23505" ? 409 : 500;
-      return Response.json({ error: insertError.message }, { status });
+      return apiErrorResponse("api/finance/[id]/import", insertError, "Request failed. Please try again.", status);
     }
 
     const entryIdByTxId = new Map<string, string>();
@@ -123,7 +124,7 @@ export async function POST(request: Request, context: Context) {
             .in("id", insertedIds)
             .eq("tracker_id", auth.tracker.id);
         }
-        return Response.json({ error: splitsError.message }, { status: 500 });
+        return apiErrorResponse("api/finance/[id]/import", splitsError, "Request failed. Please try again.", 500);
       }
     }
 
@@ -153,14 +154,6 @@ export async function POST(request: Request, context: Context) {
       { status: importedCount > 0 ? 201 : 200 },
     );
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Expenses imported, but unable to recompute balances.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/import", error, "Expenses imported, but unable to recompute balances.", 500);
   }
 }

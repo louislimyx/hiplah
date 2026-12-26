@@ -5,6 +5,7 @@ import { formatMinorAmount } from "@/lib/financeMath";
 import { MAX_VAULT_ATTACHMENTS_PER_BOOKING, formatBytes } from "@/lib/quotas";
 import { uploadVaultAttachment } from "@/lib/vaultClientUpload";
 import {
+  bookingHasEmail,
   VAULT_CATEGORY_LABELS,
   VAULT_STATUS_LABELS,
   buildVaultMapLink,
@@ -304,7 +305,7 @@ export default function VaultBookingDrawer({
             </div>
           )}
 
-          {(booking.email_html_snapshot || booking.email_text_body) && (
+          {bookingHasEmail(booking) && (
             <div className="vault-drawer-section">
               <span className="vault-section-kicker">FORWARDED EMAIL</span>
               {booking.source_email_subject && (

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { revalidatePath } from "next/cache";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 
@@ -27,7 +28,7 @@ export async function PATCH(
     .select("id")
     .eq("parent_chapter_id", chapter.id)
     .eq("owner_id", user.id);
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/dashboard/chapters/[id]/subchapters/reorder", error, "Request failed. Please try again.", 500);
   const validIds = new Set((subchapters ?? []).map((item) => item.id));
   if (
     orderedIds.length !== validIds.size ||
@@ -48,7 +49,7 @@ export async function PATCH(
       .eq("parent_chapter_id", chapter.id)
       .eq("owner_id", user.id);
     if (updateError) {
-      return Response.json({ error: updateError.message }, { status: 500 });
+      return apiErrorResponse("api/dashboard/chapters/[id]/subchapters/reorder", updateError, "Request failed. Please try again.", 500);
     }
   }
 

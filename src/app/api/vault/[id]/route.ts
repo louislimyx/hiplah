@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { deleteVaultR2ObjectsInBatches } from "@/lib/r2";
 import {
@@ -8,6 +9,7 @@ import {
   parseDateOnly,
   parseOptionalText,
   parseRequiredText,
+  verifyOwnedVaultLinks,
 } from "@/lib/vault";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -31,10 +33,7 @@ export async function GET(_request: Request, context: Context) {
     }
     return NextResponse.json(detail);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Unable to load Vault." },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/vault/[id]", error, "Unable to load Vault.", 500);
   }
 }
 
@@ -108,6 +107,18 @@ export async function PATCH(request: Request, context: Context) {
     }
   }
 
+  const ownershipCheck = await verifyOwnedVaultLinks(supabase, user.id, {
+    planId: updates.plan_id ?? null,
+    financeTrackerId: updates.finance_tracker_id ?? null,
+    chapterId: updates.chapter_id ?? null,
+  });
+  if (!ownershipCheck.ok) {
+    return NextResponse.json(
+      { error: ownershipCheck.error },
+      { status: ownershipCheck.status },
+    );
+  }
+
   const { data, error } = await supabase
     .from("trip_vaults")
     .update(updates)
@@ -123,7 +134,7 @@ export async function PATCH(request: Request, context: Context) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault/[id]", error, "Request failed. Please try again.", 400);
   }
 
   return NextResponse.json({ vault: data });
@@ -159,7 +170,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("owner_id", user.id);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault/[id]", error, "Request failed. Please try again.", 500);
   }
 
   if (r2Keys.length > 0) {

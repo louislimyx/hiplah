@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { readJson } from "@/lib/plans";
 import {
   ENTRY_SELECT,
@@ -82,7 +83,7 @@ export async function POST(request: Request, context: Context) {
 
   if (insertError) {
     const status = insertError.code === "23505" ? 409 : 500;
-    return Response.json({ error: insertError.message }, { status });
+    return apiErrorResponse("api/finance/[id]/entries", insertError, "Request failed. Please try again.", status);
   }
 
   const { error: splitsError } = await auth.supabase
@@ -103,7 +104,7 @@ export async function POST(request: Request, context: Context) {
       .delete()
       .eq("id", insertedEntry.id)
       .eq("tracker_id", auth.tracker.id);
-    return Response.json({ error: splitsError.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]/entries", splitsError, "Request failed. Please try again.", 500);
   }
 
   await auth.supabase
@@ -129,14 +130,6 @@ export async function POST(request: Request, context: Context) {
       { status: 201 },
     );
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Entry created, but unable to recompute balances.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]/entries", error, "Entry created, but unable to recompute balances.", 500);
   }
 }

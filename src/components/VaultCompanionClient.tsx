@@ -15,6 +15,7 @@ import {
 import { formatMinorAmount } from "@/lib/financeMath";
 import {
   loadVaultDriverCardModal,
+  loadVaultEmailViewerModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import { formatBytes } from "@/lib/quotas";
@@ -22,6 +23,7 @@ import {
   VAULT_CATEGORIES,
   VAULT_CATEGORY_LABELS,
   VAULT_STATUS_LABELS,
+  bookingHasEmail,
   buildVaultMapLink,
   formatFreeCancelCountdown,
   formatVaultDateTime,
@@ -33,6 +35,9 @@ import {
 } from "@/lib/vault-types";
 
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
+const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
+  ssr: false,
+});
 const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
   ssr: false,
 });
@@ -81,6 +86,8 @@ export default function VaultCompanionClient({
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [drawerBooking, setDrawerBooking] = useState<VaultBooking | null>(null);
+  const [emailViewerBooking, setEmailViewerBooking] =
+    useState<VaultBooking | null>(null);
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
@@ -757,6 +764,27 @@ export default function VaultCompanionClient({
                 </div>
               )}
 
+              {bookingHasEmail(drawerBooking) && (
+                <div className="vault-drawer-section">
+                  <span className="vault-section-kicker">FORWARDED EMAIL</span>
+                  {drawerBooking.source_email_subject && (
+                    <p className="vault-drawer-line">
+                      <strong>Subject:</strong>{" "}
+                      {drawerBooking.source_email_subject}
+                    </p>
+                  )}
+                  <div className="vault-email-drawer-actions">
+                    <button
+                      type="button"
+                      className="plan-secondary-button"
+                      onClick={() => setEmailViewerBooking(drawerBooking)}
+                    >
+                      View original email
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {drawerBooking.notes && (
                 <div className="vault-drawer-section">
                   <span className="vault-section-kicker">NOTES</span>
@@ -817,6 +845,50 @@ export default function VaultCompanionClient({
           attachmentBaseUrl={attachmentBaseUrl}
           offlineScopeKey={companionScopeKey}
           onClose={() => setTicketViewerState(null)}
+        />
+      )}
+
+      {emailViewerBooking && (
+        <VaultEmailViewerModal
+          booking={emailViewerBooking}
+          emailFetchUrl={`/api/vault/companion/${encodeURIComponent(vaultToken)}/bookings/${emailViewerBooking.id}/email`}
+          onEmailLoaded={(bookingId, payload) => {
+            setDetail((curr) =>
+              curr
+                ? {
+                    ...curr,
+                    bookings: curr.bookings.map((b) =>
+                      b.id === bookingId
+                        ? {
+                            ...b,
+                            email_text_body: payload.email_text_body,
+                            email_html_snapshot: payload.email_html_snapshot,
+                          }
+                        : b,
+                    ),
+                  }
+                : curr,
+            );
+            setDrawerBooking((curr) =>
+              curr && curr.id === bookingId
+                ? {
+                    ...curr,
+                    email_text_body: payload.email_text_body,
+                    email_html_snapshot: payload.email_html_snapshot,
+                  }
+                : curr,
+            );
+            setEmailViewerBooking((curr) =>
+              curr && curr.id === bookingId
+                ? {
+                    ...curr,
+                    email_text_body: payload.email_text_body,
+                    email_html_snapshot: payload.email_html_snapshot,
+                  }
+                : curr,
+            );
+          }}
+          onClose={() => setEmailViewerBooking(null)}
         />
       )}
     </main>

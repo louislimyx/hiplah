@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import { parseRequiredText, readJson } from "@/lib/plans";
@@ -26,15 +27,7 @@ export async function GET() {
     const trackers = await listOwnedTrackerSummaries(supabase, user.id);
     return Response.json({ trackers });
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to load expense trackers.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance", error, "Unable to load expense trackers.", 500);
   }
 }
 
@@ -141,7 +134,7 @@ export async function POST(request: Request) {
 
   if (insertError) {
     const status = insertError.code === "23505" ? 409 : 500;
-    return Response.json({ error: insertError.message }, { status });
+    return apiErrorResponse("api/finance", insertError, "Request failed. Please try again.", status);
   }
 
   const { data: members, error: membersError } = await supabase
@@ -162,7 +155,7 @@ export async function POST(request: Request) {
       .delete()
       .eq("id", tracker.id)
       .eq("owner_id", user.id);
-    return Response.json({ error: membersError.message }, { status: 500 });
+    return apiErrorResponse("api/finance", membersError, "Request failed. Please try again.", 500);
   }
 
   return Response.json(

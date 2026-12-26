@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import { getRegionForCountry } from "@/lib/taxonomy";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
@@ -30,14 +31,14 @@ export async function GET() {
     .eq("owner_id", user.id)
     .order("start_date", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans", error, "Request failed. Please try again.", 500);
 
   const contents = await getPlanContents(
     supabase,
     (plans ?? []).map((plan) => plan.id),
   );
   if (contents.error) {
-    return Response.json({ error: contents.error.message }, { status: 500 });
+    return apiErrorResponse("api/plans", contents.error, "Unable to load plans.", 500);
   }
   const linkedIds = (plans ?? [])
     .map((plan) => plan.chapter_id)
@@ -52,7 +53,7 @@ export async function GET() {
         .eq("owner_id", user.id)
     : { data: [], error: null };
   if (chapterError) {
-    return Response.json({ error: chapterError.message }, { status: 500 });
+    return apiErrorResponse("api/plans", chapterError, "Request failed. Please try again.", 500);
   }
   return Response.json({
     plans: (plans ?? []).map((plan) => ({
@@ -129,7 +130,7 @@ export async function POST(request: Request) {
       .eq("id", input.chapterId)
       .eq("owner_id", user.id)
       .maybeSingle();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans", error, "Request failed. Please try again.", 500);
     if (!chapter || chapter.parent_chapter_id) {
       return Response.json(
         { error: "You can only link a top-level chapter you own." },
@@ -142,7 +143,7 @@ export async function POST(request: Request) {
       .eq("chapter_id", chapter.id)
       .maybeSingle();
     if (linkedError) {
-      return Response.json({ error: linkedError.message }, { status: 500 });
+      return apiErrorResponse("api/plans", linkedError, "Request failed. Please try again.", 500);
     }
     if (linkedPlan) {
       return Response.json(
@@ -156,10 +157,7 @@ export async function POST(request: Request) {
     try {
       usage = await getUserQuotaUsage(supabase);
     } catch (error) {
-      return Response.json(
-        { error: error instanceof Error ? error.message : "Unable to load quota." },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans", error, "Unable to load quota.", 500);
     }
     if (usage.topLevelChapterCount >= MAX_CHAPTERS_PER_USER) {
       return Response.json(
@@ -184,7 +182,7 @@ export async function POST(request: Request) {
       })
       .select("id")
       .single();
-    if (error) return Response.json({ error: error.message }, { status: 500 });
+    if (error) return apiErrorResponse("api/plans", error, "Request failed. Please try again.", 500);
     chapterId = chapter.id;
     createdChapterId = chapter.id;
   }
@@ -219,7 +217,7 @@ export async function POST(request: Request) {
         .eq("owner_id", user.id);
     }
     const status = error.code === "23505" ? 409 : 500;
-    return Response.json({ error: error.message }, { status });
+    return apiErrorResponse("api/plans", error, "Request failed. Please try again.", status);
   }
 
   const dayRows = buildPlanDays(plan.id, dates.start, dates.end);
@@ -248,7 +246,7 @@ export async function POST(request: Request) {
         .eq("id", createdChapterId)
         .eq("owner_id", user.id);
     }
-    return Response.json({ error: dayError.message }, { status: 500 });
+    return apiErrorResponse("api/plans", dayError, "Request failed. Please try again.", 500);
   }
   if (createdChapterId) {
     try {
@@ -260,15 +258,7 @@ export async function POST(request: Request) {
         .delete()
         .eq("id", createdChapterId)
         .eq("owner_id", user.id);
-      return Response.json(
-        {
-          error:
-            syncError instanceof Error
-              ? syncError.message
-              : "Unable to create linked day subchapters.",
-        },
-        { status: 500 },
-      );
+      return apiErrorResponse("api/plans", syncError, "Unable to create linked day subchapters.", 500);
     }
   }
   const { data: linkedChapter, error: linkedChapterError } = chapterId
@@ -280,7 +270,7 @@ export async function POST(request: Request) {
         .maybeSingle()
     : { data: null, error: null };
   if (linkedChapterError) {
-    return Response.json({ error: linkedChapterError.message }, { status: 500 });
+    return apiErrorResponse("api/plans", linkedChapterError, "Request failed. Please try again.", 500);
   }
 
   return Response.json(

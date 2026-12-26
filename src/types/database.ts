@@ -1475,6 +1475,36 @@ export type Database = {
         Args: { p_token: string };
         Returns: Json;
       };
+      get_owner_storage_bytes: {
+        Args: { p_owner_id: string };
+        Returns: number;
+      };
+      get_companion_booking_email: {
+        Args: {
+          p_token: string;
+          p_booking_id: string;
+        };
+        Returns: Array<{
+          booking_id: string;
+          source_email_subject: string | null;
+          source_email_received_at: string | null;
+          email_text_body: string | null;
+          email_html_snapshot: string | null;
+        }>;
+      };
+      get_vault_companion_booking_email: {
+        Args: {
+          p_vault_id: string;
+          p_booking_id: string;
+        };
+        Returns: Array<{
+          booking_id: string;
+          source_email_subject: string | null;
+          source_email_received_at: string | null;
+          email_text_body: string | null;
+          email_html_snapshot: string | null;
+        }>;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

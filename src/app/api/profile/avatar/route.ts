@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { deleteR2Objects, generateMediaUrl, r2 } from "@/lib/r2";
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) {
-    return Response.json({ error: profileError.message }, { status: 500 });
+    return apiErrorResponse("api/profile/avatar", profileError, "Request failed. Please try again.", 500);
   }
 
   let image: Buffer;
@@ -93,7 +94,7 @@ export async function POST(request: Request) {
     await deleteR2Objects([avatarKey]).catch((cleanupError) => {
       console.error("New avatar cleanup failed", cleanupError);
     });
-    return Response.json({ error: updateError.message }, { status: 500 });
+    return apiErrorResponse("api/profile/avatar", updateError, "Request failed. Please try again.", 500);
   }
 
   if (currentProfile?.avatar_key) {
@@ -123,7 +124,7 @@ export async function DELETE() {
     .select("avatar_key")
     .eq("id", user.id)
     .maybeSingle();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/profile/avatar", error, "Request failed. Please try again.", 500);
   if (!profile?.avatar_key) {
     return Response.json({ avatarUrl: null });
   }
@@ -143,7 +144,7 @@ export async function DELETE() {
     .update({ avatar_key: null })
     .eq("id", user.id);
   if (updateError) {
-    return Response.json({ error: updateError.message }, { status: 500 });
+    return apiErrorResponse("api/profile/avatar", updateError, "Request failed. Please try again.", 500);
   }
 
   return Response.json({ avatarUrl: null });

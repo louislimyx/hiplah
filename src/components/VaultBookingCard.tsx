@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   VAULT_CATEGORY_LABELS,
   VAULT_STATUS_LABELS,
+  bookingHasEmail,
   buildVaultMapLink,
   formatFreeCancelCountdown,
   formatVaultDateTime,
@@ -246,7 +247,7 @@ export default function VaultBookingCard({
           )}
           {booking.needs_review &&
             onOpenEmail &&
-            (booking.email_html_snapshot || booking.email_text_body) && (
+            bookingHasEmail(booking) && (
               <button
                 type="button"
                 className="plan-secondary-button vault-action-btn"

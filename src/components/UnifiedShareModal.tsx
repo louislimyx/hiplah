@@ -21,6 +21,7 @@ type ShareState = {
     share_vault: boolean;
     has_pin: boolean;
   } | null;
+  companionNeedsSync?: boolean;
   singleModuleLinks: {
     plan: { id: string; share_token: string; companion_enabled: boolean } | null;
     finance: { id: string; share_token: string; companion_enabled: boolean } | null;
@@ -164,6 +165,49 @@ export default function UnifiedShareModal({
     }
   }
 
+  async function createOrSyncCompanionLink() {
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const res = await fetch("/api/dashboard/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chapterId: links.chapterId ?? null,
+          planId: links.planId ?? null,
+          vaultId: links.vaultId ?? null,
+          trackerId: links.trackerId ?? null,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        companion?: ShareState["companion"];
+        companionNeedsSync?: boolean;
+      };
+      if (!res.ok || !data.companion) {
+        throw new Error(data.error ?? "Unable to create companion link.");
+      }
+      setState((curr) =>
+        curr
+          ? {
+              ...curr,
+              companion: data.companion!,
+              companionNeedsSync: Boolean(data.companionNeedsSync),
+            }
+          : curr,
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to create companion link.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function patchCompanion(updates: {
     isEnabled?: boolean;
     sharePlan?: boolean;
@@ -224,6 +268,9 @@ export default function UnifiedShareModal({
     state?.singleModuleLinks.plan ||
       state?.singleModuleLinks.finance ||
       state?.singleModuleLinks.vault,
+  );
+  const hasCompanionTools = Boolean(
+    links.planId || links.vaultId || links.trackerId,
   );
 
   return (
@@ -346,7 +393,7 @@ export default function UnifiedShareModal({
               )}
 
               {/* Card 2: Companion Trip Link (Travel Buddies) */}
-              {state?.companion && (
+              {hasCompanionTools && (
                 <section
                   className="unified-share-card"
                   aria-labelledby="share-card-companion"
@@ -356,24 +403,61 @@ export default function UnifiedShareModal({
                       <span className="plan-kicker">TRAVEL BUDDIES</span>
                       <h3 id="share-card-companion">Companion Trip Link</h3>
                     </div>
-                    <label className="unified-share-switch">
-                      <input
-                        type="checkbox"
-                        checked={state.companion.is_enabled}
-                        disabled={saving}
-                        onChange={(event) =>
-                          void patchCompanion({
-                            isEnabled: event.target.checked,
-                          })
-                        }
-                      />
-                      <span>
-                        {state.companion.is_enabled ? "Active" : "Paused"}
-                      </span>
-                    </label>
+                    {state?.companion && (
+                      <label className="unified-share-switch">
+                        <input
+                          type="checkbox"
+                          checked={state.companion.is_enabled}
+                          disabled={saving}
+                          onChange={(event) =>
+                            void patchCompanion({
+                              isEnabled: event.target.checked,
+                            })
+                          }
+                        />
+                        <span>
+                          {state.companion.is_enabled ? "Active" : "Paused"}
+                        </span>
+                      </label>
+                    )}
                   </div>
 
-                  <div className="unified-trip-checkboxes">
+                  {!state?.companion ? (
+                    <>
+                      <p className="unified-share-privacy-note">
+                        Create one link to share your Plan, Vault (shared
+                        bookings only), or Finance tracker with travel buddies.
+                      </p>
+                      <div className="unified-share-action-row">
+                        <button
+                          type="button"
+                          className="plan-primary-button"
+                          disabled={saving}
+                          onClick={() => void createOrSyncCompanionLink()}
+                        >
+                          {saving ? "Creating..." : "Create Companion Link"}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {state.companionNeedsSync && (
+                        <div className="unified-share-action-row">
+                          <span className="unified-share-hint">
+                            New trip modules are ready to add to this link.
+                          </span>
+                          <button
+                            type="button"
+                            className="unified-share-pill-btn"
+                            disabled={saving}
+                            onClick={() => void createOrSyncCompanionLink()}
+                          >
+                            {saving ? "Syncing..." : "Sync modules"}
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="unified-trip-checkboxes">
                     {links.planId && (
                       <label className="unified-trip-check">
                         <input
@@ -528,6 +612,8 @@ export default function UnifiedShareModal({
                       </div>
                     )}
                   </div>
+                    </>
+                  )}
 
                   {hasSingleLinks && (
                     <div className="unified-share-single-drawer">
@@ -540,7 +626,7 @@ export default function UnifiedShareModal({
                         <span>Copy single-module link</span>
                         <span>{singleLinksOpen ? "−" : "+"}</span>
                       </button>
-                      {singleLinksOpen && (
+                      {singleLinksOpen && state && (
                         <div className="unified-share-single-list">
                           {state.singleModuleLinks.plan && (
                             <button

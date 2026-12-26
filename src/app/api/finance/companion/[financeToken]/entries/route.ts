@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { readJson } from "@/lib/plans";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
@@ -82,7 +83,7 @@ export async function POST(request: Request, context: Context) {
   );
 
   if (rpcError) {
-    return Response.json({ error: rpcError.message }, { status: 400 });
+    return apiErrorResponse("api/finance/companion/[financeToken]/entries", rpcError, "Request failed. Please try again.", 400);
   }
 
   const detail = await loadFinanceCompanionDetail(trackerMeta.id);

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import {
   getOwnedDay,
   getOwnedPlan,
@@ -78,7 +79,7 @@ export async function POST(request: Request, context: Context) {
     .order("sort_order", { ascending: false })
     .limit(1);
   if (orderError) {
-    return Response.json({ error: orderError.message }, { status: 500 });
+    return apiErrorResponse("api/plans/[id]/days/[dayId]/stops", orderError, "Request failed. Please try again.", 500);
   }
 
   const { data: stop, error } = await owned.supabase
@@ -98,6 +99,6 @@ export async function POST(request: Request, context: Context) {
     })
     .select(STOP_SELECT)
     .single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse("api/plans/[id]/days/[dayId]/stops", error, "Request failed. Please try again.", 500);
   return Response.json({ stop }, { status: 201 });
 }

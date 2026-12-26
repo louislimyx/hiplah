@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import { isRecord, isUuid, parseRequiredText, readJson } from "@/lib/plans";
 import { normalizeCurrencyCode } from "@/lib/financeMath";
@@ -27,15 +28,7 @@ export async function GET(_request: Request, context: Context) {
     );
     return Response.json(detail);
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to load expense tracker.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]", error, "Unable to load expense tracker.", 500);
   }
 }
 
@@ -183,7 +176,7 @@ export async function PATCH(request: Request, context: Context) {
       .select("id, name")
       .eq("tracker_id", auth.tracker.id);
     if (existingError) {
-      return Response.json({ error: existingError.message }, { status: 500 });
+      return apiErrorResponse("api/finance/[id]", existingError, "Request failed. Please try again.", 500);
     }
 
     const existingMap = new Map(
@@ -229,10 +222,7 @@ export async function PATCH(request: Request, context: Context) {
         .eq("tracker_id", auth.tracker.id)
         .in("id", removeIds);
       if (deleteMembersError) {
-        return Response.json(
-          { error: deleteMembersError.message },
-          { status: 500 },
-        );
+        return apiErrorResponse("api/finance/[id]", deleteMembersError, "Request failed. Please try again.", 500);
       }
     }
 
@@ -245,10 +235,7 @@ export async function PATCH(request: Request, context: Context) {
           .eq("id", item.id)
           .eq("tracker_id", auth.tracker.id);
         if (updateMemberError) {
-          return Response.json(
-            { error: updateMemberError.message },
-            { status: 500 },
-          );
+          return apiErrorResponse("api/finance/[id]", updateMemberError, "Request failed. Please try again.", 500);
         }
       } else {
         const { error: insertMemberError } = await auth.supabase
@@ -259,10 +246,7 @@ export async function PATCH(request: Request, context: Context) {
             sort_order: index,
           });
         if (insertMemberError) {
-          return Response.json(
-            { error: insertMemberError.message },
-            { status: 500 },
-          );
+          return apiErrorResponse("api/finance/[id]", insertMemberError, "Request failed. Please try again.", 500);
         }
       }
     }
@@ -278,7 +262,7 @@ export async function PATCH(request: Request, context: Context) {
 
   if (updateError) {
     const status = updateError.code === "23505" ? 409 : 500;
-    return Response.json({ error: updateError.message }, { status });
+    return apiErrorResponse("api/finance/[id]", updateError, "Request failed. Please try again.", status);
   }
 
   try {
@@ -288,15 +272,7 @@ export async function PATCH(request: Request, context: Context) {
     });
     return Response.json(detail);
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to reload expense tracker.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/finance/[id]", error, "Unable to reload expense tracker.", 500);
   }
 }
 
@@ -312,7 +288,7 @@ export async function DELETE(_request: Request, context: Context) {
     .eq("owner_id", auth.user.id);
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/finance/[id]", error, "Request failed. Please try again.", 500);
   }
 
   return Response.json({ deleted: true, id: auth.tracker.id });

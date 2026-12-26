@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { createClient } from "@/lib/supabase/server";
 import { readJson } from "@/lib/plans";
 import { normalizeCurrencyCode } from "@/lib/financeMath";
@@ -68,7 +69,7 @@ export async function PATCH(request: Request) {
     .maybeSingle();
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/finance/preferences", error, "Request failed. Please try again.", 500);
   }
 
   return Response.json({

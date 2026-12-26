@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { apiError, getAccessibleChapter } from "@/lib/chapter-interactions";
 import {
   GUEST_TOKEN_COOKIE,
@@ -24,7 +25,14 @@ async function getOwnedNoteContext(
     .eq("id", noteId)
     .maybeSingle();
   if (noteError) {
-    return { error: apiError(noteError.message, 500) };
+    return {
+      error: apiErrorResponse(
+        "api/chapters/[shareToken]/notes/[noteId]",
+        noteError,
+        "Unable to load note.",
+        500,
+      ),
+    };
   }
   if (!note) return { error: apiError("Note not found.", 404) };
 
@@ -35,7 +43,14 @@ async function getOwnedNoteContext(
     .in("chapter_id", chapterIds)
     .maybeSingle();
   if (photoError) {
-    return { error: apiError(photoError.message, 500) };
+    return {
+      error: apiErrorResponse(
+        "api/chapters/[shareToken]/notes/[noteId]",
+        photoError,
+        "Unable to load note.",
+        500,
+      ),
+    };
   }
   if (!photo) return { error: apiError("Note not found.", 404) };
 
@@ -48,7 +63,14 @@ async function getOwnedNoteContext(
     },
   );
   if (permissionError) {
-    return { error: apiError(permissionError.message, 500) };
+    return {
+      error: apiErrorResponse(
+        "api/chapters/[shareToken]/notes/[noteId]",
+        permissionError,
+        "Unable to verify note permissions.",
+        500,
+      ),
+    };
   }
   const permission = permissions?.find((item) => item.id === noteId);
   if (!permission) return { error: apiError("Note not found.", 404) };
@@ -92,7 +114,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         : null,
     },
   );
-  if (updateError) return apiError(updateError.message, 500);
+  if (updateError) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/notes/[noteId]",
+      updateError,
+      "Unable to update note.",
+      500,
+    );
+  }
   if (!updated) return apiError("You cannot edit this note.", 403);
 
   const { data: note, error: noteError } = await context.supabase
@@ -100,7 +129,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     .select("id, photo_id, author_name, body, created_at, updated_at")
     .eq("id", noteId)
     .single();
-  if (noteError) return apiError(noteError.message, 500);
+  if (noteError) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/notes/[noteId]",
+      noteError,
+      "Unable to load updated note.",
+      500,
+    );
+  }
 
   return Response.json({ note: { ...note, canEdit: true, canDelete: true } });
 }
@@ -123,7 +159,14 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
         : null,
     },
   );
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/notes/[noteId]",
+      error,
+      "Unable to delete note.",
+      500,
+    );
+  }
   if (!deleted) return apiError("You cannot delete this note.", 403);
 
   return Response.json({ deleted: true });

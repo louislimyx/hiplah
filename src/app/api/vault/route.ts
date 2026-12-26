@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import {
   VAULT_SELECT,
@@ -6,6 +7,7 @@ import {
   parseDateOnly,
   parseOptionalText,
   parseRequiredText,
+  verifyOwnedVaultLinks,
 } from "@/lib/vault";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,7 +28,7 @@ export async function GET() {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse("api/vault", error, "Request failed. Please try again.", 500);
   }
 
   return NextResponse.json({ vaults: data ?? [] });
@@ -80,6 +82,18 @@ export async function POST(request: Request) {
   }
   if (body.chapter_id && !chapterId) {
     return NextResponse.json({ error: "Invalid chapter ID." }, { status: 400 });
+  }
+
+  const ownershipCheck = await verifyOwnedVaultLinks(supabase, user.id, {
+    planId,
+    financeTrackerId,
+    chapterId,
+  });
+  if (!ownershipCheck.ok) {
+    return NextResponse.json(
+      { error: ownershipCheck.error },
+      { status: ownershipCheck.status },
+    );
   }
 
   // Smart sibling auto-pairing (only when sibling is not already linked to another Vault)
@@ -166,7 +180,7 @@ export async function POST(request: Request) {
         { status: 409 },
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return apiErrorResponse("api/vault", error, "Request failed. Please try again.", 400);
   }
 
   return NextResponse.json({ vault: data, vaultId: data.id }, { status: 201 });

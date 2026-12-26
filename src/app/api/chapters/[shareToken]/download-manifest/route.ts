@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { generatePresignedGetUrl } from "@/lib/r2";
 import { resolveChapterDownloadAccess } from "@/lib/chapter-downloads";
 import { getAccessibleChapter } from "@/lib/chapter-interactions";
@@ -20,15 +21,7 @@ export async function GET(
       user?.id,
     );
   } catch (error) {
-    return Response.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Unable to check chapter download setting.",
-      },
-      { status: 500 },
-    );
+    return apiErrorResponse("api/chapters/[shareToken]/download-manifest", error, "Unable to check chapter download setting.", 500);
   }
   if (!downloadAccess.canDownload) {
     return Response.json(
@@ -54,9 +47,11 @@ export async function GET(
       .order("created_at", { ascending: true }),
   ]);
   if (chapterError || photoError) {
-    return Response.json(
-      { error: chapterError?.message ?? photoError?.message },
-      { status: 500 },
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/download-manifest",
+      chapterError ?? photoError,
+      "Unable to build download manifest.",
+      500,
     );
   }
   if (!chapterDetails) {

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -58,10 +59,7 @@ export async function PATCH(request: Request, context: Context) {
     .single();
 
   if (error || !updated) {
-    return NextResponse.json(
-      { error: error?.message ?? "Unable to update email forwarding settings." },
-      { status: 400 },
-    );
+    return apiErrorResponse("api/vault/[id]/inbound", error, "Unable to update email forwarding settings.", 400);
   }
 
   return NextResponse.json({

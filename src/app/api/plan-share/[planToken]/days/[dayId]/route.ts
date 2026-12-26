@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { isValidDateString } from "@/lib/dates";
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
 import {
@@ -60,6 +61,6 @@ export async function PATCH(request: Request, context: Context) {
       p_allow_owner: access.isOwner,
     },
   );
-  if (error) return Response.json({ error: error.message }, { status: 400 });
+  if (error) return apiErrorResponse("api/plan-share/[planToken]/days/[dayId]", error, "Request failed. Please try again.", 400);
   return Response.json({ day });
 }

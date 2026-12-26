@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { apiError, getAccessibleChapter } from "@/lib/chapter-interactions";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { isLinkAccessible } from "@/lib/visibility";
@@ -25,7 +26,14 @@ export async function POST(
     .select("visibility")
     .eq("id", chapter.id)
     .single();
-  if (visibilityError) return apiError(visibilityError.message, 500);
+  if (visibilityError) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/view",
+      visibilityError,
+      "Unable to record view.",
+      500,
+    );
+  }
   if (!isLinkAccessible(visibility.visibility)) {
     return apiError("Chapter not found.", 404);
   }
@@ -33,7 +41,14 @@ export async function POST(
   const { error } = await supabase.rpc("increment_chapter_view_count", {
     target_chapter_id: chapter.id,
   });
-  if (error) return apiError(error.message, 500);
+  if (error) {
+    return apiErrorResponse(
+      "api/chapters/[shareToken]/view",
+      error,
+      "Unable to record view.",
+      500,
+    );
+  }
 
   return Response.json({ counted: true });
 }

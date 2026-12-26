@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
 import {
   isUuid,
@@ -40,7 +41,7 @@ export async function POST(request: Request, context: Context) {
       p_allow_owner: access.isOwner,
     },
   );
-  if (error) return Response.json({ error: error.message }, { status: 400 });
+  if (error) return apiErrorResponse("api/plan-share/[planToken]/days/[dayId]/stops", error, "Request failed. Please try again.", 400);
   return Response.json({ stop }, { status: 201 });
 }
 

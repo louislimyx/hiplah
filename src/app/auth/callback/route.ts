@@ -2,12 +2,34 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isProfileComplete } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
+function resolveSafeNextUrl(
+  requestedPath: string | null,
+  redirectOrigin: string,
+): URL {
+  const fallback = new URL("/dashboard", redirectOrigin);
+  if (!requestedPath) return fallback;
+  if (
+    !requestedPath.startsWith("/") ||
+    requestedPath.startsWith("//") ||
+    requestedPath.includes("\\") ||
+    /[\r\n]/.test(requestedPath)
+  ) {
+    return fallback;
+  }
+  try {
+    const target = new URL(requestedPath, redirectOrigin);
+    if (target.origin !== redirectOrigin) {
+      return fallback;
+    }
+    return target;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const requestedPath = request.nextUrl.searchParams.get("next") ?? "/dashboard";
-  const next = requestedPath.startsWith("/") && !requestedPath.startsWith("//")
-    ? requestedPath
-    : "/dashboard";
+  const requestedPath = request.nextUrl.searchParams.get("next");
   const host =
     request.headers.get("x-forwarded-host") ??
     request.headers.get("host") ??
@@ -19,6 +41,7 @@ export async function GET(request: NextRequest) {
   const protocol =
     forwardedProtocol ?? (host.startsWith("localhost") ? "http" : "https");
   const redirectOrigin = `${protocol}://${host}`;
+  const safeNextUrl = resolveSafeNextUrl(requestedPath, redirectOrigin);
 
   if (!code) {
     return NextResponse.redirect(new URL("/login?error=auth", redirectOrigin));
@@ -39,7 +62,8 @@ export async function GET(request: NextRequest) {
     .eq("id", user.id)
     .maybeSingle();
   if (profileError) {
-    throw new Error(`Unable to load profile: ${profileError.message}`);
+    console.error("[auth/callback] Unable to load profile:", profileError);
+    return NextResponse.redirect(new URL("/login?error=auth", redirectOrigin));
   }
   if (!isProfileComplete(profile)) {
     return NextResponse.redirect(
@@ -47,5 +71,5 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  return NextResponse.redirect(new URL(next, redirectOrigin));
+  return NextResponse.redirect(safeNextUrl);
 }

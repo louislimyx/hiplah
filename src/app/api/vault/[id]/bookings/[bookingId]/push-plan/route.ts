@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { NextResponse } from "next/server";
 import {
   getOwnedVault,
@@ -197,10 +198,7 @@ export async function POST(request: Request, context: Context) {
     .single();
 
   if (stopError || !createdStop) {
-    return NextResponse.json(
-      { error: stopError?.message ?? "Unable to create Plan stop." },
-      { status: 400 },
-    );
+    return apiErrorResponse("api/vault/[id]/bookings/[bookingId]/push-plan", stopError, "Unable to create Plan stop.", 400);
   }
 
   // Multi-night hotel stay population (optional, never silently overwrites)

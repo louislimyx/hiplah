@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/apiError";
 import { companionUnauthorized, resolveCompanionAccess } from "@/lib/planCompanionServer";
 import {
   isUuid,
@@ -34,7 +35,7 @@ export async function PATCH(request: Request, context: Context) {
       p_allow_owner: accessResult.access.isOwner,
     },
   );
-  if (error) return Response.json({ error: error.message }, { status: 400 });
+  if (error) return apiErrorResponse("api/plan-share/[planToken]/stops/[stopId]", error, "Request failed. Please try again.", 400);
   return Response.json({ stop });
 }
 
@@ -50,7 +51,7 @@ export async function DELETE(_request: Request, context: Context) {
         p_allow_owner: accessResult.access.isOwner,
       },
     );
-  if (error) return Response.json({ error: error.message }, { status: 400 });
+  if (error) return apiErrorResponse("api/plan-share/[planToken]/stops/[stopId]", error, "Request failed. Please try again.", 400);
   if (!deleted) return Response.json({ error: "Plan stop not found." }, { status: 404 });
   return Response.json({ deleted: true });
 }
