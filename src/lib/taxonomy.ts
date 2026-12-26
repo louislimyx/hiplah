@@ -1,13 +1,33 @@
 export const CHAPTER_CATEGORIES = [
-  "Road Trip",
-  "City Break",
-  "Nature & Outdoors",
-  "Beach & Diving",
+  "Trip",
+  "Day Trip",
   "Food & Cafe",
-  "Milestone & Event",
+  "Event",
   "Everyday",
-  "Other",
 ] as const;
+
+export type ChapterCategory = (typeof CHAPTER_CATEGORIES)[number];
+
+export const SUBCHAPTER_TAGS = [
+  "City",
+  "Nature",
+  "Food & Cafe",
+  "Culture",
+  "Road & Transit",
+  "Stay",
+  "Active",
+  "People",
+] as const;
+
+export type SubchapterTag = (typeof SUBCHAPTER_TAGS)[number];
+
+export function isChapterCategory(value: string): value is ChapterCategory {
+  return (CHAPTER_CATEGORIES as readonly string[]).includes(value);
+}
+
+export function isSubchapterTag(value: string): value is SubchapterTag {
+  return (SUBCHAPTER_TAGS as readonly string[]).includes(value);
+}
 
 export type Region =
   | "Southeast Asia"

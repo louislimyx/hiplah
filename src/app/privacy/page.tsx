@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import PublicFooter from "@/components/PublicFooter";
 import PublicHeader from "@/components/PublicHeader";
 
 export const metadata: Metadata = {
@@ -127,13 +127,8 @@ export default function PrivacyPage() {
             </p>
           </section>
         </div>
-
-        <nav className="about-footer-links" aria-label="Privacy page links">
-          <Link href="/about">About</Link>
-          <Link href="/terms">Terms &amp; Conditions</Link>
-          <Link href="/">Back to hiplah</Link>
-        </nav>
       </main>
+      <PublicFooter />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import DemoPreviewBar from "@/components/DemoPreviewBar";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { DEMO_PLAN_DETAIL } from "@/lib/demoSamples";
 
 export const metadata: Metadata = {
@@ -11,15 +11,22 @@ export const metadata: Metadata = {
 
 export default function DemoPlanPage() {
   return (
-    <div className="demo-suite-page">
-      <DemoPreviewBar active="plan" />
-      <main className="plan-shell demo-suite-shell">
-        <TripPlanOptionCView
-          plan={DEMO_PLAN_DETAIL.plan}
-          days={DEMO_PLAN_DETAIL.days}
-          stops={DEMO_PLAN_DETAIL.stops}
-        />
-      </main>
-    </div>
+    <main className="plan-shell">
+      <UnifiedWorkspaceHeader
+        mode="sample"
+        activeModule="plan"
+        title={DEMO_PLAN_DETAIL.plan.title}
+        country={DEMO_PLAN_DETAIL.plan.country}
+        startDate={DEMO_PLAN_DETAIL.plan.start_date}
+        endDate={DEMO_PLAN_DETAIL.plan.end_date}
+        category="Trip"
+      />
+      <TripPlanOptionCView
+        plan={DEMO_PLAN_DETAIL.plan}
+        days={DEMO_PLAN_DETAIL.days}
+        stops={DEMO_PLAN_DETAIL.stops}
+        hero={false}
+      />
+    </main>
   );
 }

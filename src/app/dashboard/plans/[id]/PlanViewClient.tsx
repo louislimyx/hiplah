@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import type { PlanDetail } from "@/lib/plan-types";
 import type { AccountQuotaUsage } from "@/lib/quotas";
@@ -99,15 +100,43 @@ export default function PlanViewClient({
 
   return (
     <main className="plan-shell">
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
-      />
       {detail ? (
         <>
+          <UnifiedWorkspaceHeader
+            activeModule="plan"
+            title={detail.plan.title}
+            country={detail.plan.country}
+            startDate={detail.plan.start_date}
+            endDate={detail.plan.end_date}
+            category={detail.plan.linked_chapter?.category ?? null}
+            links={{
+              chapterId:
+                detail.plan.chapter_id ?? detail.plan.linked_chapter?.id ?? null,
+              planId: detail.plan.id,
+              vaultId: detail.linkedVault?.id ?? null,
+              trackerId: detail.linkedFinanceTracker?.id ?? null,
+            }}
+            ownerDisplayName={displayName}
+            profileDisplayName={displayName}
+            profileUsername={username}
+            profileAvatarUrl={avatarUrl}
+            profileEmail={email}
+            profileQuota={quota}
+            extraActions={
+              online ? (
+                <Link
+                  className="unified-ws-edit-btn"
+                  href={
+                    initialDayId
+                      ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
+                      : `/dashboard/plans/${planId}/edit`
+                  }
+                >
+                  Edit
+                </Link>
+              ) : undefined
+            }
+          />
           {syncDiff?.needsSync && (
             <div className="plan-view-sync-banner" role="status">
               <span>{syncDiff.summary}</span>
@@ -142,44 +171,23 @@ export default function PlanViewClient({
             days={detail.days}
             stops={detail.stops}
             initialDayId={initialDayId}
-            editHref={
-              online
-                ? initialDayId
-                  ? `/dashboard/plans/${planId}/edit?day=${initialDayId}`
-                  : `/dashboard/plans/${planId}/edit`
-                : undefined
-            }
-            chapterHref={
-              online && detail.plan.linked_chapter
-                ? `/dashboard/chapters/${detail.plan.linked_chapter.id}`
-                : undefined
-            }
-            heroActions={
-              detail.linkedFinanceTracker || detail.linkedVault ? (
-                <>
-                  {detail.linkedFinanceTracker && (
-                    <Link
-                      href={`/dashboard/finance/${detail.linkedFinanceTracker.id}`}
-                    >
-                      Open Finance ↗
-                    </Link>
-                  )}
-                  {detail.linkedVault && (
-                    <Link href={`/dashboard/vault/${detail.linkedVault.id}`}>
-                      Open Vault ↗
-                    </Link>
-                  )}
-                </>
-              ) : undefined
-            }
-            backLink={{ href: "/dashboard/plans", label: "← Plans" }}
+            hero={false}
           />
         </>
       ) : (
-        <section className="plan-loading-state">
-          <p>{error || "Opening your plan..."}</p>
-          {error && <Link href="/dashboard/plans">Back to all plans</Link>}
-        </section>
+        <>
+          <PlanDashboardHeader
+            displayName={displayName}
+            username={username}
+            avatarUrl={avatarUrl}
+            email={email}
+            quota={quota}
+          />
+          <section className="plan-loading-state">
+            <p>{error || "Opening your plan..."}</p>
+            {error && <Link href="/dashboard">Back to Home</Link>}
+          </section>
+        </>
       )}
     </main>
   );

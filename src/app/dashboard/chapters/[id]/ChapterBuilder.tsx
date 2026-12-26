@@ -19,7 +19,7 @@ import {
   MAX_PHOTOS_PER_CHAPTER,
   type AccountQuotaUsage,
 } from "@/lib/quotas";
-import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
+import { CHAPTER_CATEGORIES, SUBCHAPTER_TAGS } from "@/lib/taxonomy";
 import {
   computeChapterSyncDiff,
   type LinkedPlanDaySummary,
@@ -30,7 +30,7 @@ import DateRangeSelect from "@/components/DateRangeSelect";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
 import { loadShareQrModal } from "@/lib/lazy-modals";
@@ -120,6 +120,7 @@ type ChapterDetails = {
   country: string;
   city: string;
   category: string;
+  tag: string;
 };
 
 type ChapterTab = "photos" | "details";
@@ -330,6 +331,7 @@ export default function ChapterBuilder({
     country: chapter.country ?? "",
     city: "",
     category: "",
+    tag: "",
   });
 
   useEffect(() => {
@@ -1593,6 +1595,7 @@ export default function ChapterBuilder({
           subtitle: newSubchapterDetails.subtitle,
           city: newSubchapterDetails.city,
           category: newSubchapterDetails.category,
+          tag: newSubchapterDetails.tag || null,
           eventDate: dateRange.start,
           endDate: dateRange.end,
           visibility: newSubchapterDetails.visibility,
@@ -1627,6 +1630,7 @@ export default function ChapterBuilder({
         country: chapter.country ?? "",
         city: "",
         category: "",
+        tag: "",
       });
     } catch (error) {
       setSubchapterError(
@@ -1980,6 +1984,7 @@ export default function ChapterBuilder({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...subchapterDetails,
+            tag: subchapterDetails.tag || null,
             eventDate: dateRange.start,
             endDate: dateRange.end,
           }),
@@ -2111,117 +2116,69 @@ export default function ChapterBuilder({
         hasUnsavedChanges || photoSelectMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={profileDisplayName}
-        username={profileUsername}
-        avatarUrl={profileAvatarUrl}
-        email={profileEmail}
-        quota={profileQuota}
-      />
-
-      <section className="plan-workspace-bar chapter-workspace-bar" aria-label="Chapter workspace header">
-        <div className="plan-workspace-bar-left">
-          <button
-            type="button"
-            className="plan-back-button"
-            onClick={() =>
-              guardNavigation("Chapters", () =>
-                router.push(parent ? `/dashboard/chapters/${parent.id}` : "/dashboard"),
-              )
-            }
-          >
-            {parent ? `← Back to ${parent.title}` : "← Chapters"}
-          </button>
-          <div className="plan-workspace-identity">
-            <h1>
-              {details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
-            </h1>
-            <p>
-              {[
-                details.country || null,
-                formatDateRange(details.eventDate, details.endDate, "Undated"),
-                formatVisibilityLabel(details.visibility),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          </div>
-        </div>
-        <div className="plan-workspace-bar-right">
-          {!isDraft && (
-            <span
-              className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
-              role="status"
-              aria-live="polite"
-            >
-              {savingAllDrafts || metadataStatus === "saving"
-                ? "Saving..."
-                : hasUnsavedChanges
-                  ? "Unsaved"
-                  : "Saved"}
-            </span>
-          )}
-          {!isDraft && linkedTripPlan && !chapter.parent_chapter_id && (
-            syncDiff.needsSync ? (
-              <button
-                type="button"
-                className="plan-sync-pill is-needed"
-                disabled={syncingFromPlan}
-                title={syncDiff.summary}
-                onClick={() => void syncFromLinkedPlan()}
+      <UnifiedWorkspaceHeader
+        activeModule="chapter"
+        title={details.title.trim() || (isDraft ? "New Chapter" : chapter.title)}
+        country={details.country || null}
+        startDate={details.eventDate || null}
+        endDate={details.endDate || null}
+        category={details.category || null}
+        links={{
+          chapterId: isDraft ? null : chapterId,
+          planId: !isDraft ? (linkedTripPlan?.id ?? null) : null,
+          vaultId: !isDraft ? (initialLinkedVault?.id ?? null) : null,
+          trackerId: !isDraft ? (initialLinkedFinanceTracker?.id ?? null) : null,
+        }}
+        backHref={
+          parent
+            ? `/dashboard/chapters/${parent.id}`
+            : !isDraft
+              ? `/dashboard/chapters/${chapterId}`
+              : "/dashboard"
+        }
+        backLabel={parent ? parent.title : !isDraft ? "View" : "Home"}
+        ownerDisplayName={profileDisplayName}
+        profileDisplayName={profileDisplayName}
+        profileUsername={profileUsername}
+        profileAvatarUrl={profileAvatarUrl}
+        profileEmail={profileEmail}
+        profileQuota={profileQuota}
+        onNavigate={guardNavigation}
+        hideTabs={isDraft || Boolean(chapter.parent_chapter_id)}
+        extraActions={
+          !isDraft ? (
+            <>
+              <span
+                className={`unified-ws-inline-status ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+                role="status"
+                aria-live="polite"
               >
-                {syncingFromPlan ? "Syncing..." : "Sync needed"}
-              </button>
-            ) : (
-              <span className="plan-sync-pill is-synced" title={syncDiff.summary}>
-                In sync
+                {savingAllDrafts || metadataStatus === "saving"
+                  ? "Saving..."
+                  : hasUnsavedChanges
+                    ? "Unsaved"
+                    : "Saved"}
+                {linkedTripPlan && !chapter.parent_chapter_id && !syncDiff.needsSync
+                  ? " · In sync"
+                  : ""}
               </span>
-            )
-          )}
-          {!isDraft && linkedTripPlan && (
-            <button
-              type="button"
-              className="plan-view-link-button"
-              onClick={() =>
-                guardNavigation("Plan", () =>
-                  router.push(`/dashboard/plans/${linkedTripPlan.id}`),
-                )
-              }
-            >
-              Plan ↗
-            </button>
-          )}
-          {!isDraft && (
-            <button
-              type="button"
-              className="plan-view-link-button"
-              onMouseEnter={() => void loadShareQrModal()}
-              onFocus={() => void loadShareQrModal()}
-              onClick={() =>
-                void copyAndOpenQr(
-                  `${window.location.origin}/c/${chapterShareToken}`,
-                  details.title.trim() || chapter.title,
-                )
-              }
-            >
-              Share
-            </button>
-          )}
-          {!isDraft && (
-            <button
-              type="button"
-              className="plan-view-link-button chapter-view-primary-button"
-              onClick={() =>
-                guardNavigation("View Chapter", () =>
-                  router.push(`/c/${chapterShareToken}`),
-                )
-              }
-            >
-              View Chapter
-            </button>
-          )}
-        </div>
-      </section>
+              {linkedTripPlan &&
+                !chapter.parent_chapter_id &&
+                syncDiff.needsSync && (
+                  <button
+                    type="button"
+                    className="unified-ws-inline-sync-btn"
+                    disabled={syncingFromPlan}
+                    title={syncDiff.summary}
+                    onClick={() => void syncFromLinkedPlan()}
+                  >
+                    {syncingFromPlan ? "Syncing..." : "Sync needed"}
+                  </button>
+                )}
+            </>
+          ) : undefined
+        }
+      />
 
       <nav className="plan-workspace-tabs" aria-label="Chapter editor sections">
         <div className="plan-workspace-tab-list" role="tablist">
@@ -2242,7 +2199,7 @@ export default function ChapterBuilder({
             className={activeTab === "details" ? "is-active" : ""}
             onClick={() => selectTab("details")}
           >
-            Details &amp; Sharing
+            Details
             {(detailsDirty || syncDiff.needsSync) && (
               <i className="plan-tab-dot" aria-hidden="true" />
             )}
@@ -2342,11 +2299,18 @@ export default function ChapterBuilder({
             <div className="chapter-active-section">
               <div className="chapter-section-bar">
                 <div className="chapter-section-bar-copy">
-                  <p className="chapter-kicker">
-                    {activeLinkedPlanDay
-                      ? `PLAN DAY ${activeLinkedPlanDay.day_number} · SUBCHAPTER`
-                      : "SUBCHAPTER"}
-                  </p>
+                  <div className="chapter-section-kicker-row">
+                    <p className="chapter-kicker">
+                      {activeLinkedPlanDay
+                        ? `PLAN DAY ${activeLinkedPlanDay.day_number} · SUBCHAPTER`
+                        : "SUBCHAPTER"}
+                    </p>
+                    {subchapterDetails.tag && (
+                      <span className="subchapter-tag-pill">
+                        {subchapterDetails.tag}
+                      </span>
+                    )}
+                  </div>
                   <h2>{subchapterDetails.title.trim() || selectedSubchapter.title}</h2>
                   <span>
                     {[
@@ -3607,6 +3571,7 @@ function toChapterDetails(chapter: ChapterRow): ChapterDetails {
     country: chapter.country ?? "",
     city: chapter.city ?? "",
     category: chapter.category ?? "",
+    tag: chapter.tag ?? "",
   };
 }
 
@@ -3683,6 +3648,10 @@ function EditorialSubchapterForm({
           }
         />
       </div>
+      <SubchapterTagPicker
+        value={details.tag}
+        onChange={(tag) => onChange({ ...details, tag })}
+      />
       <p className="chapter-subdetails-hint">
         Visibility starts with your chapter&apos;s setting and can be changed anytime.
       </p>
@@ -3789,6 +3758,40 @@ function SubchapterDetailsForm({
             <option value="shareable">Link-only</option>
           </select>
         </label>
+      </div>
+      <SubchapterTagPicker
+        value={details.tag}
+        onChange={(tag) => onChange({ ...details, tag })}
+      />
+    </div>
+  );
+}
+
+function SubchapterTagPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (nextTag: string) => void;
+}) {
+  return (
+    <div className="subchapter-tag-picker" role="group" aria-label="Subchapter tag (optional)">
+      <span className="subchapter-tag-picker-label">Tag (optional)</span>
+      <div className="subchapter-tag-chips">
+        {SUBCHAPTER_TAGS.map((tag) => {
+          const active = value === tag;
+          return (
+            <button
+              key={tag}
+              type="button"
+              className={`subchapter-tag-chip ${active ? "is-active" : ""}`}
+              aria-pressed={active}
+              onClick={() => onChange(active ? "" : tag)}
+            >
+              {tag}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -4047,7 +4050,8 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.allowDownloads === right.allowDownloads &&
     left.country === right.country &&
     left.city === right.city &&
-    left.category === right.category
+    left.category === right.category &&
+    left.tag === right.tag
   );
 }
 

@@ -47,11 +47,19 @@ defined in `docs/UX_FLOW_REDESIGN.md`. For a full build-and-verify loop use the 
   `guestToken.ts`, `supabase/service.ts`); shared types live in `src/lib/plan-types.ts` / `src/types/*`.
 
 ## Navigation, Multi-Select & Finance Layout Rules
-- **Single far-right unified `≡` menu (`PlanDashboardHeader` + `WorkspaceMenu`):** Every authenticated `/dashboard/**`
-  page uses the same full-width (`min(100%, 1440px)`) top navbar with the `hiplah` wordmark on the far left and ONLY
-  the single `≡` hamburger button anchored strictly to the far right edge (no separate avatar button, no top-bar quota
-  text, no `Back to Dashboard` or `Sign out` links in `/dashboard/profile`'s header). Dropdown order:
-  `Workspaces` (`Chapters`, `Plan`, `Finance [BETA]`) -> divider -> `Profile Info` (avatar, name, email) + `Quota`
+- **Single-source Sample & Actual UI (no forked designs):** UI changes to `Chapter`, `Plan`, `Vault`, `Finance`, or the
+  workspace top bar must be implemented in the shared component tree (`UnifiedWorkspaceHeader`,
+  `ChapterPresentationWorkspace`, `ChapterViewer`, `TripPlanOptionCView`, `VaultBookingCard`, `QuickCurrencyConverter`)
+  parameterized by `mode` (`'owner' | 'sample' | 'public' | 'companion'`) rather than forked separately for `/demo/*` vs.
+  `/dashboard/*`. Module tab order is always `Chapter | Plan | Vault | Finance`, centered in the single sticky `56px`
+  desktop bar (`>= 768px`) and tucked into a single-row mobile tab bar below `768px`. Owner-only controls render only
+  in `owner` mode and never leak into Sample, Public, or Companion views.
+- **Single far-right unified `≡` menu (`PlanDashboardHeader` + `UnifiedWorkspaceHeader` + `WorkspaceMenu`):** Top-level
+  Hub/Account pages (`/dashboard`, `/offline`, `/dashboard/profile`) use `PlanDashboardHeader` with the `hiplah` wordmark
+  on the far left and ONLY the single `≡` hamburger button anchored strictly to the far right edge. Detail workspaces
+  (`/dashboard/{chapters,plans,vault,finance}/[id]`) morph into a single sticky `52px`/`56px` contextual top bar via
+  `UnifiedWorkspaceHeader` (`<-` back left; primary actions + `≡` far right) so two headers never stack. Dropdown order:
+  `Navigation` (`Home`, `Offline Packs`) -> divider -> `Profile Info` (avatar, name, email) + `Quota`
   (chapters + storage usage) -> divider -> `Account Links` (`Profile Settings`, `View Public Profile`, `Install on Mobile`)
   -> divider -> `Sign out`.
 - **Beside Count multi-select rule (`.bulk-select-utility-btn`):** Every `Select` / `Manage` button uses one subtle

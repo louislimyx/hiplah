@@ -49,6 +49,7 @@ export type BookSection = {
   subtitle: string | null;
   dateRange: string | null;
   location: string | null;
+  tag: string | null;
   photoCount: number;
   rows: BookRow[];
 };
@@ -348,6 +349,7 @@ export function buildBookStructure(
       dateRange: cleanDateRange(chapter.dateRange),
       location:
         [chapter.city, chapter.country].filter(Boolean).join(", ") || null,
+      tag: null,
       photoCount: mainPlates.length,
       rows: groupPlatesIntoRows(mainPlates, {
         photoIdsWithNotes,
@@ -375,6 +377,7 @@ export function buildBookStructure(
       location:
         [subchapter.city, subchapter.country].filter(Boolean).join(", ") ||
         null,
+      tag: subchapter.tag ?? null,
       photoCount: subPlates.length,
       rows: groupPlatesIntoRows(subPlates, {
         photoIdsWithNotes,

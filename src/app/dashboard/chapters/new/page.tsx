@@ -57,6 +57,7 @@ export default async function NewChapterPage() {
     region: null,
     city: null,
     category: null,
+    tag: null,
     title: "",
     subtitle: null,
     event_date: null,

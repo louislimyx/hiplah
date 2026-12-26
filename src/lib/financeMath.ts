@@ -152,6 +152,53 @@ export function deriveCrossRate(
   return toRate / fromRate;
 }
 
+export type FormattedFxRate = {
+  unit: number;
+  unitLabel: string;
+  valueLabel: string;
+  fullLabel: string;
+};
+
+/**
+ * Format an FX rate for display. When `rate < 0.01` (e.g. VND, IDR, KRW, LAK),
+ * automatically scales the base unit (100, 1,000, 10,000, ...) so the user never
+ * sees `0.0000`, while keeping the underlying rate untouched for calculations.
+ */
+export function formatFxRateDisplay(
+  rate: number,
+  fromCurrency: string,
+  toCurrency: string,
+): FormattedFxRate {
+  const from = fromCurrency.toUpperCase();
+  const to = toCurrency.toUpperCase();
+
+  let unit = 1;
+  if (rate > 0 && rate < 0.01) {
+    unit = 100;
+    while (rate * unit < 0.05 && unit < 1_000_000) {
+      unit *= 10;
+    }
+  }
+
+  const scaled = rate * unit;
+  const formattedValue =
+    scaled >= 10
+      ? scaled.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : scaled.toFixed(4);
+  const unitLabel = `${unit.toLocaleString("en-US")} ${from}`;
+  const valueLabel = `${formattedValue} ${to}`;
+
+  return {
+    unit,
+    unitLabel,
+    valueLabel,
+    fullLabel: `${unitLabel} = ${valueLabel}`,
+  };
+}
+
 export type ComputedSplit = {
   memberId: string;
   shareValue: number | null;

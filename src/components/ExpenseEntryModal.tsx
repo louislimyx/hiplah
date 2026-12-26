@@ -10,6 +10,7 @@ import {
   convertMinorAmount,
   deriveCrossRate,
   EXPENSE_CATEGORIES,
+  formatFxRateDisplay,
   formatMinorAmount,
   getCurrencyDecimals,
   majorToMinor,
@@ -557,7 +558,8 @@ export default function ExpenseEntryModal({
                   </span>
                   <small>
                     {effectiveRate !== null
-                      ? `1 ${currency} = ${effectiveRate.toFixed(4)} ${baseCurrency}`
+                      ? formatFxRateDisplay(effectiveRate, currency, baseCurrency)
+                          .fullLabel
                       : "Live rate unavailable"}
                   </small>
                 </div>
@@ -584,7 +586,11 @@ export default function ExpenseEntryModal({
                   value={customRateInput}
                   onChange={(event) => setCustomRateInput(event.target.value)}
                   placeholder={
-                    effectiveRate !== null ? effectiveRate.toFixed(4) : "0.305"
+                    effectiveRate !== null
+                      ? effectiveRate < 0.01
+                        ? effectiveRate.toPrecision(4)
+                        : effectiveRate.toFixed(4)
+                      : "0.305"
                   }
                 />
               </div>

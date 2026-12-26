@@ -13,6 +13,7 @@ import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
@@ -607,15 +608,7 @@ export default function TripPlanWorkspace({
 
   return (
     <main className={`plan-shell ${hasUnsavedChanges ? "plan-shell-has-savebar" : ""}`}>
-      {!companionMode ? (
-        <PlanDashboardHeader
-          displayName={displayName}
-          username={username}
-          avatarUrl={avatarUrl}
-          email={email}
-          quota={quota}
-        />
-      ) : (
+      {companionMode && (
         <header className="plan-companion-header">
           <span className="plan-companion-wordmark">hiplah</span>
           <div>
@@ -644,81 +637,62 @@ export default function TripPlanWorkspace({
       )}
 
       {!companionMode && (
-        <section className="plan-workspace-bar" aria-label="Plan workspace header">
-          <div className="plan-workspace-bar-left">
-            <button
-              type="button"
-              className="plan-back-button"
-              onClick={() =>
-                guardNavigation("Plans", () => router.push("/dashboard/plans"))
-              }
-            >
-              ← Plans
-            </button>
-            <div className="plan-workspace-identity">
-              <h1>{metaDraft.title.trim() || plan.title}</h1>
-              <p>
-                {[
-                  metaDraft.country || null,
-                  formatDateRange(
-                    metaDraft.start_date || null,
-                    metaDraft.end_date || null,
-                    "Dates not set",
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-            </div>
-          </div>
-          <div className="plan-workspace-bar-right">
-            <span
-              className={`plan-save-pill ${hasUnsavedChanges ? "is-unsaved" : ""}`}
-              role="status"
-              aria-live="polite"
-            >
-              {savingDrafts
-                ? "Saving..."
-                : hasUnsavedChanges
-                  ? "Unsaved"
-                  : saveNotice || "Saved"}
-            </span>
-            {syncDiff?.isLinked && (
-              syncDiff.needsSync ? (
+        <UnifiedWorkspaceHeader
+          activeModule="plan"
+          title={metaDraft.title.trim() || plan.title}
+          country={metaDraft.country || null}
+          startDate={metaDraft.start_date || null}
+          endDate={metaDraft.end_date || null}
+          category={plan.linked_chapter?.category ?? null}
+          links={{
+            chapterId: plan.chapter_id ?? plan.linked_chapter?.id ?? null,
+            planId: plan.id,
+            vaultId: detail.linkedVault?.id ?? null,
+            trackerId: detail.linkedFinanceTracker?.id ?? null,
+          }}
+          backHref={
+            builder
+              ? activeDay
+                ? `/dashboard/plans/${planId}?day=${activeDay.id}`
+                : `/dashboard/plans/${planId}`
+              : "/dashboard"
+          }
+          backLabel={builder ? "View" : "Home"}
+          ownerDisplayName={displayName}
+          profileDisplayName={displayName}
+          profileUsername={username}
+          profileAvatarUrl={avatarUrl}
+          profileEmail={email}
+          profileQuota={quota}
+          onNavigate={guardNavigation}
+          extraActions={
+            <>
+              <span
+                className={`unified-ws-inline-status ${hasUnsavedChanges ? "is-unsaved" : ""}`}
+                role="status"
+                aria-live="polite"
+              >
+                {savingDrafts
+                  ? "Saving..."
+                  : hasUnsavedChanges
+                    ? "Unsaved"
+                    : saveNotice || "Saved"}
+                {syncDiff?.isLinked && !syncDiff.needsSync ? " · In sync" : ""}
+              </span>
+              {syncDiff?.isLinked && syncDiff.needsSync && (
                 <button
                   type="button"
-                  className="plan-sync-pill is-needed"
+                  className="unified-ws-inline-sync-btn"
                   disabled={working || syncing || savingDrafts}
                   onClick={() => void syncWithChapter()}
                   title={syncDiff.summary}
                 >
                   {syncing ? "Syncing..." : "Sync needed"}
                 </button>
-              ) : (
-                <span className="plan-sync-pill is-synced" title={syncDiff.summary}>
-                  In sync
-                </span>
-              )
-            )}
-            {builder && (
-              <button
-                type="button"
-                className="plan-view-link-button"
-                onClick={() =>
-                  guardNavigation("View Plan", () =>
-                    router.push(
-                      activeDay
-                        ? `/dashboard/plans/${planId}?day=${activeDay.id}`
-                        : `/dashboard/plans/${planId}`,
-                    ),
-                  )
-                }
-              >
-                View Plan
-              </button>
-            )}
-          </div>
-        </section>
+              )}
+            </>
+          }
+        />
       )}
 
       {!readOnly && !companionMode && (

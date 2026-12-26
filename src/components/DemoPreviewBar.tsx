@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 
-export type DemoSampleTab = "chapter" | "book" | "plan" | "finance" | "vault";
+export type DemoSampleTab = "chapter" | "plan" | "vault" | "finance";
 
 const DEMO_TABS: { id: DemoSampleTab; label: string; href: string }[] = [
   { id: "chapter", label: "Chapter", href: "/demo/chapter" },
-  { id: "book", label: "Book Mode", href: "/demo/chapter?view=book" },
   { id: "plan", label: "Plan", href: "/demo/plan" },
-  { id: "finance", label: "Finance", href: "/demo/finance" },
   { id: "vault", label: "Vault", href: "/demo/vault" },
+  { id: "finance", label: "Finance", href: "/demo/finance" },
 ];
 
 export default function DemoPreviewBar({
@@ -52,7 +51,7 @@ export default function DemoPreviewBar({
             Home
           </Link>
           <Link href="/login" className="demo-preview-cta">
-            Try hiplah
+            Get Started
           </Link>
         </div>
       </div>

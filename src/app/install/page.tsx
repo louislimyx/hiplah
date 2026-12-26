@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import BrandMark from "@/components/BrandMark";
+import PublicFooter from "@/components/PublicFooter";
 import InstallGuide from "./InstallGuide";
 
 export const metadata: Metadata = {
@@ -41,17 +42,7 @@ export default function InstallPage() {
         <InstallGuide />
       </main>
 
-      <footer className="landing-footer install-footer">
-        <div>
-          <span className="landing-footer-brand">hiplah</span>
-          <span>Ad-free photo chapters and group tools for trips and special moments.</span>
-        </div>
-        <nav aria-label="Install page footer">
-          <Link href="/about">About</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms &amp; Conditions</Link>
-        </nav>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

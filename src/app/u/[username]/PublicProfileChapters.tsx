@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { formatDateRange } from "@/lib/dates";
+import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
+import BrandMark from "@/components/BrandMark";
 
 import {
   loadChaptersCalendarModal,
@@ -45,7 +47,7 @@ export default function PublicProfileChapters({
   const [categoryFilter, setCategoryFilter] = useState("");
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const countries = [...new Set(chapters.map((chapter) => chapter.country).filter(Boolean))].sort();
-  const categories = [...new Set(chapters.map((chapter) => chapter.category).filter(Boolean))].sort();
+  const categories = CHAPTER_CATEGORIES;
   const activeFilterCount =
     Number(Boolean(searchQuery.trim())) +
     Number(Boolean(countryFilter)) +
@@ -204,7 +206,7 @@ export default function PublicProfileChapters({
                 />
               ) : (
                 <span className="public-profile-cover-placeholder" aria-hidden="true">
-                  ◇
+                  <BrandMark className="brand-mark chapter-cover-placeholder-logo" />
                 </span>
               )}
             </Link>

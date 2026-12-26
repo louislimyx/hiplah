@@ -7,8 +7,8 @@ import { useMemo, useRef, useState } from "react";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import ChapterSelect from "@/components/ChapterSelect";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import {
   calculateSettlementSplits,
@@ -41,6 +41,12 @@ type ActiveTab = "expenses" | "balances" | "settings";
 export type ExpenseTrackerWorkspaceProps = {
   initialDetail: ExpenseTrackerDetail;
   linkedVault?: { id: string; title: string } | null;
+  tripMeta?: {
+    country: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    category: string | null;
+  };
   availablePlans: LinkablePlanOption[];
   availableChapters: LinkableChapterOption[];
   initialQuickConverterCurrency: string | null;
@@ -58,6 +64,7 @@ function createSettlementTxId(): string {
 export default function ExpenseTrackerWorkspace({
   initialDetail,
   linkedVault = null,
+  tripMeta,
   availablePlans,
   availableChapters,
   initialQuickConverterCurrency,
@@ -730,12 +737,27 @@ export default function ExpenseTrackerWorkspace({
         selectEntriesMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
+      <UnifiedWorkspaceHeader
+        activeModule="finance"
+        title={detail.tracker.title}
+        country={tripMeta?.country ?? null}
+        startDate={tripMeta?.startDate ?? null}
+        endDate={tripMeta?.endDate ?? null}
+        category={tripMeta?.category ?? null}
+        links={{
+          chapterId:
+            detail.tracker.chapter_id ?? detail.linked_chapter?.id ?? null,
+          planId: detail.tracker.plan_id ?? detail.linked_plan?.id ?? null,
+          vaultId: linkedVault?.id ?? null,
+          trackerId: detail.tracker.id,
+        }}
+        ownerDisplayName={displayName}
+        profileDisplayName={displayName}
+        profileUsername={username}
+        profileAvatarUrl={avatarUrl}
+        profileEmail={email}
+        profileQuota={quota}
+        defaultBaseCurrency={detail.tracker.base_currency}
       />
 
       {fxModalOpen && (
@@ -774,46 +796,15 @@ export default function ExpenseTrackerWorkspace({
       )}
 
       <div className="plan-option-c finance-workspace">
-        <section className="plan-option-c-hero finance-hero">
-          <div className="finance-hero-copy">
-            <Link className="finance-back-link" href="/dashboard/finance">
-              ← Finance
-            </Link>
-            <p className="plan-kicker">EXPENSE TRACKER</p>
-            <h1>{detail.tracker.title}</h1>
-            <div className="finance-hero-pills">
-              <span className="finance-meta-pill">
-                Base: {detail.tracker.base_currency}
-              </span>
-              <span className="finance-meta-pill">
-                {detail.members.length}{" "}
-                {detail.members.length === 1 ? "member" : "members"}
-              </span>
-              {detail.linked_plan && (
-                <Link
-                  className="finance-link-pill"
-                  href={`/dashboard/plans/${detail.linked_plan.id}`}
-                >
-                  Plan ↗
-                </Link>
-              )}
-              {detail.linked_chapter && (
-                <Link
-                  className="finance-link-pill"
-                  href={`/dashboard/chapters/${detail.linked_chapter.id}`}
-                >
-                  Chapter ↗
-                </Link>
-              )}
-              {linkedVault && (
-                <Link
-                  className="finance-link-pill"
-                  href={`/dashboard/vault/${linkedVault.id}`}
-                >
-                  Vault ↗
-                </Link>
-              )}
-            </div>
+        <section className="finance-subbar">
+          <div className="finance-hero-pills">
+            <span className="finance-meta-pill">
+              Base: {detail.tracker.base_currency}
+            </span>
+            <span className="finance-meta-pill">
+              {detail.members.length}{" "}
+              {detail.members.length === 1 ? "member" : "members"}
+            </span>
           </div>
 
           <div className="finance-hero-actions">

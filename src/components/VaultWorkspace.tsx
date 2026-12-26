@@ -9,7 +9,7 @@ import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
 import CountrySelect from "@/components/CountrySelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import { useOnlineStatus } from "@/components/OfflineProvider";
-import PlanDashboardHeader from "@/components/PlanDashboardHeader";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import VaultBookingCard from "@/components/VaultBookingCard";
 import VaultBookingDrawer from "@/components/VaultBookingDrawer";
 import {
@@ -52,6 +52,7 @@ const PushToFinanceModal = dynamic(loadPushToFinanceModal, { ssr: false });
 
 export type VaultWorkspaceProps = {
   initialVault: VaultDetail;
+  linkedChapterCategory?: string | null;
   linkedPlanDays: VaultPlanDayOption[];
   linkedFinanceContext: VaultFinanceTrackerContext | null;
   availablePlans: VaultLinkablePlanOption[];
@@ -81,6 +82,7 @@ function sortBookingsChronologically(list: VaultBooking[]): VaultBooking[] {
 
 export default function VaultWorkspace({
   initialVault,
+  linkedChapterCategory = null,
   linkedPlanDays,
   linkedFinanceContext,
   availablePlans,
@@ -584,72 +586,38 @@ export default function VaultWorkspace({
         selectMode ? "plan-shell-has-savebar" : ""
       }`}
     >
-      <PlanDashboardHeader
-        displayName={displayName}
-        username={username}
-        avatarUrl={avatarUrl}
-        email={email}
-        quota={quota}
+      <UnifiedWorkspaceHeader
+        activeModule="vault"
+        title={vault.title}
+        country={vault.country}
+        startDate={vault.start_date}
+        endDate={vault.end_date}
+        category={linkedChapterCategory}
+        links={{
+          chapterId: vault.chapter_id,
+          planId: vault.plan_id,
+          vaultId: vault.id,
+          trackerId: vault.finance_tracker_id,
+        }}
+        ownerDisplayName={displayName}
+        profileDisplayName={displayName}
+        profileUsername={username}
+        profileAvatarUrl={avatarUrl}
+        profileEmail={email}
+        profileQuota={quota}
       />
 
-      <section className="vault-workspace-hero">
-        <div className="vault-breadcrumb-row">
-          <Link href="/dashboard/vault" className="vault-back-link">
-            ← All Vaults
-          </Link>
-          <div className="vault-linked-pills">
-            {vault.linked_plan && (
-              <Link
-                href={`/dashboard/plans/${vault.linked_plan.id}`}
-                className="vault-linked-pill"
-              >
-                Plan ↗
-              </Link>
-            )}
-            {vault.linked_finance && (
-              <Link
-                href={`/dashboard/finance/${vault.linked_finance.id}`}
-                className="vault-linked-pill"
-              >
-                Finance ↗
-              </Link>
-            )}
-            {vault.linked_chapter && (
-              <Link
-                href={`/dashboard/chapters/${vault.linked_chapter.id}`}
-                className="vault-linked-pill"
-              >
-                Chapter ↗
-              </Link>
-            )}
-          </div>
-        </div>
-
+      <section className="vault-workspace-hero vault-workspace-subbar">
         <div className="vault-hero-main">
-          <div>
-            <div className="vault-kicker-row">
-              <span className="plan-kicker">VAULT</span>
-              <span className="workspace-menu-beta">BETA</span>
-            </div>
-            <h1>{vault.title}</h1>
-            <p className="vault-hero-meta">
+          <div className="vault-subbar-meta">
+            <span>
               {[
-                vault.country,
-                vault.start_date
-                  ? `${vault.start_date}${
-                      vault.end_date && vault.end_date !== vault.start_date
-                        ? ` to ${vault.end_date}`
-                        : ""
-                    }`
-                  : null,
                 `${sortedBookings.length} ${
                   sortedBookings.length === 1 ? "booking" : "bookings"
                 }`,
                 sharedCount > 0 ? `${sharedCount} shared` : "All personal",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
+              ].join(" · ")}
+            </span>
           </div>
 
           <div className="vault-hero-actions">

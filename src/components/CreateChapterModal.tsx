@@ -117,7 +117,7 @@ export default function CreateChapterModal({
         }).catch(() => null);
       }
 
-      router.push(`/dashboard/chapters/${payload.chapter.id}`);
+      router.push(`/dashboard/chapters/${payload.chapter.id}?mode=edit`);
       router.refresh();
       onClose();
     } catch (createError) {

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   deriveCrossRate,
+  formatFxRateDisplay,
   formatMajorNumber,
   SUPPORTED_CURRENCIES,
 } from "@/lib/financeMath";
@@ -213,32 +214,48 @@ export default function QuickCurrencyConverter({
               placeholder="0.00"
             />
             {!swapped ? (
-              <select
-                className="finance-select finance-fx-currency-select"
-                aria-label="Foreign currency"
-                value={foreignCurrency}
-                onChange={(event) => handleForeignChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{foreignCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Foreign currency"
+                  value={foreignCurrency}
+                  onChange={(event) => handleForeignChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : onBaseCurrencyChange ? (
-              <select
-                className="finance-select finance-fx-currency-select finance-fx-base-select"
-                aria-label="Base currency"
-                title="Base currency"
-                value={baseCurrency}
-                onChange={(event) => handleBaseChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap finance-fx-base-select">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{baseCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Base currency"
+                  title="Base currency"
+                  value={baseCurrency}
+                  onChange={(event) => handleBaseChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : (
               <span className="finance-fx-base-pill" title="Your base currency">
                 {baseCurrency}
@@ -277,32 +294,48 @@ export default function QuickCurrencyConverter({
                 : "-"}
             </div>
             {swapped ? (
-              <select
-                className="finance-select finance-fx-currency-select"
-                aria-label="Foreign currency"
-                value={foreignCurrency}
-                onChange={(event) => handleForeignChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{foreignCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Foreign currency"
+                  value={foreignCurrency}
+                  onChange={(event) => handleForeignChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : onBaseCurrencyChange ? (
-              <select
-                className="finance-select finance-fx-currency-select finance-fx-base-select"
-                aria-label="Base currency"
-                title="Base currency"
-                value={baseCurrency}
-                onChange={(event) => handleBaseChange(event.target.value)}
-              >
-                {SUPPORTED_CURRENCIES.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.code}
-                  </option>
-                ))}
-              </select>
+              <div className="finance-fx-select-wrap finance-fx-base-select">
+                <span className="finance-fx-select-display" aria-hidden="true">
+                  <span>{baseCurrency}</span>
+                  <svg viewBox="0 0 16 16" width="14" height="14">
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+                <select
+                  className="finance-fx-select-native"
+                  aria-label="Base currency"
+                  title="Base currency"
+                  value={baseCurrency}
+                  onChange={(event) => handleBaseChange(event.target.value)}
+                >
+                  {SUPPORTED_CURRENCIES.map((item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.code}
+                    </option>
+                  ))}
+                </select>
+              </div>
             ) : (
               <span className="finance-fx-base-pill" title="Your base currency">
                 {baseCurrency}
@@ -315,23 +348,26 @@ export default function QuickCurrencyConverter({
       <div className="finance-fx-meta-row">
         <div className="finance-fx-rate-summary">
           {effectiveRate !== null ? (
-            <span>
-              1 {fromCurrency} ={" "}
-              <strong>
-                {effectiveRate >= 10
-                  ? effectiveRate.toFixed(2)
-                  : effectiveRate.toFixed(4)}{" "}
-                {toCurrency}
-              </strong>{" "}
-              · {rateSource}
-              {!online || offlineFallback
-                ? ` · Offline rates${
-                    ratesData?.updatedAt
-                      ? ` · Updated ${ratesData.updatedAt.slice(0, 10)}`
-                      : ""
-                  }`
-                : ""}
-            </span>
+            (() => {
+              const formattedRate = formatFxRateDisplay(
+                effectiveRate,
+                fromCurrency,
+                toCurrency,
+              );
+              return (
+                <span>
+                  {formattedRate.unitLabel} ={" "}
+                  <strong>{formattedRate.valueLabel}</strong> · {rateSource}
+                  {!online || offlineFallback
+                    ? ` · Offline rates${
+                        ratesData?.updatedAt
+                          ? ` · Updated ${ratesData.updatedAt.slice(0, 10)}`
+                          : ""
+                      }`
+                    : ""}
+                </span>
+              );
+            })()
           ) : (
             <span>
               {loadingRates ? "Loading live rates..." : "Rate unavailable"}
@@ -384,7 +420,11 @@ export default function QuickCurrencyConverter({
               value={customRateInput}
               onChange={(event) => setCustomRateInput(event.target.value)}
               placeholder={
-                effectiveRate !== null ? effectiveRate.toFixed(4) : "e.g. 0.305"
+                effectiveRate !== null
+                  ? effectiveRate < 0.01
+                    ? effectiveRate.toPrecision(4)
+                    : effectiveRate.toFixed(4)
+                  : "e.g. 0.305"
               }
             />
             {customRateInput && (

@@ -67,10 +67,15 @@ Do not duplicate rules from those files here.
 - Matte charcoal + warm sand/paper editorial style; photography carries the color. No heavy UI kits
   (MUI/Chakra/Ant); icons are inline SVG (`lucide-react` is not installed).
 - **Zero em-dashes** in UI copy (use `-`, `·`, or `:`). Contact email is `admin@hiplah.com`.
-- Global top navbar stays minimal across all `/dashboard/**` pages (`PlanDashboardHeader` + `WorkspaceMenu`):
-  wordmark left; ONLY a single far-right unified `≡` menu button right (no separate avatar button or quota text in
-  the top bar). Inside the `≡` dropdown, strict order: `Workspaces -> Profile Info -> Quota -> Account Links -> Sign out`.
-  Page actions live in page headers, never in the global navbar.
+- Global top navbar stays minimal across top-level Hub/Account pages (`/dashboard`, `/offline`, `/dashboard/profile`
+  via `PlanDashboardHeader` + `WorkspaceMenu`): wordmark left; ONLY a single far-right unified `≡` menu button right
+  (no separate avatar button or quota text in the top bar). Inside detail workspaces (`/dashboard/{chapters,plans,vault,finance}/[id]`)
+  and Sample Previews (`/demo/{chapter,plan,vault,finance}`), the top bar morphs into a single sticky `52px`/`56px`
+  contextual bar (`UnifiedWorkspaceHeader`, parameterized by `mode: 'owner' | 'sample'`: `<-` back left; centered
+  `Chapter | Plan | Vault | Finance` module tabs on desktop `>= 768px`; primary contextual actions + `≡` or single CTA
+  right) to avoid stacking two headers. Never maintain separate forked designs for Sample vs. Actual: implement UI
+  changes to `Chapter`, `Plan`, `Vault`, `Finance`, or the workspace top bar in the shared component tree. Inside the
+  `≡` dropdown, strict order: `Navigation -> Profile Info -> Quota -> Account Links -> Sign out`.
 - Multi-select (`Select` / `Manage`) buttons follow the **Beside Count** rule across all 5 surfaces (Chapters Hub,
   Plans Hub, Finance Hub, Chapter Builder Subchapters + Photos, Expense Tracker Entries): one subtle secondary
   utility button placed immediately beside its item count (hidden when count is `0`), never mixed into filter

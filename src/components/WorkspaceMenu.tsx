@@ -38,12 +38,12 @@ export default function WorkspaceMenu({
   const quotaFetchedRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const photoActive =
+  const homeActive =
     pathname === "/dashboard" ||
-    pathname.startsWith("/dashboard/chapters");
-  const planActive = pathname.startsWith("/dashboard/plans");
-  const financeActive = pathname.startsWith("/dashboard/finance");
-  const vaultActive = pathname.startsWith("/dashboard/vault");
+    pathname.startsWith("/dashboard/chapters") ||
+    pathname.startsWith("/dashboard/plans") ||
+    pathname.startsWith("/dashboard/finance") ||
+    pathname.startsWith("/dashboard/vault");
   const offlineActive = pathname.startsWith("/offline");
   const profileActive = pathname.startsWith("/dashboard/profile");
 
@@ -137,12 +137,12 @@ export default function WorkspaceMenu({
       </button>
       {open && (
         <div className="workspace-menu-panel" role="menu">
-          <div className="workspace-menu-section-label">Workspaces</div>
+          <div className="workspace-menu-section-label">Navigation</div>
           <Link
             role="menuitem"
             href="/dashboard"
-            className={`${photoActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
-            aria-current={photoActive ? "page" : undefined}
+            className={`${homeActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
+            aria-current={homeActive ? "page" : undefined}
             aria-disabled={!online || undefined}
             onClick={(e) => {
               if (!online) {
@@ -152,57 +152,7 @@ export default function WorkspaceMenu({
               setOpen(false);
             }}
           >
-            <span>hiplah Chapters</span>
-          </Link>
-          <Link
-            role="menuitem"
-            href="/dashboard/plans"
-            className={`${planActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
-            aria-current={planActive ? "page" : undefined}
-            aria-disabled={!online || undefined}
-            onClick={(e) => {
-              if (!online) {
-                e.preventDefault();
-                return;
-              }
-              setOpen(false);
-            }}
-          >
-            <span>hiplah Plan</span>
-          </Link>
-          <Link
-            role="menuitem"
-            href="/dashboard/finance"
-            className={`${financeActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
-            aria-current={financeActive ? "page" : undefined}
-            aria-disabled={!online || undefined}
-            onClick={(e) => {
-              if (!online) {
-                e.preventDefault();
-                return;
-              }
-              setOpen(false);
-            }}
-          >
-            <span>hiplah Finance</span>
-            <small className="workspace-menu-beta">BETA</small>
-          </Link>
-          <Link
-            role="menuitem"
-            href="/dashboard/vault"
-            className={`${vaultActive ? "workspace-menu-active" : ""}${!online ? " is-offline-muted" : ""}`.trim() || undefined}
-            aria-current={vaultActive ? "page" : undefined}
-            aria-disabled={!online || undefined}
-            onClick={(e) => {
-              if (!online) {
-                e.preventDefault();
-                return;
-              }
-              setOpen(false);
-            }}
-          >
-            <span>hiplah Vault</span>
-            <small className="workspace-menu-beta">BETA</small>
+            <span>Home</span>
           </Link>
           <Link
             role="menuitem"

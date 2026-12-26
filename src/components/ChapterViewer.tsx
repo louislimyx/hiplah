@@ -42,6 +42,9 @@ interface ChapterViewerProps {
   publicItinerary?: PublicItinerary | null;
   ownerPlanHref?: string;
   initialViewMode?: "gallery" | "book";
+  embeddedInOwnerShell?: boolean;
+  controlledViewMode?: "gallery" | "book";
+  onViewModeChange?: (mode: "gallery" | "book") => void;
 }
 
 type LiveReaction = {
@@ -194,8 +197,12 @@ export default function ChapterViewer({
   publicItinerary = null,
   ownerPlanHref,
   initialViewMode = "gallery",
+  embeddedInOwnerShell = false,
+  controlledViewMode,
+  onViewModeChange,
 }: ChapterViewerProps) {
-  const [viewMode, setViewMode] = useState<"gallery" | "book">(initialViewMode);
+  const [internalViewMode, setInternalViewMode] = useState<"gallery" | "book">(initialViewMode);
+  const viewMode = controlledViewMode ?? internalViewMode;
   const [bookScrollTarget, setBookScrollTarget] = useState<string | null>(null);
   const [bookLinkCopied, setBookLinkCopied] = useState(false);
   const downloadsAvailable = isOwner || canDownload;
@@ -239,10 +246,47 @@ export default function ChapterViewer({
   const [itineraryOpen, setItineraryOpen] = useState(false);
   const metadataId = useId();
   const filmstripRef = useRef<HTMLDivElement>(null);
+  const subchapterNavRef = useRef<HTMLElement>(null);
+  const [subchapterScroll, setSubchapterScroll] = useState({
+    canLeft: false,
+    canRight: false,
+  });
   const initialFilmstripScroll = useRef(true);
   const visitorIdRef = useRef("");
   const touchStart = useRef({ x: 0, y: 0 });
   const touchMoved = useRef(false);
+
+  const updateSubchapterScroll = useCallback(() => {
+    const el = subchapterNavRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setSubchapterScroll({
+      canLeft: el.scrollLeft > 4,
+      canRight: maxScroll > 4 && el.scrollLeft < maxScroll - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    updateSubchapterScroll();
+    const el = subchapterNavRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => updateSubchapterScroll());
+    ro.observe(el);
+    window.addEventListener("resize", updateSubchapterScroll);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", updateSubchapterScroll);
+    };
+  }, [availableSubchapters.length, viewMode, updateSubchapterScroll]);
+
+  function scrollSubchaptersBy(direction: -1 | 1) {
+    const el = subchapterNavRef.current;
+    if (!el) return;
+    el.scrollBy({
+      left: direction * Math.max(220, Math.round(el.clientWidth * 0.6)),
+      behavior: "smooth",
+    });
+  }
 
   const activeChapter =
     availableSubchapters.find((subchapter) => subchapter.id === activeChapterId) ??
@@ -331,7 +375,8 @@ export default function ChapterViewer({
   }, [bookLinkCopied]);
 
   const switchViewMode = useCallback((nextMode: "gallery" | "book") => {
-    setViewMode(nextMode);
+    setInternalViewMode(nextMode);
+    onViewModeChange?.(nextMode);
     if (nextMode === "book") {
       setCinema(false);
     }
@@ -344,7 +389,7 @@ export default function ChapterViewer({
       }
       window.history.replaceState(null, "", url.toString());
     }
-  }, []);
+  }, [onViewModeChange]);
 
   useEffect(() => {
     if (!openMenuNoteId) return;
@@ -730,7 +775,9 @@ export default function ChapterViewer({
   async function copyMagicLink() {
     const shareUrl = isDemo
       ? `${window.location.origin}/demo/chapter`
-      : window.location.href;
+      : shareToken
+        ? `${window.location.origin}/c/${shareToken}`
+        : window.location.href;
     setShareLinkCopied(false);
     setShareQrUrl(shareUrl);
     const copied = await copyText(shareUrl);
@@ -749,18 +796,25 @@ export default function ChapterViewer({
   };
 
   async function copyBookLink() {
-    const url = new URL(
-      isDemo ? `${window.location.origin}/demo/chapter` : window.location.href,
-    );
+    const baseUrl = isDemo
+      ? `${window.location.origin}/demo/chapter`
+      : shareToken
+        ? `${window.location.origin}/c/${shareToken}`
+        : window.location.href;
+    const url = new URL(baseUrl);
     url.searchParams.set("view", "book");
     const copied = await copyText(url.toString());
     if (copied) setBookLinkCopied(true);
   }
 
+  const showInlineShare =
+    (!embeddedInOwnerShell || isDemo) && canShareLink && Boolean(shareToken || isDemo);
+  const ShellTag = embeddedInOwnerShell ? "div" : "main";
+
   return (
-    <main
+    <ShellTag
       id="chapter"
-      className={`chapter-shell ${
+      className={`chapter-shell ${embeddedInOwnerShell ? "chapter-shell-embedded" : ""} ${
         viewMode === "book"
           ? "chapter-shell-book"
           : activePhoto.orientation === "portrait"
@@ -768,7 +822,7 @@ export default function ChapterViewer({
             : ""
       }`}
     >
-      {viewMode === "gallery" && (
+      {viewMode === "gallery" && !embeddedInOwnerShell && (
         <div className="viewer-mode-bar">
           <div className="viewer-mode-bar-left">
             {creatorProfile && (
@@ -871,8 +925,34 @@ export default function ChapterViewer({
           onConfirmDeleteNote={(noteId) => void deleteNote(noteId)}
           onCopyBookLink={() => void copyBookLink()}
           bookLinkCopied={bookLinkCopied}
-          canShareLink={canShareLink && Boolean(shareToken || isDemo)}
+          canShareLink={!embeddedInOwnerShell && canShareLink && Boolean(shareToken || isDemo)}
+          embeddedInOwnerShell={embeddedInOwnerShell}
           floatingRightControls={
+            embeddedInOwnerShell ? (
+              <div
+                className="viewer-mode-toggle book-floating-toggle book-floating-toggle-mobile-only"
+                role="tablist"
+                aria-label="Chapter view mode"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={false}
+                  onClick={() => switchViewMode("gallery")}
+                >
+                  Gallery
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={true}
+                  className="is-active"
+                  onClick={() => switchViewMode("book")}
+                >
+                  Book
+                </button>
+              </div>
+            ) : (
             <>
               {ownerPlanHref ? (
                 <Link className="viewer-itinerary-button book-floating-itinerary" href={ownerPlanHref}>
@@ -912,6 +992,7 @@ export default function ChapterViewer({
                 </button>
               </div>
             </>
+            )
           }
           renderDownloadAllButton={
             downloadsAvailable && (shareToken || !interactionsEnabled)
@@ -926,31 +1007,60 @@ export default function ChapterViewer({
       ) : (
         <>
       {availableSubchapters.length > 0 && (
-        <nav className="subchapter-switcher" aria-label="Chapter sections">
-          {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
+        <div
+          className={`subchapter-switcher-wrap ${subchapterScroll.canLeft ? "is-fade-left" : ""} ${subchapterScroll.canRight ? "is-fade-right" : ""}`}
+        >
+          {subchapterScroll.canLeft && (
             <button
               type="button"
-              className={activeChapterId === chapter.id ? "subchapter-tab-active" : ""}
-              onClick={() => selectChapter(chapter.id)}
-              aria-current={activeChapterId === chapter.id ? "page" : undefined}
+              className="subchapter-scroll-btn subchapter-scroll-btn-left"
+              aria-label="Scroll sections left"
+              onClick={() => scrollSubchaptersBy(-1)}
             >
-              Overview
+              ‹
             </button>
-          ) : null}
-          {availableSubchapters.map((subchapter) => (
+          )}
+          <nav
+            ref={subchapterNavRef}
+            className="subchapter-switcher"
+            aria-label="Chapter sections"
+            onScroll={updateSubchapterScroll}
+          >
+            {activeChapterId === chapter.id && chapter.photos.length === 0 ? null : chapter.photos.length > 0 ? (
+              <button
+                type="button"
+                className={activeChapterId === chapter.id ? "subchapter-tab-active" : ""}
+                onClick={() => selectChapter(chapter.id)}
+                aria-current={activeChapterId === chapter.id ? "page" : undefined}
+              >
+                Overview
+              </button>
+            ) : null}
+            {availableSubchapters.map((subchapter) => (
+              <button
+                type="button"
+                className={activeChapterId === subchapter.id ? "subchapter-tab-active" : ""}
+                key={subchapter.id}
+                onClick={() => selectChapter(subchapter.id)}
+                disabled={subchapter.photos.length === 0}
+                aria-current={activeChapterId === subchapter.id ? "page" : undefined}
+              >
+                <span>{subchapter.title}</span>
+                {subchapter.city && <small>{subchapter.city}</small>}
+              </button>
+            ))}
+          </nav>
+          {subchapterScroll.canRight && (
             <button
               type="button"
-              className={activeChapterId === subchapter.id ? "subchapter-tab-active" : ""}
-              key={subchapter.id}
-              onClick={() => selectChapter(subchapter.id)}
-              disabled={subchapter.photos.length === 0}
-              aria-current={activeChapterId === subchapter.id ? "page" : undefined}
+              className="subchapter-scroll-btn subchapter-scroll-btn-right"
+              aria-label="Scroll sections right"
+              onClick={() => scrollSubchaptersBy(1)}
             >
-              <span>{subchapter.title}</span>
-              {subchapter.city && <small>{subchapter.city}</small>}
+              ›
             </button>
-          ))}
-        </nav>
+          )}
+        </div>
       )}
       <section
         className={`viewer-main ${activePhoto.orientation === "portrait" ? "viewer-main-portrait" : ""}`}
@@ -1001,21 +1111,34 @@ export default function ChapterViewer({
                 {downloadsAvailable && (
                   <HdDownloadActions photo={activePhoto} />
                 )}
-                <button className="share-inline-button" type="button" onClick={copyMagicLink}>
-                  <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
-                    <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
-                  </svg>
-                  <span className="viewer-share-label">
-                    {shareCopied ? "Copied" : "Share Magic Link"}
-                  </span>
-                </button>
+                {showInlineShare && (
+                  <button
+                    className="share-inline-button"
+                    type="button"
+                    aria-label={shareCopied ? "Link copied" : "Copy link"}
+                    title={shareCopied ? "Link copied" : "Copy link"}
+                    onClick={copyMagicLink}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
+                      <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+                    </svg>
+                    <span className="viewer-share-label">
+                      {shareCopied ? "Copied" : "Share Magic Link"}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="portrait-divider" />
 
             <div className="portrait-chapter-copy">
-              <p className="chapter-kicker">{eyebrow}</p>
+              <div className="chapter-kicker-row">
+                <p className="chapter-kicker">{eyebrow}</p>
+                {activeChapter.tag && (
+                  <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+                )}
+              </div>
               <h2>{activeChapter.title}</h2>
               {activeChapter.id !== chapter.id && (
                 <p className="portrait-parent-context">{chapter.title}</p>
@@ -1124,18 +1247,22 @@ export default function ChapterViewer({
                 </button>
               ) : null}
               {downloadsAvailable && <HdDownloadActions photo={activePhoto} />}
-              <button
-                className="share-inline-button"
-                type="button"
-                onClick={copyMagicLink}
-              >
-                <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
-                  <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
-                </svg>
-                <span className="viewer-share-label">
-                  {shareCopied ? "Copied" : "Share Magic Link"}
-                </span>
-              </button>
+              {showInlineShare && (
+                <button
+                  className="share-inline-button"
+                  type="button"
+                  aria-label={shareCopied ? "Link copied" : "Copy link"}
+                  title={shareCopied ? "Link copied" : "Copy link"}
+                  onClick={copyMagicLink}
+                >
+                  <svg width="14" height="14" viewBox="0 0 18 18" stroke="currentColor" fill="none" aria-hidden="true">
+                    <path d="m7.2 10.8 3.6-3.6M6.4 6.1l1.1-1.1a3 3 0 0 1 4.2 4.2l-1.1 1.1M7.4 7.7l-1.1 1.1a3 3 0 1 0 4.2 4.2l1.1-1.1" />
+                  </svg>
+                  <span className="viewer-share-label">
+                    {shareCopied ? "Copied" : "Share Magic Link"}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1173,14 +1300,27 @@ export default function ChapterViewer({
         Magic link copied
       </div>
 
-      <section className="chapter-intro" aria-labelledby="chapter-title">
+      <section
+        className="chapter-intro"
+        aria-labelledby="chapter-title"
+      >
         <div>
-          <p className="chapter-kicker">{eyebrow}</p>
+          <div className="chapter-kicker-row">
+            <p className="chapter-kicker">{eyebrow}</p>
+            {activeChapter.id === chapter.id && activeChapter.tag && (
+              <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+            )}
+          </div>
           <h1 id="chapter-title">{chapter.title}</h1>
         </div>
         <div className="chapter-summary">
           {activeChapter.id !== chapter.id && (
-            <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+            <div className="active-subchapter-heading">
+              <h2 className="active-subchapter-title">{activeChapter.title}</h2>
+              {activeChapter.tag && (
+                <span className="subchapter-tag-pill">{activeChapter.tag}</span>
+              )}
+            </div>
           )}
           <p>{activeChapter.subtitle}</p>
           <div className="chapter-meta">
@@ -1340,7 +1480,7 @@ export default function ChapterViewer({
           }}
         />
       )}
-    </main>
+    </ShellTag>
   );
 }
 

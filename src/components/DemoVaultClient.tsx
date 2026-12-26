@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
-import DemoPreviewBar from "@/components/DemoPreviewBar";
+import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import VaultBookingCard from "@/components/VaultBookingCard";
 import { DEMO_ATTACHMENT_URLS, DEMO_VAULT_DETAIL } from "@/lib/demoSamples";
 import { formatMinorAmount } from "@/lib/financeMath";
@@ -51,7 +51,8 @@ export default function DemoVaultClient() {
     attachmentId?: string;
   } | null>(null);
   const [drawerCopied, setDrawerCopied] = useState(false);
-  const [nowMs] = useState(() => Date.now());
+  // Anchor demo countdown 7 days before the 12 Nov trip (4 days before the 9 Nov free-cancel cutoff)
+  const nowMs = Date.parse("2026-11-05T09:00:00+08:00");
 
   const allBookings = DEMO_VAULT_DETAIL.bookings;
 
@@ -124,25 +125,47 @@ export default function DemoVaultClient() {
     }
   }
 
+  const sharedCount = useMemo(
+    () => allBookings.filter((b) => b.visibility === "shared").length,
+    [allBookings],
+  );
+
   return (
-    <div className="demo-suite-page">
-      <DemoPreviewBar active="vault" />
-      <main className="plan-shell demo-suite-shell">
-        <header className="demo-pillar-head">
-          <div>
-            <p className="plan-kicker">HIPLAH VAULT · PRIVATE BOOKINGS</p>
-            <h1>{DEMO_VAULT_DETAIL.title}</h1>
-            <p className="demo-pillar-meta">
-              Tap Copy PNR, Show Ticket, or Show to Driver (Japanese taxi card).
-              Toggle Personal vs Shared to see how companion sharing stays isolated.
-            </p>
+    <main className="plan-shell vault-workspace-shell">
+      <UnifiedWorkspaceHeader
+        mode="sample"
+        activeModule="vault"
+        title={DEMO_VAULT_DETAIL.title}
+        country={DEMO_VAULT_DETAIL.country}
+        startDate={DEMO_VAULT_DETAIL.start_date}
+        endDate={DEMO_VAULT_DETAIL.end_date}
+        category="Trip"
+      />
+
+      <section className="vault-workspace-hero vault-workspace-subbar">
+        <div className="vault-hero-main">
+          <div className="vault-subbar-meta">
+            <span>
+              {[
+                `${allBookings.length} ${
+                  allBookings.length === 1 ? "booking" : "bookings"
+                }`,
+                `${sharedCount} shared`,
+                `${allBookings.length - sharedCount} personal`,
+              ].join(" · ")}
+            </span>
           </div>
-          <div className="demo-vault-vis-pills" role="group" aria-label="Filter visibility">
+
+          <div
+            className="demo-vault-vis-pills"
+            role="group"
+            aria-label="Filter visibility"
+          >
             {(
               [
-                ["all", "Owner View (All 5)"],
-                ["shared", "Companion View (Shared only · 3)"],
-                ["personal", "Personal Only (2)"],
+                ["all", `Owner View (${allBookings.length})`],
+                ["shared", `Companion View (${sharedCount})`],
+                ["personal", `Personal (${allBookings.length - sharedCount})`],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -157,7 +180,8 @@ export default function DemoVaultClient() {
               </button>
             ))}
           </div>
-        </header>
+        </div>
+      </section>
 
         {freeCancelAlerts.length > 0 && (
           <section
@@ -174,7 +198,7 @@ export default function DemoVaultClient() {
                   onClick={() => setDrawerBooking(booking)}
                 >
                   <strong>{booking.title}</strong>
-                  <span>{info.label}</span>
+                  <span> · {info.label}</span>
                 </button>
               ))}
             </div>
@@ -186,6 +210,7 @@ export default function DemoVaultClient() {
           <VaultBookingCard
             booking={allBookings[0]}
             highlightLabel="UP NEXT"
+            nowMs={nowMs}
             onOpenDetails={setDrawerBooking}
             onOpenTicketViewer={(b) => setTicketViewerState({ booking: b })}
             onOpenDriverCard={setDriverBooking}
@@ -254,6 +279,7 @@ export default function DemoVaultClient() {
                   <VaultBookingCard
                     key={booking.id}
                     booking={booking}
+                    nowMs={nowMs}
                     onOpenDetails={setDrawerBooking}
                     onOpenTicketViewer={(b) =>
                       setTicketViewerState({ booking: b })
@@ -266,48 +292,91 @@ export default function DemoVaultClient() {
           ))}
         </div>
 
-        {drawerBooking && (
-          <div
-            className="vault-drawer-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="demo-vault-drawer-title"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) setDrawerBooking(null);
-            }}
-          >
-            <aside className="vault-drawer">
-              <div className="vault-drawer-head">
-                <div>
-                  <span className="vault-badge vault-badge-category">
-                    {VAULT_CATEGORY_LABELS[drawerBooking.category]}
-                  </span>
-                  <h2 id="demo-vault-drawer-title">{drawerBooking.title}</h2>
-                  {drawerBooking.provider && (
-                    <p className="vault-drawer-provider">
-                      {drawerBooking.provider}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="vault-icon-close"
-                  aria-label="Close details"
-                  onClick={() => setDrawerBooking(null)}
-                >
-                  ×
-                </button>
-              </div>
+        {drawerBooking && (() => {
+          const drawerStartLabel = formatVaultDateTime(
+            drawerBooking.start_at,
+            drawerBooking.timezone,
+            { allDay: drawerBooking.all_day, includeYear: true },
+          );
+          const drawerEndLabel = drawerBooking.end_at
+            ? formatVaultDateTime(
+                drawerBooking.end_at,
+                drawerBooking.end_timezone ?? drawerBooking.timezone,
+                { allDay: drawerBooking.all_day, includeYear: true },
+              )
+            : "";
+          const drawerFreeCancel =
+            drawerBooking.status !== "cancelled"
+              ? formatFreeCancelCountdown(
+                  drawerBooking.free_cancel_until,
+                  drawerBooking.timezone,
+                  nowMs,
+                )
+              : null;
+          const drawerMapLink = buildVaultMapLink(drawerBooking);
+          const drawerDetailEntries = Object.entries(
+            drawerBooking.details_json ?? {},
+          ).filter(([, v]) => typeof v === "string" && v.trim().length > 0);
+          const drawerCostLabel =
+            drawerBooking.amount_minor !== null && drawerBooking.currency
+              ? formatMinorAmount(
+                  drawerBooking.amount_minor,
+                  drawerBooking.currency,
+                )
+              : null;
 
-              <div className="vault-drawer-body">
-                {drawerBooking.confirmation_code && (
-                  <div className="vault-drawer-pnr-box">
-                    <span>CONFIRMATION / PNR</span>
-                    <div>
-                      <code>{drawerBooking.confirmation_code}</code>
+          return (
+            <div
+              className="vault-drawer-backdrop"
+              role="presentation"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setDrawerBooking(null);
+                }
+              }}
+            >
+              <aside
+                className="vault-drawer"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="demo-vault-drawer-title"
+              >
+                <header className="vault-drawer-header">
+                  <div>
+                    <p className="plan-kicker">
+                      {VAULT_CATEGORY_LABELS[drawerBooking.category].toUpperCase()}{" "}
+                      · {VAULT_STATUS_LABELS[drawerBooking.status].toUpperCase()}
+                    </p>
+                    <h2 id="demo-vault-drawer-title">{drawerBooking.title}</h2>
+                    {drawerBooking.provider && (
+                      <p className="vault-drawer-provider">
+                        {drawerBooking.provider}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="plan-icon-button"
+                    onClick={() => setDrawerBooking(null)}
+                  >
+                    Close
+                  </button>
+                </header>
+
+                <div className="vault-drawer-body">
+                  {drawerBooking.confirmation_code && (
+                    <div className="vault-pnr-bar">
+                      <div className="vault-pnr-copy-group">
+                        <span className="vault-pnr-label">CONF / PNR</span>
+                        <code className="vault-pnr-code">
+                          {drawerBooking.confirmation_code}
+                        </code>
+                      </div>
                       <button
                         type="button"
-                        className="plan-secondary-button"
+                        className={`vault-pnr-copy-btn ${
+                          drawerCopied ? "is-copied" : ""
+                        }`}
                         onClick={() =>
                           void handleCopyDrawerCode(
                             drawerBooking.confirmation_code!,
@@ -317,151 +386,152 @@ export default function DemoVaultClient() {
                         {drawerCopied ? "Copied ✓" : "Copy"}
                       </button>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                <dl className="vault-drawer-meta">
-                  <div>
-                    <dt>Status</dt>
-                    <dd>{VAULT_STATUS_LABELS[drawerBooking.status]}</dd>
-                  </div>
-                  <div>
-                    <dt>Visibility</dt>
-                    <dd>
+                  <div className="vault-drawer-section">
+                    <span className="vault-section-kicker">PRIVACY</span>
+                    <p className="vault-drawer-line">
+                      <strong>Visibility:</strong>{" "}
                       {drawerBooking.visibility === "shared"
-                        ? "Shared with companions"
-                        : "Personal (owner only)"}
-                    </dd>
-                  </div>
-                  {drawerBooking.start_at && (
-                    <div>
-                      <dt>Starts</dt>
-                      <dd>
-                        {formatVaultDateTime(
-                          drawerBooking.start_at,
-                          drawerBooking.timezone,
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                  {drawerBooking.end_at && (
-                    <div>
-                      <dt>Ends</dt>
-                      <dd>
-                        {formatVaultDateTime(
-                          drawerBooking.end_at,
-                          drawerBooking.end_timezone || drawerBooking.timezone,
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                  {drawerBooking.amount_minor !== null &&
-                    drawerBooking.currency && (
-                      <div>
-                        <dt>Total cost</dt>
-                        <dd>
-                          {formatMinorAmount(
-                            drawerBooking.amount_minor,
-                            drawerBooking.currency,
-                          )}
-                        </dd>
-                      </div>
-                    )}
-                  {(drawerBooking.location_name || drawerBooking.address) && (
-                    <div>
-                      <dt>Location</dt>
-                      <dd>
-                        {[drawerBooking.location_name, drawerBooking.address]
-                          .filter(Boolean)
-                          .join(" · ")}
-                        {buildVaultMapLink(drawerBooking) && (
-                          <>
-                            {" "}
-                            <a
-                              href={buildVaultMapLink(drawerBooking)!}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="vault-inline-link"
-                            >
-                              Open Map ↗
-                            </a>
-                          </>
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-
-                {drawerBooking.local_address && (
-                  <div className="vault-drawer-section">
-                    <h3>Local-language address</h3>
-                    <p className="vault-local-address-preview">
-                      {drawerBooking.local_address}
+                        ? "Shared (Companions)"
+                        : "Personal (Only me)"}
                     </p>
-                    <button
-                      type="button"
-                      className="plan-secondary-button"
-                      onClick={() => setDriverBooking(drawerBooking)}
-                    >
-                      Show to Driver
-                    </button>
                   </div>
-                )}
 
-                {Object.keys(drawerBooking.details_json ?? {}).length > 0 && (
                   <div className="vault-drawer-section">
-                    <h3>Additional details</h3>
-                    <dl className="vault-drawer-meta">
-                      {Object.entries(drawerBooking.details_json).map(
-                        ([key, value]) => (
-                          <div key={key}>
-                            <dt>{formatDetailKey(key)}</dt>
-                            <dd>{String(value)}</dd>
-                          </div>
-                        ),
-                      )}
-                    </dl>
-                  </div>
-                )}
+                    <span className="vault-section-kicker">
+                      SCHEDULE &amp; LOCATION
+                    </span>
+                    {drawerStartLabel && (
+                      <p className="vault-drawer-line">
+                        <strong>Start:</strong> {drawerStartLabel}
+                      </p>
+                    )}
+                    {drawerEndLabel && (
+                      <p className="vault-drawer-line">
+                        <strong>End:</strong> {drawerEndLabel}
+                      </p>
+                    )}
+                    {drawerFreeCancel && !drawerFreeCancel.expired && (
+                      <p
+                        className={`vault-free-cancel-pill ${
+                          drawerFreeCancel.urgent ? "is-urgent" : ""
+                        }`}
+                      >
+                        {drawerFreeCancel.label}
+                      </p>
+                    )}
+                    {drawerBooking.location_name && (
+                      <p className="vault-drawer-line">
+                        <strong>Place:</strong> {drawerBooking.location_name}
+                      </p>
+                    )}
+                    {drawerBooking.address && (
+                      <p className="vault-drawer-line">
+                        <strong>Address:</strong> {drawerBooking.address}
+                      </p>
+                    )}
+                    {drawerBooking.local_address && (
+                      <p className="vault-drawer-line">
+                        <strong>Driver card:</strong>{" "}
+                        {drawerBooking.local_address}
+                      </p>
+                    )}
+                    {drawerCostLabel && (
+                      <p className="vault-drawer-line">
+                        <strong>Total cost:</strong> {drawerCostLabel}
+                      </p>
+                    )}
 
-                {drawerBooking.notes && (
-                  <div className="vault-drawer-section">
-                    <h3>Notes</h3>
-                    <p className="vault-drawer-notes">{drawerBooking.notes}</p>
-                  </div>
-                )}
-
-                {drawerBooking.attachments.length > 0 && (
-                  <div className="vault-drawer-section">
-                    <h3>Sample ticket attachments</h3>
-                    <ul className="vault-attachment-list">
-                      {drawerBooking.attachments.map((att) => (
-                        <li key={att.id} className="vault-attachment-item">
-                          <div>
-                            <strong>{att.original_filename}</strong>
-                            <span>Sample vector ticket</span>
-                          </div>
+                    {(drawerBooking.local_address ||
+                      drawerBooking.address ||
+                      drawerMapLink) && (
+                      <div className="vault-drawer-quick-links">
+                        {(drawerBooking.local_address ||
+                          drawerBooking.address) && (
                           <button
                             type="button"
                             className="plan-secondary-button"
-                            onClick={() =>
-                              setTicketViewerState({
-                                booking: drawerBooking,
-                                attachmentId: att.id,
-                              })
-                            }
+                            onClick={() => setDriverBooking(drawerBooking)}
                           >
-                            View Ticket
+                            Show to Driver
                           </button>
-                        </li>
-                      ))}
-                    </ul>
+                        )}
+                        {drawerMapLink && (
+                          <a
+                            href={drawerMapLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="plan-secondary-button"
+                          >
+                            Open Map ↗
+                          </a>
+                        )}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </aside>
-          </div>
-        )}
+
+                  {drawerDetailEntries.length > 0 && (
+                    <div className="vault-drawer-section">
+                      <span className="vault-section-kicker">
+                        BOOKING DETAILS
+                      </span>
+                      <dl className="vault-details-dl">
+                        {drawerDetailEntries.map(([key, value]) => (
+                          <div key={key} className="vault-details-row">
+                            <dt>{formatDetailKey(key)}</dt>
+                            <dd>{String(value)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
+
+                  {drawerBooking.notes && (
+                    <div className="vault-drawer-section">
+                      <span className="vault-section-kicker">NOTES</span>
+                      <p className="vault-drawer-notes">
+                        {drawerBooking.notes}
+                      </p>
+                    </div>
+                  )}
+
+                  {drawerBooking.attachments.length > 0 && (
+                    <div className="vault-drawer-section">
+                      <span className="vault-section-kicker">
+                        TICKETS &amp; VOUCHERS
+                      </span>
+                      <ul className="vault-attachment-list">
+                        {drawerBooking.attachments.map((att) => (
+                          <li key={att.id} className="vault-attachment-row">
+                            <div className="vault-attachment-info">
+                              <strong>{att.original_filename}</strong>
+                              <span>Sample vector ticket</span>
+                            </div>
+                            <div className="vault-attachment-actions">
+                              <button
+                                type="button"
+                                className="plan-secondary-button vault-small-btn"
+                                onClick={() =>
+                                  setTicketViewerState({
+                                    booking: drawerBooking,
+                                    attachmentId: att.id,
+                                  })
+                                }
+                              >
+                                View Ticket
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            </div>
+          );
+        })()}
 
         <VaultDriverCardModal
           booking={driverBooking}
@@ -474,7 +544,6 @@ export default function DemoVaultClient() {
           resolveAttachmentUrl={(att) => DEMO_ATTACHMENT_URLS[att.id] ?? null}
           onClose={() => setTicketViewerState(null)}
         />
-      </main>
-    </div>
+    </main>
   );
 }
