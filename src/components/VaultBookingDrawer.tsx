@@ -35,7 +35,7 @@ export default function VaultBookingDrawer({
   onOpenDriverCard,
   onOpenTicketViewer,
   onOpenEmail,
-  onOpenAiImport,
+  onReview,
   onPushToPlan,
   onPushToFinance,
   onBookingUpdated,
@@ -50,14 +50,13 @@ export default function VaultBookingDrawer({
   onOpenDriverCard: (booking: VaultBooking) => void;
   onOpenTicketViewer: (booking: VaultBooking, attachmentId?: string) => void;
   onOpenEmail?: (booking: VaultBooking) => void;
-  onOpenAiImport?: () => void;
+  onReview?: (booking: VaultBooking) => void;
   onPushToPlan: (booking: VaultBooking) => void;
   onPushToFinance: (booking: VaultBooking) => void;
   onBookingUpdated: (updated: VaultBooking) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
-  const [copiedEmailText, setCopiedEmailText] = useState(false);
   const [markingReviewed, setMarkingReviewed] = useState(false);
   const [togglingVisibility, setTogglingVisibility] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -107,18 +106,6 @@ export default function VaultBookingDrawer({
       await navigator.clipboard.writeText(booking.confirmation_code);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Ignore clipboard failures
-    }
-  }
-
-  async function handleCopyEmailText() {
-    const text = booking?.email_text_body?.trim();
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedEmailText(true);
-      window.setTimeout(() => setCopiedEmailText(false), 2200);
     } catch {
       // Ignore clipboard failures
     }
@@ -328,22 +315,13 @@ export default function VaultBookingDrawer({
                     View original email
                   </button>
                 )}
-                {booking.email_text_body && (
+                {onReview && (
                   <button
                     type="button"
                     className="plan-secondary-button"
-                    onClick={() => void handleCopyEmailText()}
+                    onClick={() => onReview(booking)}
                   >
-                    {copiedEmailText ? "Copied text ✓" : "Copy text for AI"}
-                  </button>
-                )}
-                {onOpenAiImport && (
-                  <button
-                    type="button"
-                    className="plan-secondary-button"
-                    onClick={onOpenAiImport}
-                  >
-                    Open AI Import
+                    Review &amp; fill with AI
                   </button>
                 )}
               </div>

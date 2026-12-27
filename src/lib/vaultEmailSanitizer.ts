@@ -337,3 +337,95 @@ export function inferVaultCategoryFromEmail(
 
   return "other";
 }
+
+const PNR_STOPWORDS = new Set([
+  "NUMBER",
+  "STATUS",
+  "FLIGHT",
+  "HOTELS",
+  "BOOKING",
+  "TICKET",
+  "CONFIRM",
+  "CONFIRMED",
+  "PENDING",
+  "ONLINE",
+  "EMAILS",
+  "TRAVEL",
+  "PASSES",
+  "RECEIPT",
+  "INVOICE",
+  "SUMMARY",
+  "DETAILS",
+]);
+
+const FLIGHT_PREFIX_STOPWORDS = new Set([
+  "AM",
+  "PM",
+  "ID",
+  "NO",
+  "ON",
+  "AT",
+  "IN",
+  "TO",
+  "BY",
+  "OR",
+  "OF",
+  "US",
+  "UK",
+  "SG",
+  "MY",
+  "JP",
+  "KR",
+  "AU",
+  "EU",
+  "HK",
+  "TW",
+]);
+
+/**
+ * Lightweight zero-cost regex extraction for forwarded confirmation emails so
+ * pending bookings land half-filled (PNR + flight number) even before review.
+ */
+export function extractInboundBookingHints(
+  subject: string,
+  textBody: string,
+): { confirmationCode: string | null; flightNumber: string | null } {
+  const sample = `${subject}\n${textBody.slice(0, 6000)}`;
+
+  let confirmationCode: string | null = null;
+  const labeledPnrRe =
+    /(?:booking\s*(?:ref(?:erence)?|code|id|number|#)|confirmation\s*(?:code|number|ref(?:erence)?|#)|record\s*locator|pnr|reservation\s*(?:code|number|id|#))\s*[:#-]?\s*([A-Z0-9]{5,12})\b/gi;
+  for (const match of sample.matchAll(labeledPnrRe)) {
+    const candidate = (match[1] ?? "").trim().toUpperCase();
+    if (!candidate || PNR_STOPWORDS.has(candidate)) continue;
+    // Require at least one digit (or exact 6-char airline PNR with letters+digits)
+    if (/\d/.test(candidate)) {
+      confirmationCode = candidate;
+      break;
+    }
+  }
+
+  // Fallback: subject-only 6-char alphanumeric PNR containing both letters & digits (e.g. "5X2Z4P")
+  if (!confirmationCode) {
+    const subjectPnrMatch = subject.match(/\b(?=[A-Z0-9]{6}\b)(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{6}\b/);
+    if (subjectPnrMatch && !PNR_STOPWORDS.has(subjectPnrMatch[0])) {
+      confirmationCode = subjectPnrMatch[0];
+    }
+  }
+
+  let flightNumber: string | null = null;
+  const flightRe = /\b([A-Z]{2})\s?(\d{2,4})\b/g;
+  for (const match of sample.matchAll(flightRe)) {
+    const airline = match[1];
+    const num = match[2];
+    if (!airline || !num) continue;
+    if (FLIGHT_PREFIX_STOPWORDS.has(airline)) continue;
+    if (num.length === 4 && (num.startsWith("19") || num.startsWith("20"))) {
+      continue;
+    }
+    flightNumber = `${airline} ${num}`;
+    break;
+  }
+
+  return { confirmationCode, flightNumber };
+}

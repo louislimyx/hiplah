@@ -19,6 +19,7 @@ import {
   loadVaultBookingModal,
   loadVaultDriverCardModal,
   loadVaultEmailViewerModal,
+  loadVaultReviewModal,
   loadVaultTicketViewerModal,
 } from "@/lib/lazy-modals";
 import type { AccountQuotaUsage } from "@/lib/quotas";
@@ -47,6 +48,7 @@ const VaultTicketViewerModal = dynamic(loadVaultTicketViewerModal, {
 const VaultEmailViewerModal = dynamic(loadVaultEmailViewerModal, {
   ssr: false,
 });
+const VaultReviewModal = dynamic(loadVaultReviewModal, { ssr: false });
 const PushToPlanModal = dynamic(loadPushToPlanModal, { ssr: false });
 const PushToFinanceModal = dynamic(loadPushToFinanceModal, { ssr: false });
 
@@ -118,6 +120,8 @@ export default function VaultWorkspace({
   const [driverBooking, setDriverBooking] = useState<VaultBooking | null>(null);
   const [emailViewerBooking, setEmailViewerBooking] =
     useState<VaultBooking | null>(null);
+  const [reviewBooking, setReviewBooking] = useState<VaultBooking | null>(null);
+  const [toastMessage, setToastMessage] = useState("");
   const [ticketViewerState, setTicketViewerState] = useState<{
     booking: VaultBooking;
     attachmentId?: string;
@@ -799,6 +803,7 @@ export default function VaultWorkspace({
                     setTicketViewerState({ booking: b })
                   }
                   onOpenEmail={(b) => setEmailViewerBooking(b)}
+                  onReview={(b) => setReviewBooking(b)}
                 />
               </section>
             )}
@@ -923,6 +928,7 @@ export default function VaultWorkspace({
                           setTicketViewerState({ booking: b })
                         }
                         onOpenEmail={(b) => setEmailViewerBooking(b)}
+                        onReview={(b) => setReviewBooking(b)}
                       />
                     ))}
                   </div>
@@ -1339,9 +1345,9 @@ export default function VaultWorkspace({
           setTicketViewerState({ booking: b, attachmentId })
         }
         onOpenEmail={(b) => setEmailViewerBooking(b)}
-        onOpenAiImport={() => {
+        onReview={(b) => {
           setDrawerBookingId(null);
-          openAiImport();
+          setReviewBooking(b);
         }}
         onPushToPlan={(b) => {
           setDrawerBookingId(null);
@@ -1422,11 +1428,59 @@ export default function VaultWorkspace({
           endDate={vault.end_date}
           existingBookings={sortedBookings}
           onClose={() => setAiModalOpen(false)}
-          onImported={(newBookings) => {
+          onImported={({ updatedBookings, insertedBookings }) => {
+            const updatedById = new Map(updatedBookings.map((b) => [b.id, b]));
             setVault((current) => ({
               ...current,
-              bookings: [...current.bookings, ...newBookings],
+              bookings: [
+                ...current.bookings.map((b) => updatedById.get(b.id) ?? b),
+                ...insertedBookings,
+              ],
             }));
+            const msg =
+              updatedBookings.length > 0 && insertedBookings.length > 0
+                ? `Updated ${updatedBookings.length} + added ${insertedBookings.length} bookings`
+                : updatedBookings.length > 0
+                  ? updatedBookings.length === 1
+                    ? "Booking updated"
+                    : `Updated ${updatedBookings.length} bookings`
+                  : insertedBookings.length === 1
+                    ? "Booking imported"
+                    : `Imported ${insertedBookings.length} bookings`;
+            setToastMessage(msg);
+            window.setTimeout(() => {
+              setToastMessage((curr) => (curr === msg ? "" : curr));
+            }, 3000);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {reviewBooking && (
+        <VaultReviewModal
+          key={reviewBooking.id}
+          booking={reviewBooking}
+          vaultId={vault.id}
+          vaultTitle={vault.title}
+          country={vault.country}
+          startDate={vault.start_date}
+          endDate={vault.end_date}
+          existingBookings={sortedBookings}
+          onClose={() => setReviewBooking(null)}
+          onSaved={({ updatedBooking, insertedBookings, toast }) => {
+            setVault((current) => ({
+              ...current,
+              bookings: [
+                ...current.bookings.map((b) =>
+                  b.id === updatedBooking.id ? updatedBooking : b,
+                ),
+                ...insertedBookings,
+              ],
+            }));
+            setToastMessage(toast);
+            window.setTimeout(() => {
+              setToastMessage((curr) => (curr === toast ? "" : curr));
+            }, 3000);
             router.refresh();
           }}
         />
@@ -1476,8 +1530,14 @@ export default function VaultWorkspace({
             );
           }}
           onClose={() => setEmailViewerBooking(null)}
-          onOpenAiImport={online ? openAiImport : undefined}
+          onReviewBooking={online ? (b) => setReviewBooking(b) : undefined}
         />
+      )}
+
+      {toastMessage && (
+        <div className="vault-toast" role="status" aria-live="polite">
+          {toastMessage}
+        </div>
       )}
     </main>
   );

@@ -22,6 +22,7 @@ export type VaultBookingCardProps = {
   onOpenDriverCard: (booking: VaultBooking) => void;
   onOpenTicketViewer: (booking: VaultBooking) => void;
   onOpenEmail?: (booking: VaultBooking) => void;
+  onReview?: (booking: VaultBooking) => void;
 };
 
 function renderTitleWithArrows(text: string) {
@@ -50,6 +51,7 @@ export default function VaultBookingCard({
   onOpenDriverCard,
   onOpenTicketViewer,
   onOpenEmail,
+  onReview,
 }: VaultBookingCardProps) {
   const [copied, setCopied] = useState(false);
 
@@ -217,6 +219,15 @@ export default function VaultBookingCard({
 
       {!selectMode && (
         <div className="vault-booking-actions">
+          {booking.needs_review && onReview && (
+            <button
+              type="button"
+              className="plan-primary-button vault-action-btn"
+              onClick={() => onReview(booking)}
+            >
+              Review
+            </button>
+          )}
           {attachmentCount > 0 && (
             <button
               type="button"

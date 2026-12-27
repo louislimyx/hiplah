@@ -98,13 +98,13 @@ function buildSandboxedSrcDoc(sanitizedHtml: string, zoomFactor: number): string
 export default function VaultEmailViewerModal({
   booking,
   onClose,
-  onOpenAiImport,
+  onReviewBooking,
   emailFetchUrl,
   onEmailLoaded,
 }: {
   booking: VaultBooking | null;
   onClose: () => void;
-  onOpenAiImport?: () => void;
+  onReviewBooking?: (booking: VaultBooking) => void;
   emailFetchUrl?: string;
   onEmailLoaded?: (bookingId: string, payload: LoadedEmailPayload) => void;
 }) {
@@ -123,7 +123,6 @@ export default function VaultEmailViewerModal({
     message: string;
   } | null>(null);
   const [mode, setMode] = useState<"html" | "text">("html");
-  const [copied, setCopied] = useState(false);
   const [maximized, setMaximized] = useState(false);
   const [containerWidth, setContainerWidth] = useState(0);
   const [zoomMode, setZoomMode] = useState<"fit" | "manual">("fit");
@@ -261,18 +260,6 @@ export default function VaultEmailViewerModal({
       setZoomMode("manual");
     } else {
       setZoomMode("fit");
-    }
-  }
-
-  async function handleCopyText() {
-    const text = textBody?.trim();
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
-      // Ignore clipboard failures
     }
   }
 
@@ -477,25 +464,17 @@ export default function VaultEmailViewerModal({
 
               <div className="vault-email-modal-actions">
                 {zoomControls}
-                {hasText && (
+                {booking.needs_review && onReviewBooking && (
                   <button
                     type="button"
                     className="plan-secondary-button"
-                    onClick={() => void handleCopyText()}
-                  >
-                    {copied ? "Copied text ✓" : "Copy text for AI"}
-                  </button>
-                )}
-                {onOpenAiImport && (
-                  <button
-                    type="button"
-                    className="plan-primary-button"
                     onClick={() => {
+                      const target = booking;
                       onClose();
-                      onOpenAiImport();
+                      onReviewBooking(target);
                     }}
                   >
-                    Open AI Import
+                    Review booking
                   </button>
                 )}
               </div>

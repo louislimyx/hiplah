@@ -53,6 +53,7 @@ export async function PATCH(request: Request, context: Context) {
   } else if (keys.length === 1 && keys[0] === "needs_review") {
     updatePayload = {
       needs_review: Boolean(rawBody.needs_review),
+      ...(rawBody.needs_review === false ? { status: "confirmed" } : {}),
       updated_at: new Date().toISOString(),
     };
   } else {
@@ -96,9 +97,18 @@ export async function PATCH(request: Request, context: Context) {
     .eq("id", vault.id)
     .eq("owner_id", user.id);
 
+  const isInboundEmail =
+    booking.source === "email_forward" ||
+    booking.source_type === "email_inbound" ||
+    Boolean(booking.source_email_message_id);
+
   return NextResponse.json({
     booking: {
       ...booking,
+      email_text_body: null,
+      email_html_snapshot: null,
+      has_email_body: isInboundEmail,
+      has_email_html: isInboundEmail,
       details_json: sanitizeVaultDetailsJson(booking.details_json as Json),
       attachments: (attachments ?? []).map((att) => ({
         ...att,

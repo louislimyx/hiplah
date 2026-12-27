@@ -43,6 +43,7 @@ export type ParsedVaultImportRow = {
   notes: string | null;
   isPossibleDuplicate: boolean;
   duplicateReason: string | null;
+  duplicateBookingId: string | null;
   warning: string | null;
   selected: boolean;
 };
@@ -238,7 +239,10 @@ function datePrefix(iso: string | null): string {
 export function parseVaultImportText(
   rawText: string,
   existingBookings: Array<
-    Pick<VaultBooking, "category" | "title" | "confirmation_code" | "start_at">
+    Pick<
+      VaultBooking,
+      "id" | "category" | "title" | "confirmation_code" | "start_at"
+    >
   > = [],
 ): VaultImportParseResult {
   if (typeof rawText !== "string" || !rawText.trim()) {
@@ -301,16 +305,18 @@ export function parseVaultImportText(
     );
   }
 
-  const existingCodes = new Set(
-    existingBookings
-      .map((b) => normalizeCodeKey(b.confirmation_code))
-      .filter((c): c is string => Boolean(c)),
-  );
-  const existingSignatures = new Set(
-    existingBookings.map(
-      (b) => `${b.category}|${datePrefix(b.start_at)}|${b.title.trim().toLowerCase()}`,
-    ),
-  );
+  const existingByCode = new Map<string, string>();
+  const existingBySignature = new Map<string, string>();
+  for (const b of existingBookings) {
+    const codeKey = normalizeCodeKey(b.confirmation_code);
+    if (codeKey && !existingByCode.has(codeKey)) {
+      existingByCode.set(codeKey, b.id);
+    }
+    const sig = `${b.category}|${datePrefix(b.start_at)}|${b.title.trim().toLowerCase()}`;
+    if (!existingBySignature.has(sig)) {
+      existingBySignature.set(sig, b.id);
+    }
+  }
   const batchCodes = new Set<string>();
   const batchSignatures = new Set<string>();
 
@@ -355,13 +361,16 @@ export function parseVaultImportText(
     const signature = `${category}|${datePrefix(startAt)}|${title.toLowerCase()}`;
     let isPossibleDuplicate = false;
     let duplicateReason: string | null = null;
+    let duplicateBookingId: string | null = null;
 
-    if (codeKey && existingCodes.has(codeKey)) {
+    if (codeKey && existingByCode.has(codeKey)) {
       isPossibleDuplicate = true;
-      duplicateReason = `Matches existing confirmation ${confirmationCode}`;
-    } else if (existingSignatures.has(signature)) {
+      duplicateReason = `A booking with PNR ${confirmationCode} already exists`;
+      duplicateBookingId = existingByCode.get(codeKey) ?? null;
+    } else if (existingBySignature.has(signature)) {
       isPossibleDuplicate = true;
       duplicateReason = "Matches an existing booking in this Vault";
+      duplicateBookingId = existingBySignature.get(signature) ?? null;
     } else if (codeKey && batchCodes.has(codeKey)) {
       isPossibleDuplicate = true;
       duplicateReason = `Duplicate confirmation ${confirmationCode} in this batch`;
@@ -399,6 +408,7 @@ export function parseVaultImportText(
       notes: cleanText(rawItem.notes, 2000),
       isPossibleDuplicate,
       duplicateReason,
+      duplicateBookingId,
       warning: rowWarning,
       selected: !isPossibleDuplicate,
     });

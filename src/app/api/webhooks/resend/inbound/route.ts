@@ -15,6 +15,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import {
   deriveBookingTitleFromSubject,
   extractCleanEmailText,
+  extractInboundBookingHints,
   extractVaultInboundTokens,
   inferVaultCategoryFromEmail,
   sanitizeInboundEmailHtml,
@@ -395,6 +396,7 @@ export async function POST(request: Request) {
   const cleanTextBody = extractCleanEmailText(receivedEmail?.text, rawHtml);
   const title = deriveBookingTitleFromSubject(subject);
   const category = inferVaultCategoryFromEmail(subject, cleanTextBody);
+  const bookingHints = extractInboundBookingHints(subject, cleanTextBody);
 
   // Download, magic-byte validate, and prepare up to 5 attachments in parallel (concurrency cap 3)
   const savedCidMap = new Map<string, string>();
@@ -493,6 +495,10 @@ export async function POST(request: Request) {
       status: "pending",
       visibility: "personal",
       title,
+      confirmation_code: bookingHints.confirmationCode,
+      details_json: bookingHints.flightNumber
+        ? { flight_number: bookingHints.flightNumber }
+        : {},
       start_at: receivedAt,
       all_day: false,
       source: "email_forward",

@@ -23,7 +23,10 @@ export type VaultAiImportModalProps = {
   endDate: string | null;
   existingBookings: VaultBooking[];
   onClose: () => void;
-  onImported: (newBookings: VaultBooking[]) => void;
+  onImported: (result: {
+    updatedBookings: VaultBooking[];
+    insertedBookings: VaultBooking[];
+  }) => void;
 };
 
 export default function VaultAiImportModal({
@@ -48,6 +51,9 @@ export default function VaultAiImportModal({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [rows, setRows] = useState<ParsedVaultImportRow[]>([]);
   const [rowFiles, setRowFiles] = useState<Record<string, File[]>>({});
+  const [updateExistingByRowKey, setUpdateExistingByRowKey] = useState<
+    Record<string, string>
+  >({});
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
 
@@ -92,8 +98,36 @@ export default function VaultAiImportModal({
     setRows(result.rows);
     setWarnings(result.warnings);
     setRowFiles({});
+    setUpdateExistingByRowKey({});
     setImportError("");
     setStep(2);
+  }
+
+  function toggleUpdateExisting(row: ParsedVaultImportRow) {
+    if (!row.duplicateBookingId) return;
+    const isCurrentlyUpdating = Boolean(updateExistingByRowKey[row.rowKey]);
+    if (isCurrentlyUpdating) {
+      setUpdateExistingByRowKey((curr) => {
+        const next = { ...curr };
+        delete next[row.rowKey];
+        return next;
+      });
+      setRows((curr) =>
+        curr.map((r) =>
+          r.rowKey === row.rowKey ? { ...r, selected: false } : r,
+        ),
+      );
+    } else {
+      setUpdateExistingByRowKey((curr) => ({
+        ...curr,
+        [row.rowKey]: row.duplicateBookingId!,
+      }));
+      setRows((curr) =>
+        curr.map((r) =>
+          r.rowKey === row.rowKey ? { ...r, selected: true } : r,
+        ),
+      );
+    }
   }
 
   function toggleRow(rowKey: string) {
@@ -117,10 +151,19 @@ export default function VaultAiImportModal({
     setImporting(true);
     setImportError("");
     try {
+      const updateExistingIds: Record<number, string> = {};
+      selectedRows.forEach((row, idx) => {
+        const existingId = updateExistingByRowKey[row.rowKey];
+        if (existingId) {
+          updateExistingIds[idx] = existingId;
+        }
+      });
+
       const response = await fetch(`/api/vault/${vaultId}/import`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          updateExistingIds,
           bookings: selectedRows.map((row) => ({
             category: row.category,
             status: row.status,
@@ -147,14 +190,21 @@ export default function VaultAiImportModal({
       });
       const payload = (await response.json().catch(() => ({}))) as {
         bookings?: VaultBooking[];
+        updatedBookings?: VaultBooking[];
+        insertedBookings?: VaultBooking[];
         error?: string;
       };
       if (!response.ok || !payload.bookings) {
         throw new Error(payload.error ?? "Unable to import bookings.");
       }
 
+      const updatedIdSet = new Set(
+        (payload.updatedBookings ?? []).map((b) => b.id),
+      );
+
       // Upload any original PDFs/images attached to individual reviewed rows
-      const hydrated: VaultBooking[] = [];
+      const hydratedUpdated: VaultBooking[] = [];
+      const hydratedInserted: VaultBooking[] = [];
       for (let i = 0; i < payload.bookings.length; i += 1) {
         let booking = payload.bookings[i];
         const sourceRow = selectedRows[i];
@@ -166,16 +216,32 @@ export default function VaultAiImportModal({
               vaultId,
               bookingId: booking.id,
               file,
-              isPrimary: idx === 0,
+              isPrimary: idx === 0 && booking.attachments.length === 0,
             });
             uploaded.push(att);
           }
-          booking = { ...booking, attachments: uploaded };
+          booking = {
+            ...booking,
+            attachments: [...booking.attachments, ...uploaded],
+          };
         }
-        hydrated.push(booking);
+        if (updatedIdSet.has(booking.id)) {
+          hydratedUpdated.push(booking);
+        } else {
+          hydratedInserted.push(booking);
+        }
       }
 
-      onImported(hydrated);
+      setRawText("");
+      setRows([]);
+      setWarnings([]);
+      setRowFiles({});
+      setUpdateExistingByRowKey({});
+      setStep(1);
+      onImported({
+        updatedBookings: hydratedUpdated,
+        insertedBookings: hydratedInserted,
+      });
       onClose();
     } catch (err) {
       setImportError(
@@ -354,9 +420,26 @@ export default function VaultAiImportModal({
                     </p>
 
                     {row.isPossibleDuplicate && row.duplicateReason && (
-                      <p className="vault-dup-flag">
-                        Possible duplicate: {row.duplicateReason}
-                      </p>
+                      <div className="vault-dup-action-row">
+                        <p className="vault-dup-flag">
+                          {row.duplicateReason}
+                        </p>
+                        {row.duplicateBookingId && (
+                          <button
+                            type="button"
+                            className={`vault-small-btn ${
+                              updateExistingByRowKey[row.rowKey]
+                                ? "plan-primary-button"
+                                : "plan-secondary-button"
+                            }`}
+                            onClick={() => toggleUpdateExisting(row)}
+                          >
+                            {updateExistingByRowKey[row.rowKey]
+                              ? "Will update existing ✓"
+                              : "Update existing"}
+                          </button>
+                        )}
+                      </div>
                     )}
 
                     {row.warning && (

@@ -36,6 +36,9 @@ export const loadVaultTicketViewerModal = () =>
 
 export const loadVaultEmailViewerModal = () =>
   import("@/components/VaultEmailViewerModal");
+
+export const loadVaultReviewModal = () =>
+  import("@/components/VaultReviewModal");
 export const loadPushToPlanModal = () =>
   import("@/components/PushToPlanModal");
 export const loadPushToFinanceModal = () =>
