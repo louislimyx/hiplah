@@ -41,7 +41,9 @@ Do not duplicate rules from those files here.
 | Typecheck only (no script defined) | `npx tsc --noEmit` |
 
 - `npm run build` overwrites `.next/`; **restart `npm run dev` afterwards** or the dev server serves stale/broken chunks.
-- Done means: `npm run lint` and `npm run build` both pass clean. There are no unit/E2E tests; list manual checks instead.
+- Done means: `npm run lint` and `npm run build` both pass clean.
+- Run `npm run test:unit` (Vitest, ~2s) after logic, parser, sanitizer, finance-math, or security-helper edits.
+- Run `npm run test:e2e` (Playwright, Chromium + WebKit, serves a production build via `next start`, so run `npm run build` first) after UI, CSS, or navigation edits; `npm run test:guardrails` runs both.
 - Env var names live in `.env.local` (never print values): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
   (optional `NEXT_PUBLIC_SITE_URL`). New vars must also be added to Vercel staging + production.

@@ -804,6 +804,12 @@ export const DEMO_VAULT_DETAIL: VaultDetail = {
       pushed_finance_entry_id: null,
       source_type: "email_inbound",
       source_ref: "vault-demo@vault.hiplah.com",
+      email_text_body:
+        "Your booking is confirmed.\nMelbourne Laneways & Arcades Walk\nSat 13 Nov, 1:30 PM\nMeet outside the Elizabeth St entrance of The Block Arcade.\nBooking reference: MEL519A",
+      email_html_snapshot:
+        '<table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif"><tr><td style="padding:16px;background:#f4efe6;color:#222"><h2 style="margin:0 0 8px">Booking confirmed</h2><p style="margin:0">Melbourne Laneways &amp; Arcades Walk</p></td></tr><tr><td style="padding:16px;color:#222">Sat 13 Nov, 1:30 PM. Meet outside the Elizabeth St entrance of The Block Arcade.<br>Booking reference: <strong>MEL519A</strong></td></tr></table>',
+      has_email_body: true,
+      has_email_html: true,
       sort_order: 3,
       created_at: "2026-10-01T08:15:00.000Z",
       updated_at: "2026-10-01T08:15:00.000Z",
