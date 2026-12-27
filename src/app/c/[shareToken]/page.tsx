@@ -326,9 +326,20 @@ async function toViewerChapter(
       id: photo.id,
       src: photo.display_key ? await generateMediaUrl(photo.display_key) : photo.src,
       thumbSrc: photo.thumb_key ? await generateMediaUrl(photo.thumb_key) : undefined,
-      downloadUrl: canDownload && photo.original_key
-        ? `/api/photos/${photo.id}/download`
-        : undefined,
+      downloadUrl:
+        canDownload &&
+        (photo.media_type === "video"
+          ? Boolean(photo.video_key ?? photo.original_key)
+          : Boolean(photo.original_key))
+          ? `/api/photos/${photo.id}/download`
+          : undefined,
+      mediaType: photo.media_type ?? "photo",
+      videoSrc:
+        photo.media_type === "video" && photo.video_key
+          ? await generateMediaUrl(photo.video_key)
+          : undefined,
+      videoMimeType: photo.video_mime_type ?? null,
+      videoDurationSeconds: photo.video_duration_seconds ?? null,
       alt: photo.alt,
       aspectRatio: photo.aspect_ratio,
       orientation: photo.orientation,

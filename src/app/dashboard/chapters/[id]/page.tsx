@@ -27,7 +27,7 @@ import type { Plan } from "@/lib/plan-types";
 import type { LinkedPlanDaySummary } from "@/lib/planSync";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
-type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl" | "displayUrl">;
+type BuilderPhotoRow = Omit<BuilderPhoto, "thumbUrl" | "displayUrl" | "videoUrl">;
 type ViewerPhotoRow = Pick<
   Database["public"]["Tables"]["photos"]["Row"],
   | "id"
@@ -36,6 +36,11 @@ type ViewerPhotoRow = Pick<
   | "original_key"
   | "display_key"
   | "thumb_key"
+  | "media_type"
+  | "video_key"
+  | "video_mime_type"
+  | "video_duration_seconds"
+  | "video_size_bytes"
   | "is_cover"
   | "alt"
   | "aspect_ratio"
@@ -381,6 +386,10 @@ function signBuilderPhotos(photos: BuilderPhotoRow[]): Promise<BuilderPhoto[]> {
         (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
         (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
         photo.src,
+      videoUrl:
+        photo.media_type === "video" && photo.video_key
+          ? await generateMediaUrl(photo.video_key)
+          : undefined,
     })),
   );
 }
@@ -399,9 +408,21 @@ async function toViewerChapter(
       thumbSrc: photo.thumb_key
         ? await generateMediaUrl(photo.thumb_key)
         : undefined,
-      downloadUrl: photo.original_key
-        ? `/api/photos/${photo.id}/download`
-        : undefined,
+      downloadUrl:
+        photo.media_type === "video"
+          ? photo.video_key || photo.original_key
+            ? `/api/photos/${photo.id}/download`
+            : undefined
+          : photo.original_key
+            ? `/api/photos/${photo.id}/download`
+            : undefined,
+      mediaType: photo.media_type ?? "photo",
+      videoSrc:
+        photo.media_type === "video" && photo.video_key
+          ? await generateMediaUrl(photo.video_key)
+          : undefined,
+      videoMimeType: photo.video_mime_type ?? null,
+      videoDurationSeconds: photo.video_duration_seconds ?? null,
       alt: photo.alt,
       aspectRatio: photo.aspect_ratio,
       orientation: photo.orientation,

@@ -18,6 +18,7 @@ import {
   loadShareQrModal,
 } from "@/lib/lazy-modals";
 import { HEART_REACTION } from "@/lib/reactions";
+import { formatVideoDuration } from "@/lib/videoUploadRules";
 import type { PublicItinerary } from "@/lib/plan-types";
 import type { Chapter, GuestNote, Photo, Reaction } from "@/types/chapter";
 
@@ -86,33 +87,73 @@ function PhotoStage({
   onTouchEnd,
 }: PhotoStageProps) {
   const imageDimensions = photoImageDimensions(photo.aspectRatio);
+  const isVideo = photo.mediaType === "video" && Boolean(photo.videoSrc);
 
   return (
     <div
-      className={`photo-stage ${photo.orientation === "portrait" ? "photo-stage-portrait" : ""} ${cinema ? "photo-stage-cinema" : ""}`}
+      className={`photo-stage ${photo.orientation === "portrait" ? "photo-stage-portrait" : ""} ${cinema ? "photo-stage-cinema" : ""} ${isVideo ? "photo-stage-is-video" : ""}`}
       style={{
         "--photo-aspect-ratio": photo.aspectRatio,
       } as CSSProperties}
-      onClick={onToggleCinema}
+      onClick={cinema && isVideo ? undefined : onToggleCinema}
       onTouchStart={(event) => onTouchStart(event.touches[0].clientX, event.touches[0].clientY)}
       onTouchEnd={(event) => onTouchEnd(event.changedTouches[0].clientX, event.changedTouches[0].clientY)}
-      role="button"
-      tabIndex={0}
-      aria-label={cinema ? `Exit cinema view. ${photo.alt}` : `Open cinema view. ${photo.alt}`}
+      role={cinema && isVideo ? undefined : "button"}
+      tabIndex={cinema && isVideo ? undefined : 0}
+      aria-label={
+        cinema
+          ? `Exit cinema view. ${photo.alt}`
+          : isVideo
+            ? `Play video. ${photo.alt}`
+            : `Open cinema view. ${photo.alt}`
+      }
     >
-      <Image
-        key={`photo-${photo.id}`}
-        className="photo-main"
-        src={photo.src}
-        alt={photo.alt}
-        width={imageDimensions.width}
-        height={imageDimensions.height}
-        sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
-        priority={index === 0}
-        loading="eager"
-        decoding="sync"
-        unoptimized
-      />
+      {cinema && isVideo ? (
+        <video
+          key={`video-${photo.id}`}
+          className="photo-main photo-stage-video"
+          controls
+          playsInline
+          preload="metadata"
+          poster={photo.src}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <source
+            src={photo.videoSrc}
+            type={photo.videoMimeType ?? undefined}
+          />
+        </video>
+      ) : (
+        <>
+          <Image
+            key={`photo-${photo.id}`}
+            className="photo-main"
+            src={photo.src}
+            alt={photo.alt}
+            width={imageDimensions.width}
+            height={imageDimensions.height}
+            sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
+            priority={index === 0}
+            loading="eager"
+            decoding="sync"
+            unoptimized
+          />
+          {isVideo && (
+            <span className="media-video-play-overlay" aria-hidden="true">
+              <span className="media-video-play-circle">
+                <svg viewBox="0 0 24 24">
+                  <path d="M8 5.5v13l11-6.5-11-6.5z" fill="currentColor" />
+                </svg>
+              </span>
+              {photo.videoDurationSeconds != null && (
+                <span className="media-video-duration-pill">
+                  {formatVideoDuration(photo.videoDurationSeconds)}
+                </span>
+              )}
+            </span>
+          )}
+        </>
+      )}
 
       {!cinema && (
         <>
@@ -130,8 +171,10 @@ function PhotoStage({
 }
 
 function HdDownloadActions({ photo }: { photo: Photo }) {
-  const href = photo.downloadUrl ?? photo.src;
+  const isVideo = photo.mediaType === "video";
+  const href = photo.downloadUrl ?? (isVideo ? photo.videoSrc ?? photo.src : photo.src);
   const desktopDownload = !photo.downloadUrl;
+  const label = isVideo ? "Download Video" : "Download HD";
 
   return (
     <>
@@ -139,8 +182,8 @@ function HdDownloadActions({ photo }: { photo: Photo }) {
         className="hd-download-desktop"
         href={href}
         download={desktopDownload}
-        aria-label="Download HD"
-        title="Download HD"
+        aria-label={label}
+        title={label}
       >
         <svg
           width="14"
@@ -156,7 +199,7 @@ function HdDownloadActions({ photo }: { photo: Photo }) {
         >
           <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 15v5h14v-5" />
         </svg>
-        <span>Download HD</span>
+        <span>{label}</span>
       </a>
       <a
         className="hd-download-mobile"
@@ -1297,6 +1340,16 @@ export default function ChapterViewer({
                 aria-current={index === activeIndex ? "true" : undefined}
               >
                 <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
+                {photo.mediaType === "video" && (
+                  <b className="thumbnail-video-indicator" aria-hidden="true">
+                    <svg viewBox="0 0 16 16">
+                      <path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor" />
+                    </svg>
+                    {photo.videoDurationSeconds != null
+                      ? formatVideoDuration(photo.videoDurationSeconds)
+                      : ""}
+                  </b>
+                )}
                 <span>{String(index + 1).padStart(2, "0")}</span>
               </button>
             ))}

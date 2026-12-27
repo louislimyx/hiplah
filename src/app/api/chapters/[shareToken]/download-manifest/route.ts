@@ -41,7 +41,7 @@ export async function GET(
       .maybeSingle(),
     supabase
       .from("photos")
-      .select("chapter_id, original_key")
+      .select("chapter_id, original_key, video_key, media_type")
       .in("chapter_id", chapterIds)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
@@ -60,10 +60,20 @@ export async function GET(
 
   const downloadPhotos = await Promise.all(
     (photos ?? [])
-      .filter((photo) => photo.original_key)
+      .filter((photo) =>
+        photo.media_type === "video"
+          ? Boolean(photo.video_key ?? photo.original_key)
+          : Boolean(photo.original_key),
+      )
       .map(async (photo) => {
-        const extension = photo.original_key!.split(".").pop()?.toLowerCase() || "jpg";
-        const url = await generatePresignedGetUrl(photo.original_key!, 5 * 60);
+        const downloadKey =
+          photo.media_type === "video"
+            ? (photo.video_key ?? photo.original_key)!
+            : photo.original_key!;
+        const isVideo = photo.media_type === "video";
+        const extension =
+          downloadKey.split(".").pop()?.toLowerCase() || (isVideo ? "mp4" : "jpg");
+        const url = await generatePresignedGetUrl(downloadKey, 5 * 60);
         const subchapterIndex = subchapters.findIndex(
           (subchapter) => subchapter.id === photo.chapter_id,
         );
@@ -71,7 +81,7 @@ export async function GET(
           (item) => item.chapter_id === photo.chapter_id,
         );
         const photoIndex = chapterPhotos.indexOf(photo) + 1;
-        const prefix = `${String(photoIndex).padStart(2, "0")}-photo`;
+        const prefix = `${String(photoIndex).padStart(2, "0")}-${isVideo ? "video" : "photo"}`;
         const folder =
           subchapterIndex >= 0
             ? `${String(subchapterIndex + 1).padStart(2, "0")}-${sanitizePathPart(

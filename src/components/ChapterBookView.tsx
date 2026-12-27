@@ -16,6 +16,7 @@ import {
   type BookPlate,
 } from "@/lib/bookLayout";
 import { HEART_REACTION } from "@/lib/reactions";
+import { formatVideoDuration } from "@/lib/videoUploadRules";
 import type { Chapter, GuestNote, Photo } from "@/types/chapter";
 
 export type BookLiveReaction = {
@@ -1023,11 +1024,22 @@ export default function ChapterBookView({
               {downloadsAvailable && (
                 <a
                   className="book-lightbox-btn"
-                  href={lightboxPlate.photo.downloadUrl ?? lightboxPlate.photo.src}
+                  href={
+                    lightboxPlate.photo.downloadUrl ??
+                    (lightboxPlate.photo.mediaType === "video"
+                      ? lightboxPlate.photo.videoSrc ?? lightboxPlate.photo.src
+                      : lightboxPlate.photo.src)
+                  }
                   download={!lightboxPlate.photo.downloadUrl}
-                  aria-label="Download HD"
+                  aria-label={
+                    lightboxPlate.photo.mediaType === "video"
+                      ? "Download Video"
+                      : "Download HD"
+                  }
                 >
-                  Download HD
+                  {lightboxPlate.photo.mediaType === "video"
+                    ? "Download Video"
+                    : "Download HD"}
                 </a>
               )}
 
@@ -1059,18 +1071,36 @@ export default function ChapterBookView({
               </button>
             )}
 
-            <Image
-              key={lightboxPlate.photo.id}
-              className="book-lightbox-img"
-              src={lightboxPlate.photo.src}
-              alt={lightboxPlate.photo.alt}
-              width={lightboxPlate.width}
-              height={lightboxPlate.height}
-              sizes="100vw"
-              loading="eager"
-              decoding="sync"
-              unoptimized
-            />
+            {lightboxPlate.photo.mediaType === "video" &&
+            lightboxPlate.photo.videoSrc ? (
+              <video
+                key={lightboxPlate.photo.id}
+                className="book-lightbox-video"
+                controls
+                playsInline
+                preload="metadata"
+                poster={lightboxPlate.photo.src}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <source
+                  src={lightboxPlate.photo.videoSrc}
+                  type={lightboxPlate.photo.videoMimeType ?? undefined}
+                />
+              </video>
+            ) : (
+              <Image
+                key={lightboxPlate.photo.id}
+                className="book-lightbox-img"
+                src={lightboxPlate.photo.src}
+                alt={lightboxPlate.photo.alt}
+                width={lightboxPlate.width}
+                height={lightboxPlate.height}
+                sizes="100vw"
+                loading="eager"
+                decoding="sync"
+                unoptimized
+              />
+            )}
 
             {book.allPlates.length > 1 && (
               <button
@@ -1191,6 +1221,16 @@ function BookPlateFigure({
             decoding="async"
             unoptimized
           />
+          {plate.photo.mediaType === "video" && (
+            <span className="media-video-badge" aria-hidden="true">
+              <svg viewBox="0 0 16 16">
+                <path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor" />
+              </svg>
+              {plate.photo.videoDurationSeconds != null
+                ? formatVideoDuration(plate.photo.videoDurationSeconds)
+                : "Video"}
+            </span>
+          )}
         </div>
       </button>
 

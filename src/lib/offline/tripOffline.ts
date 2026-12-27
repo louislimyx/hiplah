@@ -3,6 +3,7 @@
 import {
   deleteVaultBlob,
   deleteVaultSnapshotAndBlobs,
+  isOfflineCacheableMediaMime,
   listVaultBlobsForScope,
   putFinanceSnapshot,
   putPlanSnapshot,
@@ -64,6 +65,11 @@ export async function saveVaultOffline(params: {
   onProgress?.(0, total);
 
   for (const att of allAttachments) {
+    if (!isOfflineCacheableMediaMime(att.mime_type)) {
+      done += 1;
+      onProgress?.(done, total);
+      continue;
+    }
     const cached = existingById.get(att.id);
     if (cached && cached.sizeBytes === att.file_size_bytes) {
       totalBytes += cached.sizeBytes;

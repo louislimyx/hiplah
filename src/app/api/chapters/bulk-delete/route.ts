@@ -118,13 +118,18 @@ export async function POST(request: Request) {
     original_key: string | null;
     display_key: string | null;
     thumb_key: string | null;
+    video_key: string | null;
     file_size_bytes: number | null;
+    video_size_bytes: number | null;
   }>(allAffectedChapterIds, (chunk, from, to) =>
     supabase
       .from("photos")
-      .select("original_key, display_key, thumb_key, file_size_bytes", {
-        count: "exact",
-      })
+      .select(
+        "original_key, display_key, thumb_key, video_key, file_size_bytes, video_size_bytes",
+        {
+          count: "exact",
+        },
+      )
       .in("chapter_id", chunk)
       .order("id", { ascending: true })
       .range(from, to),
@@ -135,13 +140,15 @@ export async function POST(request: Request) {
   }
 
   const freedBytes = photos.reduce(
-    (sum, photo) => sum + Number(photo.file_size_bytes ?? 0),
+    (sum, photo) =>
+      sum + Number(photo.file_size_bytes ?? 0) + Number(photo.video_size_bytes ?? 0),
     0,
   );
   const r2Keys = photos.flatMap((photo) => [
     photo.original_key,
     photo.display_key,
     photo.thumb_key,
+    photo.video_key,
   ]);
 
   // Postgres cascades child subchapters/photos and ON DELETE SET NULL unlinks

@@ -9,6 +9,7 @@ const CSP_REPORT_ONLY = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
+  "media-src 'self' https: blob:",
   "font-src 'self' data: https:",
   "connect-src 'self' https:",
   "worker-src 'self' blob:",

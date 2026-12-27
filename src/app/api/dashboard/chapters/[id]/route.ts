@@ -190,10 +190,13 @@ export async function DELETE(
     original_key: string | null;
     display_key: string | null;
     thumb_key: string | null;
+    video_key: string | null;
   }>(chapterIds, (chunk, from, to) =>
     supabase
       .from("photos")
-      .select("original_key, display_key, thumb_key", { count: "exact" })
+      .select("original_key, display_key, thumb_key, video_key", {
+        count: "exact",
+      })
       .in("chapter_id", chunk)
       .order("id", { ascending: true })
       .range(from, to),
@@ -208,6 +211,7 @@ export async function DELETE(
         photo.original_key,
         photo.display_key,
         photo.thumb_key,
+        photo.video_key,
       ]),
     );
   } catch (error) {

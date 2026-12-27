@@ -23041,3 +23041,436 @@ a:focus-visible,
     font-size: 11.5px;
   }
 }
+
+
+/* ==========================================================================
+   Chapter Video Upload Modal & Editorial Playback Controls
+   ========================================================================== */
+
+.video-upload-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(12, 12, 11, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.video-upload-modal {
+  width: 100%;
+  max-width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  background: var(--charcoal-raised);
+  border: 1px solid var(--line-strong);
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.video-upload-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.video-upload-modal-header > div {
+  min-width: 0;
+}
+
+.video-upload-modal-kicker {
+  margin: 0 0 4px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.video-upload-modal-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--paper);
+}
+
+.video-upload-modal-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--paper-muted);
+  overflow-wrap: anywhere;
+}
+
+.video-upload-modal-close {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--paper-muted);
+  cursor: pointer;
+}
+
+.video-upload-modal-close svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+}
+
+.video-upload-modal-close:hover {
+  color: var(--paper);
+  border-color: var(--line-strong);
+}
+
+.video-upload-modal-body {
+  padding: 18px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.video-upload-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.video-upload-file-row {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: rgba(18, 18, 18, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.video-upload-file-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.video-upload-file-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.video-upload-file-meta {
+  font-size: 12px;
+  color: var(--paper-muted);
+}
+
+.video-upload-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--accent-bright);
+}
+
+.video-upload-progress-track {
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.video-upload-progress-track > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 160ms ease;
+}
+
+.video-upload-quality-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.video-upload-quality-label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper-muted);
+}
+
+.video-upload-quality-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.video-upload-quality-toggle button {
+  min-height: 44px;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  color: var(--paper-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  border-radius: 0;
+}
+
+.video-upload-quality-toggle button.is-active {
+  background: rgba(214, 199, 169, 0.14);
+  border-color: var(--accent);
+  color: var(--paper);
+}
+
+.video-upload-modal-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--paper-muted);
+}
+
+.video-upload-modal-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(214, 199, 169, 0.35);
+  background: rgba(214, 199, 169, 0.08);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--accent-bright);
+}
+
+.video-upload-fallback-box {
+  padding: 12px 14px;
+  border: 1px solid rgba(214, 199, 169, 0.45);
+  background: rgba(214, 199, 169, 0.1);
+  color: var(--paper);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.video-upload-fallback-box p {
+  margin: 0;
+}
+
+.video-upload-status-ok {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--accent-bright);
+}
+
+.video-upload-status-err {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e89b8d;
+}
+
+.video-upload-modal-footer {
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.video-upload-btn-primary,
+.video-upload-btn-secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.video-upload-btn-primary {
+  background: var(--accent);
+  color: var(--charcoal);
+  border: 1px solid var(--accent);
+}
+
+.video-upload-btn-primary:hover:not(:disabled) {
+  background: var(--accent-bright);
+}
+
+.video-upload-btn-secondary {
+  background: transparent;
+  color: var(--paper);
+  border: 1px solid var(--line-strong);
+}
+
+.video-upload-btn-secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.video-upload-btn-primary:disabled,
+.video-upload-btn-secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .video-upload-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .video-upload-modal {
+    max-width: 100vw;
+    max-height: 92dvh;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .video-upload-quality-toggle {
+    grid-template-columns: 1fr;
+  }
+
+  .video-upload-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .video-upload-btn-primary,
+  .video-upload-btn-secondary {
+    width: 100%;
+  }
+}
+
+/* Video badges & playback frames */
+.book-plate-frame {
+  position: relative;
+}
+
+.media-video-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: rgba(18, 18, 18, 0.78);
+  border: 1px solid rgba(247, 246, 242, 0.22);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.media-video-badge svg {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+
+.media-video-play-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.media-video-play-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.72);
+  border: 1px solid rgba(247, 246, 242, 0.45);
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 180ms ease, background 180ms ease;
+}
+
+.media-video-play-circle svg {
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+}
+
+.photo-stage-is-video:hover .media-video-play-circle {
+  transform: scale(1.06);
+  background: rgba(18, 18, 18, 0.88);
+}
+
+.media-video-duration-pill {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 4px 9px;
+  background: rgba(18, 18, 18, 0.78);
+  border: 1px solid rgba(247, 246, 242, 0.24);
+  color: var(--paper);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+}
+
+.thumbnail-video-indicator {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  background: rgba(18, 18, 18, 0.8);
+  color: var(--paper);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.thumbnail-video-indicator svg {
+  width: 9px;
+  height: 9px;
+  display: block;
+}
+
+.photo-stage-video,
+.book-lightbox-video {
+  width: 100%;
+  max-width: 100%;
+  max-height: min(82dvh, 840px);
+  height: auto;
+  object-fit: contain;
+  background: #0b0b0a;
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .photo-stage-video,
+  .book-lightbox-video {
+    max-height: 70dvh;
+  }
+}

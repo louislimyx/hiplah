@@ -43,3 +43,5 @@ export const loadPushToPlanModal = () =>
   import("@/components/PushToPlanModal");
 export const loadPushToFinanceModal = () =>
   import("@/components/PushToFinanceModal");
+export const loadVideoUploadModal = () =>
+  import("@/components/VideoUploadModal");

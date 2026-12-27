@@ -346,6 +346,11 @@ export type Database = {
           original_key: string | null;
           display_key: string | null;
           thumb_key: string | null;
+          media_type: "photo" | "video";
+          video_key: string | null;
+          video_mime_type: string | null;
+          video_duration_seconds: number | null;
+          video_size_bytes: number | null;
           is_cover: boolean;
           file_size_bytes: number | null;
           file_hash: string | null;
@@ -372,6 +377,11 @@ export type Database = {
           original_key?: string | null;
           display_key?: string | null;
           thumb_key?: string | null;
+          media_type?: "photo" | "video";
+          video_key?: string | null;
+          video_mime_type?: string | null;
+          video_duration_seconds?: number | null;
+          video_size_bytes?: number | null;
           is_cover?: boolean;
           file_size_bytes?: number | null;
           file_hash?: string | null;
@@ -397,6 +407,11 @@ export type Database = {
           original_key?: string | null;
           display_key?: string | null;
           thumb_key?: string | null;
+          media_type?: "photo" | "video";
+          video_key?: string | null;
+          video_mime_type?: string | null;
+          video_duration_seconds?: number | null;
+          video_size_bytes?: number | null;
           is_cover?: boolean;
           file_size_bytes?: number | null;
           file_hash?: string | null;

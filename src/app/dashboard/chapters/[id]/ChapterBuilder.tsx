@@ -17,8 +17,13 @@ import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
   MAX_CHAPTER_TITLE_LENGTH,
   MAX_PHOTOS_PER_CHAPTER,
+  MAX_STORAGE_BYTES_PER_USER,
   type AccountQuotaUsage,
 } from "@/lib/quotas";
+import {
+  formatVideoDuration,
+  isVideoFile,
+} from "@/lib/videoUploadRules";
 import { CHAPTER_CATEGORIES, SUBCHAPTER_TAGS } from "@/lib/taxonomy";
 import {
   computeChapterSyncDiff,
@@ -33,15 +38,17 @@ import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
-import { loadShareQrModal } from "@/lib/lazy-modals";
+import { loadShareQrModal, loadVideoUploadModal } from "@/lib/lazy-modals";
 import type { Plan } from "@/lib/plan-types";
 import DuplicateUploadModal, {
   type DuplicateUploadCandidate,
 } from "@/components/DuplicateUploadModal";
+import type { VideoUploadCompletion } from "@/components/VideoUploadModal";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 import FailedUploadsPanel, { type FailedUpload } from "./FailedUploadsPanel";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
+const VideoUploadModal = dynamic(loadVideoUploadModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
@@ -53,6 +60,11 @@ export type BuilderPhoto = Pick<
   | "src"
   | "display_key"
   | "thumb_key"
+  | "media_type"
+  | "video_key"
+  | "video_mime_type"
+  | "video_duration_seconds"
+  | "video_size_bytes"
   | "is_cover"
   | "file_size_bytes"
   | "file_hash"
@@ -64,7 +76,7 @@ export type BuilderPhoto = Pick<
   | "taken_at"
   | "sort_order"
   | "created_at"
-> & { thumbUrl: string; displayUrl: string };
+> & { thumbUrl: string; displayUrl: string; videoUrl?: string };
 export type BuilderSubchapter = ChapterRow & {
   photoCount: number;
   coverUrl: string | null;
@@ -195,6 +207,11 @@ export default function ChapterBuilder({
   const [failedUploads, setFailedUploads] = useState<FailedUpload[]>([]);
   const [pendingUploadSelection, setPendingUploadSelection] =
     useState<PendingUploadSelection | null>(null);
+  const [pendingVideoUpload, setPendingVideoUpload] = useState<{
+    files: File[];
+    targetChapterId: string;
+    targetTitle: string;
+  } | null>(null);
   const [duplicateActionError, setDuplicateActionError] = useState("");
   const failedPreviewUrls = useRef(new Set<string>());
   const uploadSelectionSessions = useRef(new Map<string, UploadSelectionSession>());
@@ -755,15 +772,29 @@ export default function ChapterBuilder({
       }
     }
     const eligibleFiles = files.filter((file) => file.size > 0);
-    const imageFiles = eligibleFiles.slice(0, remainingSlots);
-    if (imageFiles.length === 0) return;
-    if (imageFiles.length < eligibleFiles.length) {
+    const boundedFiles = eligibleFiles.slice(0, remainingSlots);
+    if (boundedFiles.length === 0) return;
+    if (boundedFiles.length < eligibleFiles.length) {
       setActionError(
-        `Only ${remainingSlots} ${remainingSlots === 1 ? "photo can" : "photos can"} be added to this chapter.`,
+        `Only ${remainingSlots} ${remainingSlots === 1 ? "item can" : "items can"} be added to this chapter.`,
       );
     } else {
       setActionError("");
     }
+
+    const videoFiles = boundedFiles.filter((file) => isVideoFile(file));
+    const imageFiles = boundedFiles.filter((file) => !isVideoFile(file));
+
+    if (videoFiles.length > 0) {
+      setPendingVideoUpload({
+        files: videoFiles,
+        targetChapterId: resolvedTargetChapterId,
+        targetTitle: isParentTarget
+          ? details.title.trim() || chapter.title
+          : targetSubchapter?.title || "Subchapter",
+      });
+    }
+    if (imageFiles.length === 0) return;
 
     const items = await Promise.all(
       imageFiles.map(async (file, selectionIndex): Promise<PendingUpload> => ({
@@ -3115,6 +3146,52 @@ export default function ChapterBuilder({
           onSkipAll={() => resolveAllDuplicates(false)}
         />
       )}
+      {pendingVideoUpload && (
+        <VideoUploadModal
+          open={Boolean(pendingVideoUpload)}
+          files={pendingVideoUpload.files}
+          targetChapterId={pendingVideoUpload.targetChapterId}
+          targetTitle={pendingVideoUpload.targetTitle}
+          remainingStorageBytes={Math.max(
+            0,
+            (profileQuota?.maxStorageBytes ?? MAX_STORAGE_BYTES_PER_USER) -
+              (profileQuota?.storageBytes ?? 0),
+          )}
+          onClose={() => setPendingVideoUpload(null)}
+          onUploaded={async (completed: VideoUploadCompletion[]) => {
+            if (completed.length === 0 || !pendingVideoUpload) return;
+            const targetId = pendingVideoUpload.targetChapterId;
+            const isParentTarget =
+              targetId === chapterId || targetId === chapter.id;
+            const uploadedPhotos = completed.map((item) => item.photo);
+            const existingPhotos = isParentTarget
+              ? parentPhotosRef.current
+              : subchaptersRef.current.find(
+                  (subchapter) => subchapter.id === targetId,
+                )?.photos ?? [];
+            const nextPhotos = [...existingPhotos, ...uploadedPhotos];
+            if (isParentTarget) {
+              setParentPhotos(nextPhotos);
+              parentPhotosRef.current = nextPhotos;
+              await persistOrder(nextPhotos);
+            } else {
+              setSubchapters((current) =>
+                current.map((subchapter) =>
+                  subchapter.id === targetId
+                    ? {
+                        ...subchapter,
+                        photos: nextPhotos,
+                        photoCount: nextPhotos.length,
+                      }
+                    : subchapter,
+                ),
+              );
+              await persistSubchapterOrder(targetId, nextPhotos);
+            }
+            router.refresh();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -3417,6 +3494,16 @@ function PhotoManagerCard({
           unoptimized
         />
         <span>{String(index + 1).padStart(2, "0")}</span>
+        {photo.media_type === "video" && (
+          <strong className="media-video-badge" aria-label="Video">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3.5l8 4.5-8 4.5V3.5z" fill="currentColor" />
+            </svg>
+            {photo.video_duration_seconds != null
+              ? formatVideoDuration(photo.video_duration_seconds)
+              : "Video"}
+          </strong>
+        )}
         {cover && <strong className="builder-cover-badge">Cover</strong>}
       </div>
       <div className="builder-photo-controls">

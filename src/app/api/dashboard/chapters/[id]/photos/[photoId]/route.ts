@@ -54,7 +54,7 @@ export async function DELETE(_request: Request, { params }: PhotoRouteContext) {
 
   const { data: photo, error: photoError } = await supabase
     .from("photos")
-    .select("original_key, display_key, thumb_key")
+    .select("original_key, display_key, thumb_key, video_key")
     .eq("id", photoId)
     .eq("chapter_id", chapter.id)
     .maybeSingle();
@@ -68,6 +68,7 @@ export async function DELETE(_request: Request, { params }: PhotoRouteContext) {
       photo.original_key,
       photo.display_key,
       photo.thumb_key,
+      photo.video_key,
     ]);
   } catch (error) {
     console.error("Photo object deletion failed", error);

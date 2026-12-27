@@ -11,6 +11,15 @@ const DB_VERSION = 1;
 const IDB_TIMEOUT_MS = 10_000;
 const IDB_DELETE_TIMEOUT_MS = 4_000;
 
+/**
+ * Large raw video binaries are never cached in IndexedDB (hiplah_offline_v2);
+ * poster thumbnails and small documents remain eligible.
+ */
+export function isOfflineCacheableMediaMime(mimeType: string | null | undefined): boolean {
+  const base = (mimeType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+  return !base.startsWith("video/");
+}
+
 export type OfflineMode = "owner" | "companion";
 
 export type TripPackRecord = {

@@ -20,6 +20,7 @@ var OFFLINE_PAGE_PATTERNS = [
 var NEVER_CACHE_PREFIXES = [
   "/api/vault/attachments/",
   "/api/vault/companion/",
+  "/api/uploads/video/",
   "/api/auth/",
   "/api/photos/",
   "/auth/",

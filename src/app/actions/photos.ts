@@ -78,7 +78,7 @@ export async function deletePhoto(photoId: string, chapterId: string) {
 
   const { data: photo, error: readError } = await supabase
     .from("photos")
-    .select("original_key, display_key, thumb_key")
+    .select("original_key, display_key, thumb_key, video_key")
     .eq("id", photoId)
     .eq("chapter_id", chapterId)
     .maybeSingle();
@@ -89,6 +89,7 @@ export async function deletePhoto(photoId: string, chapterId: string) {
     photo.original_key,
     photo.display_key,
     photo.thumb_key,
+    photo.video_key,
   ].filter((key): key is string => Boolean(key));
 
   try {

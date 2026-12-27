@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { MAX_PHOTOS_PER_CHAPTER } from "@/lib/quotas";
+import { CHAPTER_MEDIA_ACCEPT_ATTRIBUTE } from "@/lib/videoUploadRules";
 
 export type UploadStatus = {
   id: string;
@@ -61,7 +62,7 @@ export default function PhotoDropzone({
         <input
           id={inputId}
           type="file"
-          accept="image/jpeg,image/png,image/webp,.heic,.heif,image/heic,image/heif"
+          accept={CHAPTER_MEDIA_ACCEPT_ATTRIBUTE}
           disabled={full}
           multiple
           onChange={(event) => {
@@ -70,11 +71,11 @@ export default function PhotoDropzone({
           }}
         />
         <label htmlFor={inputId}>
-          <span>Drop photos into {targetTitle || "your chapter"}</span>
+          <span>Drop photos or videos into {targetTitle || "your chapter"}</span>
           <small>
-            {photoCount} / {MAX_PHOTOS_PER_CHAPTER} photos · JPEG, PNG, WebP, HEIC, or HEIF
+            {photoCount} / {MAX_PHOTOS_PER_CHAPTER} items · JPEG, PNG, WebP, HEIC, MP4, MOV, or WebM
           </small>
-          <b>{full ? "This chapter is full" : "CHOOSE PHOTOS"}</b>
+          <b>{full ? "This chapter is full" : "CHOOSE MEDIA"}</b>
         </label>
       </section>
       <UploadQueue uploads={uploads} />

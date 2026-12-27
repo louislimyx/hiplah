@@ -20,14 +20,18 @@ export async function GET(
 
   const { data: photo, error: photoError } = await supabase
     .from("photos")
-    .select("id, chapter_id, original_key")
+    .select("id, chapter_id, original_key, video_key, media_type")
     .eq("id", photoId)
     .maybeSingle();
   if (photoError) {
     return apiErrorResponse("api/photos/[photoId]/download", photoError, "Request failed. Please try again.", 500);
   }
-  if (!photo?.original_key) {
-    return NextResponse.json({ error: "Original photo not found." }, { status: 404 });
+  const downloadKey =
+    photo?.media_type === "video"
+      ? (photo.video_key ?? photo.original_key)
+      : photo?.original_key;
+  if (!photo || !downloadKey) {
+    return NextResponse.json({ error: "Original media not found." }, { status: 404 });
   }
 
   const { data: chapter, error: chapterError } = await supabase
@@ -64,9 +68,10 @@ export async function GET(
     );
   }
 
-  const extension = photo.original_key.split(".").at(-1) ?? "jpg";
+  const extension =
+    downloadKey.split(".").at(-1) ?? (photo.media_type === "video" ? "mp4" : "jpg");
   const downloadUrl = await generateOriginalDownloadUrl(
-    photo.original_key,
+    downloadKey,
     `hiplah-${photo.id}.${extension}`,
   );
   return NextResponse.redirect(downloadUrl, 307);

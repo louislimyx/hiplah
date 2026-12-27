@@ -13,6 +13,10 @@ export interface Photo {
   src: string;
   thumbSrc?: string;
   downloadUrl?: string;
+  mediaType?: "photo" | "video";
+  videoSrc?: string;
+  videoMimeType?: string | null;
+  videoDurationSeconds?: number | null;
   alt: string;
   aspectRatio: string;
   orientation: "landscape" | "portrait";
