@@ -702,14 +702,22 @@ export default function PlanVectorMap({
   }
 
   return (
-    <div
-      className={`plan-map-card plan-map-card-${mode}${isMaximized ? " is-maximized" : ""}`}
-      data-map-theme={theme}
-      data-maximized={isMaximized ? "true" : "false"}
-      role={isMaximized ? "dialog" : undefined}
-      aria-modal={isMaximized ? true : undefined}
-      aria-label={isMaximized ? `${heading} full-screen map` : undefined}
-    >
+    <>
+      {isMaximized && (
+        <div
+          className="plan-map-backdrop"
+          aria-hidden="true"
+          onClick={() => setIsMaximized(false)}
+        />
+      )}
+      <div
+        className={`plan-map-card plan-map-card-${mode}${isMaximized ? " is-maximized" : ""}`}
+        data-map-theme={theme}
+        data-maximized={isMaximized ? "true" : "false"}
+        role={isMaximized ? "dialog" : undefined}
+        aria-modal={isMaximized ? true : undefined}
+        aria-label={isMaximized ? `${heading} full-screen map` : undefined}
+      >
       <div className="plan-map-header">
         <div className="plan-map-header-copy">
           <strong>{heading}</strong>
@@ -825,6 +833,7 @@ export default function PlanVectorMap({
           © OpenStreetMap
         </a>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

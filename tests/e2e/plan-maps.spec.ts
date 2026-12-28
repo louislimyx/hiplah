@@ -124,6 +124,40 @@ test.describe("hiplah Plan interactive vector maps", () => {
     await page.keyboard.press("Escape");
     await expect(overviewMap).toHaveAttribute("data-maximized", "false");
     expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+
+    // Desktop (>= 768px): centered modal with dimmed backdrop, larger than inline, closes on backdrop click
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const inlineHeight = await dayMap.evaluate(
+      (el) => el.getBoundingClientRect().height,
+    );
+    await dayMap.locator(".plan-map-maximize-btn").click();
+    await expect(dayMap).toHaveAttribute("data-maximized", "true");
+
+    const desktopModal = await page.evaluate(() => {
+      const card = document.querySelector(".plan-map-card-day");
+      const r = card?.getBoundingClientRect();
+      const z = card ? Number(getComputedStyle(card).zIndex) : 0;
+      return {
+        left: r?.left ?? 0,
+        right: r?.right ?? 0,
+        top: r?.top ?? 0,
+        height: r?.height ?? 0,
+        width: r?.width ?? 0,
+        innerW: window.innerWidth,
+        innerH: window.innerHeight,
+        zIndex: z,
+      };
+    });
+    expect(desktopModal.height).toBeGreaterThan(inlineHeight + 120);
+    expect(desktopModal.width).toBeLessThan(desktopModal.innerW - 40);
+    expect(desktopModal.left).toBeGreaterThan(20);
+    expect(desktopModal.top).toBeGreaterThan(20);
+    expect(desktopModal.zIndex).toBeGreaterThanOrEqual(1300);
+
+    // Clicking dimmed backdrop outside centered modal closes it
+    await page.mouse.click(10, 10);
+    await expect(dayMap).toHaveAttribute("data-maximized", "false");
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
   });
 
   for (const vp of VIEWPORTS.filter((v) => v.width <= 1280)) {
