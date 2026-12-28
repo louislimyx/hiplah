@@ -5,9 +5,13 @@ import {
   buildGoogleMapsPlaceUrl,
   buildOverviewStayPoints,
   buildProgressiveGeocodeQueries,
+  collectDayMissingStopTargets,
   collectMissingPinTargets,
+  collectOverviewMissingStayTargets,
   extractCoordsFromMapsUrl,
   haversineKm,
+  isAllowedGoogleMapsResolveUrl,
+  isGoogleMapsShortUrl,
   parseCoordPair,
   resolveMissingPinCoords,
 } from "@/lib/planMaps";
@@ -391,5 +395,95 @@ describe("buildProgressiveGeocodeQueries", () => {
       queries: ["Should Not Be Needed"],
     });
     expect(coords).toEqual({ lat: -38.3304, lng: 144.3256 });
+  });
+});
+
+describe("Google Maps short-link allowlist (SSRF guard)", () => {
+  it("allows only valid Google Maps hosts and paths", () => {
+    expect(
+      isAllowedGoogleMapsResolveUrl("https://maps.app.goo.gl/abc123XYZ"),
+    ).not.toBeNull();
+    expect(
+      isAllowedGoogleMapsResolveUrl("https://goo.gl/maps/abc123XYZ"),
+    ).not.toBeNull();
+    expect(
+      isAllowedGoogleMapsResolveUrl("https://maps.google.com/?q=Bali"),
+    ).not.toBeNull();
+    expect(
+      isAllowedGoogleMapsResolveUrl("https://www.google.com/maps/place/Ubud"),
+    ).not.toBeNull();
+
+    expect(isGoogleMapsShortUrl("https://maps.app.goo.gl/abc123XYZ")).toBe(true);
+    expect(isGoogleMapsShortUrl("https://goo.gl/maps/abc123XYZ")).toBe(true);
+    expect(isGoogleMapsShortUrl("https://www.google.com/maps/place/Ubud")).toBe(false);
+  });
+
+  it("rejects non-Google hosts, metadata IPs, non-maps paths, credentials, and custom ports", () => {
+    expect(isAllowedGoogleMapsResolveUrl("http://169.254.169.254/latest/meta-data")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("http://127.0.0.1:3000/api/plans")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("https://evil.example.com/maps")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("https://www.google.com/search?q=bali")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("https://goo.gl/other-path")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("https://user:pass@maps.app.goo.gl/abc")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("https://maps.app.goo.gl:8443/abc")).toBeNull();
+    expect(isAllowedGoogleMapsResolveUrl("file:///etc/passwd")).toBeNull();
+  });
+});
+
+describe("per-day vs overview missing-pin scoping", () => {
+  it("scopes overview to overnight stays only and day map to active day stops only", () => {
+    const days = [
+      {
+        id: "d1",
+        day_number: 1,
+        sort_order: 0,
+        night_area: "Seminyak",
+        stay_name: "Alila Seminyak",
+        stay_map_url: null,
+        stay_latitude: null,
+        stay_longitude: null,
+      },
+      {
+        id: "d2",
+        day_number: 2,
+        sort_order: 1,
+        night_area: "Ubud",
+        stay_name: "Alaya Resort Ubud",
+        stay_map_url: null,
+        stay_latitude: null,
+        stay_longitude: null,
+      },
+    ];
+    const stops = [
+      {
+        id: "s1",
+        day_id: "d1",
+        title: "Ngurah Rai International Airport",
+        address: "Bali, Indonesia",
+        map_url: null,
+        latitude: null,
+        longitude: null,
+        sort_order: 0,
+      },
+      {
+        id: "s2",
+        day_id: "d2",
+        title: "Tegalalang Rice Terrace",
+        address: "Ubud, Bali",
+        map_url: null,
+        latitude: null,
+        longitude: null,
+        sort_order: 0,
+      },
+    ];
+
+    const overviewTargets = collectOverviewMissingStayTargets("Indonesia", days);
+    expect(overviewTargets.map((t) => t.id)).toEqual(["stay:d1", "stay:d2"]);
+
+    const day1Targets = collectDayMissingStopTargets("Indonesia", days[0], stops);
+    expect(day1Targets.map((t) => t.id)).toEqual(["stop:s1"]);
+
+    const day2Targets = collectDayMissingStopTargets("Indonesia", days[1], stops);
+    expect(day2Targets.map((t) => t.id)).toEqual(["stop:s2"]);
   });
 });

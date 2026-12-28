@@ -8,7 +8,8 @@ import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import {
-  collectMissingPinTargets,
+  collectDayMissingStopTargets,
+  collectOverviewMissingStayTargets,
   resolveMissingPinCoords,
   type MissingPinTarget,
 } from "@/lib/planMaps";
@@ -36,9 +37,15 @@ export default function PlanViewClient({
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState("");
-  const [autoPinning, setAutoPinning] = useState(false);
+  const [activeDayId, setActiveDayId] = useState(initialDayId ?? "");
+  const [autoPinScope, setAutoPinScope] = useState<"overview" | "day" | null>(
+    null,
+  );
   const [autoPinProgress, setAutoPinProgress] = useState("");
-  const [autoPinNotice, setAutoPinNotice] = useState("");
+  const [overviewPinNotice, setOverviewPinNotice] = useState("");
+  const [dayPinNotices, setDayPinNotices] = useState<Record<string, string>>(
+    {},
+  );
   const [unmatchedFingerprints, setUnmatchedFingerprints] = useState<
     Record<string, string>
   >({});
@@ -71,37 +78,81 @@ export default function PlanViewClient({
     [detail],
   );
 
-  const missingPinTargets = useMemo(
+  const activeDay = useMemo(() => {
+    if (!detail) return null;
+    return (
+      detail.days.find((d) => d.id === activeDayId) ?? detail.days[0] ?? null
+    );
+  }, [detail, activeDayId]);
+
+  const overviewStayTargets = useMemo(
     () =>
       detail
-        ? collectMissingPinTargets(detail.plan.country, detail.days, detail.stops)
+        ? collectOverviewMissingStayTargets(detail.plan.country, detail.days)
         : [],
     [detail],
   );
 
-  const freshMissingTargets = useMemo(
+  const freshOverviewTargets = useMemo(
     () =>
-      missingPinTargets.filter(
+      overviewStayTargets.filter(
         (target) => unmatchedFingerprints[target.id] !== target.fingerprint,
       ),
-    [missingPinTargets, unmatchedFingerprints],
+    [overviewStayTargets, unmatchedFingerprints],
   );
 
-  const retryableTargets = useMemo(
+  const retryOverviewTargets = useMemo(
     () =>
-      missingPinTargets.filter(
+      overviewStayTargets.filter(
         (target) => unmatchedFingerprints[target.id] === target.fingerprint,
       ),
-    [missingPinTargets, unmatchedFingerprints],
+    [overviewStayTargets, unmatchedFingerprints],
   );
 
-  async function autoPinLocations(targetsToRun: MissingPinTarget[]) {
-    if (autoPinning || !detail || targetsToRun.length === 0 || !online) {
+  const dayStopTargets = useMemo(
+    () =>
+      detail && activeDay
+        ? collectDayMissingStopTargets(
+            detail.plan.country,
+            activeDay,
+            detail.stops,
+          )
+        : [],
+    [detail, activeDay],
+  );
+
+  const freshDayTargets = useMemo(
+    () =>
+      dayStopTargets.filter(
+        (target) => unmatchedFingerprints[target.id] !== target.fingerprint,
+      ),
+    [dayStopTargets, unmatchedFingerprints],
+  );
+
+  const retryDayTargets = useMemo(
+    () =>
+      dayStopTargets.filter(
+        (target) => unmatchedFingerprints[target.id] === target.fingerprint,
+      ),
+    [dayStopTargets, unmatchedFingerprints],
+  );
+
+  async function autoPinLocations(
+    scope: "overview" | "day",
+    targetsToRun: MissingPinTarget[],
+    scopeDayId?: string,
+  ) {
+    if (autoPinScope !== null || !detail || targetsToRun.length === 0 || !online) {
       return;
     }
-    setAutoPinning(true);
+    setAutoPinScope(scope);
     setError("");
-    setAutoPinNotice("");
+    if (scope === "overview") {
+      setOverviewPinNotice("");
+    } else if (scopeDayId) {
+      setDayPinNotices((prev) => ({ ...prev, [scopeDayId]: "" }));
+    }
+
     const total = targetsToRun.length;
     let pinned = 0;
     const failedLabels: string[] = [];
@@ -110,8 +161,8 @@ export default function PlanViewClient({
     try {
       for (let i = 0; i < total; i += 1) {
         const target = targetsToRun[i];
-        setAutoPinProgress(`Pinning ${i + 1} of ${total} locations...`);
-        const coords = await resolveMissingPinCoords(target, 220);
+        setAutoPinProgress(`Pinning ${i + 1} of ${total}...`);
+        const coords = await resolveMissingPinCoords(target);
         if (coords) {
           const endpoint =
             target.kind === "stay"
@@ -129,7 +180,6 @@ export default function PlanViewClient({
           if (res.ok) {
             pinned += 1;
             delete nextUnmatched[target.id];
-            // Immediately update local React state so pins appear without waiting
             setDetail((current) => {
               if (!current) return current;
               if (target.kind === "stay") {
@@ -172,19 +222,23 @@ export default function PlanViewClient({
         if (payload.plan) setDetail(payload);
       }
 
+      let message: string;
       if (failedLabels.length === 0) {
-        setAutoPinNotice(
-          `Pinned ${pinned} ${pinned === 1 ? "location" : "locations"}.`,
-        );
+        message = `Pinned ${pinned} ${pinned === 1 ? "location" : "locations"}.`;
       } else {
         const preview = failedLabels.slice(0, 3).join(", ");
         const extra =
           failedLabels.length > 3 ? ` (+${failedLabels.length - 3} more)` : "";
-        setAutoPinNotice(
+        message =
           pinned > 0
             ? `Pinned ${pinned} of ${total} · ${failedLabels.length} could not be auto-found (paste a Google Maps link in Edit): ${preview}${extra}`
-            : `0 of ${total} could be auto-found (paste a Google Maps link in Edit): ${preview}${extra}`,
-        );
+            : `0 of ${total} could be auto-found (paste a Google Maps link in Edit): ${preview}${extra}`;
+      }
+
+      if (scope === "overview") {
+        setOverviewPinNotice(message);
+      } else if (scopeDayId) {
+        setDayPinNotices((prev) => ({ ...prev, [scopeDayId]: message }));
       }
     } catch (pinError) {
       setError(
@@ -193,7 +247,7 @@ export default function PlanViewClient({
           : "Unable to auto-pin locations right now.",
       );
     } finally {
-      setAutoPinning(false);
+      setAutoPinScope(null);
       setAutoPinProgress("");
     }
   }
@@ -310,33 +364,73 @@ export default function PlanViewClient({
             stops={detail.stops}
             initialDayId={initialDayId}
             hero={false}
-            mapHeaderAction={
-              online && (freshMissingTargets.length > 0 || retryableTargets.length > 0 || autoPinning) ? (
+            onActiveDayChange={setActiveDayId}
+            overviewMapHeaderAction={
+              online &&
+              (freshOverviewTargets.length > 0 ||
+                retryOverviewTargets.length > 0 ||
+                autoPinScope === "overview") ? (
                 <button
                   type="button"
                   className={
-                    freshMissingTargets.length > 0 || autoPinning
+                    freshOverviewTargets.length > 0 || autoPinScope === "overview"
                       ? "plan-autopin-btn"
                       : "plan-autopin-btn is-retry"
                   }
-                  disabled={autoPinning}
+                  disabled={autoPinScope !== null}
                   onClick={() =>
                     void autoPinLocations(
-                      freshMissingTargets.length > 0
-                        ? freshMissingTargets
-                        : retryableTargets,
+                      "overview",
+                      freshOverviewTargets.length > 0
+                        ? freshOverviewTargets
+                        : retryOverviewTargets,
                     )
                   }
                 >
-                  {autoPinning
+                  {autoPinScope === "overview"
                     ? autoPinProgress || "Pinning..."
-                    : freshMissingTargets.length > 0
-                      ? `Auto-pin missing (${freshMissingTargets.length})`
-                      : `Retry unmatched (${retryableTargets.length})`}
+                    : freshOverviewTargets.length > 0
+                      ? `Auto-pin stays (${freshOverviewTargets.length})`
+                      : `Retry stays (${retryOverviewTargets.length})`}
                 </button>
               ) : undefined
             }
-            mapHeaderNotice={autoPinNotice || undefined}
+            overviewMapHeaderNotice={overviewPinNotice || undefined}
+            dayMapHeaderAction={
+              online &&
+              activeDay &&
+              (freshDayTargets.length > 0 ||
+                retryDayTargets.length > 0 ||
+                autoPinScope === "day") ? (
+                <button
+                  type="button"
+                  className={
+                    freshDayTargets.length > 0 || autoPinScope === "day"
+                      ? "plan-autopin-btn"
+                      : "plan-autopin-btn is-retry"
+                  }
+                  disabled={autoPinScope !== null}
+                  onClick={() =>
+                    void autoPinLocations(
+                      "day",
+                      freshDayTargets.length > 0
+                        ? freshDayTargets
+                        : retryDayTargets,
+                      activeDay.id,
+                    )
+                  }
+                >
+                  {autoPinScope === "day"
+                    ? autoPinProgress || "Pinning..."
+                    : freshDayTargets.length > 0
+                      ? `Auto-pin Day ${activeDay.day_number} (${freshDayTargets.length})`
+                      : `Retry Day ${activeDay.day_number} (${retryDayTargets.length})`}
+                </button>
+              ) : undefined
+            }
+            dayMapHeaderNotice={
+              (activeDay && dayPinNotices[activeDay.id]) || undefined
+            }
           />
         </>
       ) : (

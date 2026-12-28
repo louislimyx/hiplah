@@ -19,10 +19,13 @@ import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import {
+  buildProgressiveGeocodeQueries,
   extractCoordsFromMapsUrl,
   formatCoord,
+  geocodeQueriesViaApi,
+  isGoogleMapsShortUrl,
   parseCoordPair,
-  roundCoord,
+  resolveShortMapLinkViaApi,
 } from "@/lib/planMaps";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import type {
@@ -548,47 +551,20 @@ export default function TripPlanWorkspace({
     }
   }
 
-  async function findPinViaPhoton(query: string) {
-    const trimmed = query.trim();
-    if (!trimmed) return null;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5000);
-    try {
-      const response = await fetch(
-        `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`,
-        { signal: controller.signal },
-      );
-      if (!response.ok) return null;
-      const data = await response.json();
-      const coords = data?.features?.[0]?.geometry?.coordinates;
-      if (
-        Array.isArray(coords) &&
-        coords.length >= 2 &&
-        typeof coords[0] === "number" &&
-        typeof coords[1] === "number"
-      ) {
-        return { lat: roundCoord(coords[1]), lng: roundCoord(coords[0]) };
-      }
-      return null;
-    } catch {
-      return null;
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-
   async function handleFindStayPin() {
-    const query = [dayDraft.stay_name, dayDraft.night_area, metaDraft.country]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(", ");
-    if (!query) {
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stay",
+      title: dayDraft.stay_name,
+      nightArea: dayDraft.night_area,
+      country: metaDraft.country,
+    });
+    if (queries.length === 0) {
       setStayPinStatus("Enter a stay name or area first.");
       return;
     }
     setFindingStayPin(true);
     setStayPinStatus("");
-    const result = await findPinViaPhoton(query);
+    const result = await geocodeQueriesViaApi(queries);
     setFindingStayPin(false);
     if (result) {
       const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
@@ -605,17 +581,20 @@ export default function TripPlanWorkspace({
   }
 
   async function handleFindStopPin() {
-    const query = [stopDraft.title, stopDraft.address, metaDraft.country]
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .join(", ");
-    if (!query) {
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stop",
+      title: stopDraft.title,
+      address: stopDraft.address,
+      nightArea: dayDraft.night_area,
+      country: metaDraft.country,
+    });
+    if (queries.length === 0) {
       setStopPinStatus("Enter a stop title or address first.");
       return;
     }
     setFindingStopPin(true);
     setStopPinStatus("");
-    const result = await findPinViaPhoton(query);
+    const result = await geocodeQueriesViaApi(queries);
     setFindingStopPin(false);
     if (result) {
       const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
@@ -628,6 +607,52 @@ export default function TripPlanWorkspace({
       setStopPinStatus("Pin found.");
     } else {
       setStopPinStatus("No pin found. Paste a Google Maps link or lat, lng.");
+    }
+  }
+
+  async function handleResolveStayShortUrl(url: string) {
+    setFindingStayPin(true);
+    setStayPinStatus("Resolving Google Maps link...");
+    const resolved = await resolveShortMapLinkViaApi(url);
+    setFindingStayPin(false);
+    if (resolved) {
+      const formatted = `${formatCoord(resolved.lat)}, ${formatCoord(resolved.lng)}`;
+      setDayDraft((current) =>
+        current.stay_map_url.trim() === url.trim()
+          ? {
+              ...current,
+              stay_latitude: resolved.lat,
+              stay_longitude: resolved.lng,
+              stay_coords_text: formatted,
+            }
+          : current,
+      );
+      setStayPinStatus("Coordinates extracted from Google Maps link.");
+    } else {
+      setStayPinStatus("Could not extract coordinates from short link. Try Find pin or paste lat, lng.");
+    }
+  }
+
+  async function handleResolveStopShortUrl(url: string) {
+    setFindingStopPin(true);
+    setStopPinStatus("Resolving Google Maps link...");
+    const resolved = await resolveShortMapLinkViaApi(url);
+    setFindingStopPin(false);
+    if (resolved) {
+      const formatted = `${formatCoord(resolved.lat)}, ${formatCoord(resolved.lng)}`;
+      setStopDraft((draft) =>
+        draft.map_url.trim() === url.trim()
+          ? {
+              ...draft,
+              latitude: resolved.lat,
+              longitude: resolved.lng,
+              coords_text: formatted,
+            }
+          : draft,
+      );
+      setStopPinStatus("Coordinates extracted from Google Maps link.");
+    } else {
+      setStopPinStatus("Could not extract coordinates from short link. Try Find pin or paste lat, lng.");
     }
   }
 
@@ -1057,6 +1082,8 @@ export default function TripPlanWorkspace({
                                 }));
                                 if (extracted) {
                                   setStayPinStatus("Coordinates extracted from link.");
+                                } else if (isGoogleMapsShortUrl(nextUrl)) {
+                                  void handleResolveStayShortUrl(nextUrl);
                                 }
                               }}
                               placeholder="https://maps.google.com/..."
@@ -1756,6 +1783,8 @@ export default function TripPlanWorkspace({
                     }));
                     if (extracted) {
                       setStopPinStatus("Coordinates extracted from link.");
+                    } else if (isGoogleMapsShortUrl(nextUrl)) {
+                      void handleResolveStopShortUrl(nextUrl);
                     }
                   }}
                   placeholder="https://maps.google.com/..."

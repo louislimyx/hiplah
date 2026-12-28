@@ -2,7 +2,7 @@ import "server-only";
 
 import { createServiceClient, hasServiceRoleConfig } from "@/lib/supabase/service";
 
-type RateLimitAction = "note" | "reaction" | "view";
+type RateLimitAction = "note" | "reaction" | "view" | "geocode";
 
 type RateLimitRule = {
   limit: number;
@@ -13,6 +13,7 @@ const rules: Record<RateLimitAction, RateLimitRule> = {
   note: { limit: 8, windowMs: 10 * 60 * 1000 },
   reaction: { limit: 30, windowMs: 60 * 1000 },
   view: { limit: 20, windowMs: 10 * 60 * 1000 },
+  geocode: { limit: 60, windowMs: 60 * 1000 },
 };
 
 const MAX_FALLBACK_KEYS = 2000;

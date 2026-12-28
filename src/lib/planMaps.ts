@@ -192,6 +192,61 @@ function isGoogleMapsUrl(urlStr: string): boolean {
   return false;
 }
 
+const RESOLVABLE_GOOGLE_MAPS_HOSTS = new Set([
+  "maps.app.goo.gl",
+  "goo.gl",
+  "maps.google.com",
+  "www.google.com",
+  "google.com",
+]);
+
+/**
+ * Strict SSRF-safe allowlist for server-side Google Maps short-link resolution.
+ * Accepts ONLY http/https URLs on allowlisted Google Maps hosts with no credentials
+ * or custom ports. Rejects all other hosts, IP addresses, and non-maps paths on google.com/goo.gl.
+ */
+export function isAllowedGoogleMapsResolveUrl(
+  rawUrl: string | null | undefined,
+): URL | null {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+  if (parsed.username || parsed.password) return null;
+  if (parsed.port && parsed.port !== "80" && parsed.port !== "443") return null;
+
+  const host = parsed.hostname.toLowerCase();
+  if (!RESOLVABLE_GOOGLE_MAPS_HOSTS.has(host)) return null;
+
+  if (
+    (host === "goo.gl" || host === "www.google.com" || host === "google.com") &&
+    !parsed.pathname.startsWith("/maps")
+  ) {
+    return null;
+  }
+
+  return parsed;
+}
+
+/**
+ * Returns true for mobile Google Maps short links (maps.app.goo.gl or goo.gl/maps)
+ * that need server-side redirect resolution to extract coordinates.
+ */
+export function isGoogleMapsShortUrl(
+  rawUrl: string | null | undefined,
+): boolean {
+  const parsed = isAllowedGoogleMapsResolveUrl(rawUrl);
+  if (!parsed) return false;
+  const host = parsed.hostname.toLowerCase();
+  return host === "maps.app.goo.gl" || host === "goo.gl";
+}
+
 /**
  * Builds a clean Google Maps Universal URL (api=1) for a single place.
  * Preserves a valid existing Google Maps URL if provided.
@@ -673,8 +728,119 @@ export function buildProgressiveGeocodeQueries(input: {
 }
 
 /**
- * Collects stays (with a searchable stay name or night area) and stops (with a
- * title or address) that do not yet have persisted coordinates in the database.
+ * Collects ONLY unpinned overnight stays (with a searchable stay name or night area)
+ * for the Overview Map. Blank departure-day stays are never counted.
+ */
+export function collectOverviewMissingStayTargets(
+  country: string | null | undefined,
+  days: Array<
+    Pick<
+      PlanDay,
+      | "id"
+      | "day_number"
+      | "sort_order"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "stay_latitude"
+      | "stay_longitude"
+    >
+  >,
+): MissingPinTarget[] {
+  const orderedDays = [...days].sort(
+    (a, b) => a.sort_order - b.sort_order || a.day_number - b.day_number,
+  );
+  const targets: MissingPinTarget[] = [];
+
+  for (const day of orderedDays) {
+    if (isValidCoords(day.stay_latitude, day.stay_longitude)) continue;
+    const stayName = day.stay_name?.trim() || "";
+    const nightArea = day.night_area?.trim() || "";
+    const label = stayName || nightArea;
+    if (!label) continue;
+
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stay",
+      title: stayName || null,
+      nightArea: nightArea || null,
+      country,
+    });
+    if (queries.length === 0 && !day.stay_map_url?.trim()) continue;
+
+    targets.push({
+      id: `stay:${day.id}`,
+      kind: "stay",
+      dayId: day.id,
+      label,
+      existingUrl: day.stay_map_url?.trim() || null,
+      queries,
+      fingerprint: `${stayName}|${nightArea}|${day.stay_map_url?.trim() || ""}`,
+    });
+  }
+
+  return targets;
+}
+
+/**
+ * Collects ONLY unpinned stops for a single active day (typically 3-8 stops),
+ * keeping Day Map auto-pinning fast and well within rate limits.
+ */
+export function collectDayMissingStopTargets(
+  country: string | null | undefined,
+  day: Pick<PlanDay, "id" | "night_area"> | null | undefined,
+  stops: Array<
+    Pick<
+      PlanStop,
+      | "id"
+      | "day_id"
+      | "title"
+      | "address"
+      | "map_url"
+      | "latitude"
+      | "longitude"
+      | "sort_order"
+    >
+  >,
+): MissingPinTarget[] {
+  if (!day) return [];
+  const dayStops = stops
+    .filter((s) => s.day_id === day.id)
+    .sort((a, b) => a.sort_order - b.sort_order);
+  const targets: MissingPinTarget[] = [];
+
+  for (const stop of dayStops) {
+    if (isValidCoords(stop.latitude, stop.longitude)) continue;
+    const title = stop.title?.trim() || "";
+    const address = stop.address?.trim() || "";
+    const label = title || address;
+    if (!label) continue;
+
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stop",
+      title: title || null,
+      address: address || null,
+      nightArea: day.night_area ?? null,
+      country,
+    });
+    if (queries.length === 0 && !stop.map_url?.trim()) continue;
+
+    targets.push({
+      id: `stop:${stop.id}`,
+      kind: "stop",
+      stopId: stop.id,
+      dayId: stop.day_id,
+      label,
+      existingUrl: stop.map_url?.trim() || null,
+      queries,
+      fingerprint: `${title}|${address}|${stop.map_url?.trim() || ""}`,
+    });
+  }
+
+  return targets;
+}
+
+/**
+ * Collects all unpinned stays and stops across the full plan.
  * Blank departure-day stays are never counted.
  */
 export function collectMissingPinTargets(
@@ -709,141 +875,93 @@ export function collectMissingPinTargets(
   const orderedDays = [...days].sort(
     (a, b) => a.sort_order - b.sort_order || a.day_number - b.day_number,
   );
-  const dayById = new Map(orderedDays.map((d) => [d.id, d]));
-  const targets: MissingPinTarget[] = [];
-
-  for (const day of orderedDays) {
-    if (isValidCoords(day.stay_latitude, day.stay_longitude)) continue;
-    const stayName = day.stay_name?.trim() || "";
-    const nightArea = day.night_area?.trim() || "";
-    const label = stayName || nightArea;
-    if (!label) continue;
-
-    const queries = buildProgressiveGeocodeQueries({
-      kind: "stay",
-      title: stayName || null,
-      nightArea: nightArea || null,
-      country,
-    });
-    if (queries.length === 0 && !day.stay_map_url?.trim()) continue;
-
-    targets.push({
-      id: `stay:${day.id}`,
-      kind: "stay",
-      dayId: day.id,
-      label,
-      existingUrl: day.stay_map_url?.trim() || null,
-      queries,
-      fingerprint: `${stayName}|${nightArea}|${day.stay_map_url?.trim() || ""}`,
-    });
-  }
-
-  for (const day of orderedDays) {
-    const dayStops = stops
-      .filter((s) => s.day_id === day.id)
-      .sort((a, b) => a.sort_order - b.sort_order);
-    for (const stop of dayStops) {
-      if (isValidCoords(stop.latitude, stop.longitude)) continue;
-      const title = stop.title?.trim() || "";
-      const address = stop.address?.trim() || "";
-      const label = title || address;
-      if (!label) continue;
-
-      const parentDay = dayById.get(stop.day_id);
-      const queries = buildProgressiveGeocodeQueries({
-        kind: "stop",
-        title: title || null,
-        address: address || null,
-        nightArea: parentDay?.night_area ?? null,
-        country,
-      });
-      if (queries.length === 0 && !stop.map_url?.trim()) continue;
-
-      targets.push({
-        id: `stop:${stop.id}`,
-        kind: "stop",
-        stopId: stop.id,
-        dayId: stop.day_id,
-        label,
-        existingUrl: stop.map_url?.trim() || null,
-        queries,
-        fingerprint: `${title}|${address}|${stop.map_url?.trim() || ""}`,
-      });
-    }
-  }
-
-  return targets;
+  const stayTargets = collectOverviewMissingStayTargets(country, orderedDays);
+  const stopTargets = orderedDays.flatMap((day) =>
+    collectDayMissingStopTargets(country, day, stops),
+  );
+  return [...stayTargets, ...stopTargets];
 }
 
 /**
- * Zero-cost client-side geocoding via Photon (Komoot).
- * Always invoked only on explicit user click, never on keystroke.
+ * Resolves a mobile Google Maps short link via our authenticated server endpoint.
  */
-export async function geocodePlaceWithPhoton(
-  query: string,
-  timeoutMs = 5000,
+export async function resolveShortMapLinkViaApi(
+  url: string,
 ): Promise<LatLng | null> {
-  const trimmed = query.trim();
-  if (!trimmed) return null;
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  if (!isGoogleMapsShortUrl(url)) return null;
   try {
-    const res = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`,
-      { signal: controller.signal },
-    );
+    const res = await fetch("/api/plans/resolve-map-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    if (!res.ok) return null;
+    const payload = (await res.json()) as {
+      lat?: number | null;
+      lng?: number | null;
+    };
+    if (isValidCoords(payload.lat, payload.lng)) {
+      return { lat: payload.lat!, lng: payload.lng! };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Geocodes progressive fallback queries via our authenticated server proxy
+ * (Photon first, polite Nominatim fallback on the server).
+ */
+export async function geocodeQueriesViaApi(
+  queries: string[],
+): Promise<LatLng | null> {
+  const cleaned = queries.map((q) => q.trim()).filter(Boolean).slice(0, 4);
+  if (cleaned.length === 0) return null;
+  try {
+    const res = await fetch("/api/plans/geocode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ queries: cleaned }),
+    });
     if (!res.ok) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn(`[planMaps] Photon HTTP ${res.status} for "${trimmed}"`);
+        console.warn(`[planMaps] /api/plans/geocode HTTP ${res.status}`);
       }
       return null;
     }
-    const payload = await res.json();
-    const coords = payload?.features?.[0]?.geometry?.coordinates;
-    if (
-      Array.isArray(coords) &&
-      coords.length >= 2 &&
-      typeof coords[0] === "number" &&
-      typeof coords[1] === "number" &&
-      isValidCoords(coords[1], coords[0])
-    ) {
-      return {
-        lat: roundCoord(coords[1]),
-        lng: roundCoord(coords[0]),
-      };
-    }
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[planMaps] Photon returned 0 hits for "${trimmed}"`);
+    const payload = (await res.json()) as {
+      lat?: number | null;
+      lng?: number | null;
+    };
+    if (isValidCoords(payload.lat, payload.lng)) {
+      return { lat: payload.lat!, lng: payload.lng! };
     }
     return null;
   } catch (err) {
     if (process.env.NODE_ENV !== "production") {
-      console.warn(`[planMaps] Photon lookup failed for "${trimmed}":`, err);
+      console.warn("[planMaps] /api/plans/geocode failed:", err);
     }
     return null;
-  } finally {
-    globalThis.clearTimeout(timer);
   }
 }
 
 /**
  * Resolves coordinates for a missing pin target:
  * 1. Instant local extraction from existing map_url / stay_map_url ($0, 0 network)
- * 2. Progressive Photon fallback queries with gentle rate spacing
+ * 2. Server-side Google Maps short-link resolution (maps.app.goo.gl) if applicable
+ * 3. Authenticated server-side geocode proxy (Photon -> Nominatim fallback)
  */
 export async function resolveMissingPinCoords(
   target: Pick<MissingPinTarget, "existingUrl" | "queries">,
-  delayMs = 220,
 ): Promise<LatLng | null> {
   const fromUrl = extractCoordsFromMapsUrl(target.existingUrl);
   if (fromUrl) return fromUrl;
 
-  for (let i = 0; i < target.queries.length; i += 1) {
-    const coords = await geocodePlaceWithPhoton(target.queries[i]);
-    if (coords) return coords;
-    if (i < target.queries.length - 1 && delayMs > 0) {
-      await new Promise((resolve) => globalThis.setTimeout(resolve, delayMs));
-    }
+  if (target.existingUrl && isGoogleMapsShortUrl(target.existingUrl)) {
+    const resolved = await resolveShortMapLinkViaApi(target.existingUrl);
+    if (resolved) return resolved;
   }
-  return null;
+
+  return geocodeQueriesViaApi(target.queries);
 }

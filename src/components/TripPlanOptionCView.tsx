@@ -41,8 +41,11 @@ export type TripPlanOptionCViewProps = {
   onViewDayPhotos?: (subchapterId: string) => void;
   backLink?: { href: string; label: string };
   heroActions?: React.ReactNode;
-  mapHeaderAction?: React.ReactNode;
-  mapHeaderNotice?: React.ReactNode;
+  overviewMapHeaderAction?: React.ReactNode;
+  overviewMapHeaderNotice?: React.ReactNode;
+  dayMapHeaderAction?: React.ReactNode;
+  dayMapHeaderNotice?: React.ReactNode;
+  onActiveDayChange?: (dayId: string) => void;
   defaultOverviewCollapsed?: boolean;
   initialDayId?: string;
 };
@@ -57,8 +60,11 @@ export default function TripPlanOptionCView({
   onViewDayPhotos,
   backLink,
   heroActions,
-  mapHeaderAction,
-  mapHeaderNotice,
+  overviewMapHeaderAction,
+  overviewMapHeaderNotice,
+  dayMapHeaderAction,
+  dayMapHeaderNotice,
+  onActiveDayChange,
   defaultOverviewCollapsed = false,
   initialDayId,
 }: TripPlanOptionCViewProps) {
@@ -208,6 +214,7 @@ export default function TripPlanOptionCView({
   function handleSelectDay(dayId: string) {
     setActiveDayId(dayId);
     setFocusedPin(null);
+    onActiveDayChange?.(dayId);
   }
 
   function handleFocusStopOnMap(stopId: string) {
@@ -342,8 +349,8 @@ export default function TripPlanOptionCView({
                 }
                 directionsUrl={overviewStays.directionsUrl}
                 directionsLabel="Open Stay Route"
-                headerAction={mapHeaderAction}
-                headerNotice={mapHeaderNotice}
+                headerAction={overviewMapHeaderAction}
+                headerNotice={overviewMapHeaderNotice}
                 emptyMessage="Add coordinates or paste a Google Maps link on overnight stays to see the trip route."
                 ariaLabel="Trip overnight stays map"
               />
@@ -463,7 +470,7 @@ export default function TripPlanOptionCView({
                       </div>
                       {(stop.address || placeUrl) && (
                         <p>
-                          {stop.address || "Pinned location"}
+                          {stop.address || (coords ? "Pinned location" : null)}
                           {placeUrl && (
                             <a
                               href={placeUrl}
@@ -533,8 +540,8 @@ export default function TripPlanOptionCView({
                     }
                     directionsUrl={dayDirectionsUrl}
                     directionsLabel="Navigate Day in Google Maps"
-                    headerAction={mapHeaderAction}
-                    headerNotice={mapHeaderNotice}
+                    headerAction={dayMapHeaderAction}
+                    headerNotice={dayMapHeaderNotice}
                     focusedPinId={focusedPin?.id ?? null}
                     focusSeq={focusedPin?.seq ?? 0}
                     emptyMessage="Add coordinates or paste a Google Maps link on stops to plot this day on the map."
