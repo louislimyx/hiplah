@@ -129,8 +129,9 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 
 #### View vs. Builder Split (`/dashboard/plans/[id]` & `/dashboard/plans/[id]/edit`)
 - **Plan View ("Option C" Layout - `TripPlanOptionCView`):**
-  - **Collapsible Trip Overview Table:** Compact logistics summary across all days (`Day`, `Date`, `Area`, `Hotel / Stay` with external map link, `Transport` pills, and `Stops` count). Displays aggregate totals (`X days · Y stops · Z stays`) when collapsed and includes a bottom `Collapse overview` shortcut on 6+ day plans.
-  - **Synced Day Sheet:** Clicking any overview row or horizontal day pill focuses that day's logistics strip and structured schedule (`Time`, `Stop` with auto-generated Google Maps search links, `Notes`, `Added by` attribution, `Rainy-day backup`, and `Travel` duration).
+  - **Collapsible Trip Overview Table & Overnight Stays Map:** Compact logistics summary across all days (`Day`, `Date`, `Area`, `Hotel / Stay` with external map link, `Transport` pills, and `Stops` count), followed by a dynamically loaded MapLibre GL JS + OpenFreeMap vector map (`PlanVectorMap`, `Bright` default with `Dark` toggle and full-screen/modal `Maximize`) plotting consecutive overnight stays (`N1`, `N1-2`, etc.), geodesic routes, and an `Open Stay Route` Google Maps Universal URL. Displays aggregate totals (`X days · Y stops · Z stays`) when collapsed and unmounts the map cleanly.
+  - **Synced Day Sheet & Per-Day Route Map:** Clicking any overview row or horizontal day pill focuses that day's logistics strip, structured schedule (`Time`, `Stop` with numbered badges, map-pin focus, and Google Maps Universal links, `Notes`, `Added by` attribution, `Rainy-day backup`, and `Travel` duration), and collapsible per-day vector map with OSRM road/walking polylines (graceful direct-line fallback) plus `Navigate Day in Google Maps`.
+  - **Zero-Cost Pinning & Short-Link Resolution:** Owners can auto-pin missing overnight stays or active-day stops via authenticated server-side geocoding (`POST /api/plans/geocode`, Photon with polite Nominatim fallback, country-bias protection, and `limit=5` candidate validation), resolve mobile `maps.app.goo.gl` / `goo.gl/maps` short links via strict SSRF-allowlisted redirect lookup (`POST /api/plans/resolve-map-link`), paste `lat, lng`, or clear pins in one tap.
 - **Plan Builder (`TripPlanWorkspace`):**
   - Full day/stop authoring up to 31 days (`MAX_PLAN_DAYS = 31`).
   - Per-day logistics: `night_area`, `stay_name`, `stay_map_url`, `transports` chip builder (up to 10 deduplicated chips), and one-tap `Copy from Day N-1` for multi-night stays.
@@ -217,7 +218,7 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
 | **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`), self-hosted `pdfjs-dist` worker (`public/pdf.worker.min.mjs`), and IndexedDB (`hiplah_offline_v1`) centralized Offline Packs (`/offline`) across Vault, Plan, and Finance |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `028`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `029`)
 
 ```
 auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
@@ -234,8 +235,8 @@ auth.users ──┬── 1:1 ── public.profiles (username, display_name, b
              ├── 1:N ── public.trip_plans (chapter_id [unique partial 1:1 FK], share_token, show_on_chapter,
              │                             companion_enabled, pin_hash, pin_salt, pin_version)
              │               └── 1:N ── public.trip_plan_days (day_number, plan_date, title, summary, night_area,
-             │               │                                 stay_name, stay_map_url, transports[], linked_subchapter_id)
-             │               └── 1:N ── public.trip_plan_stops (day_id, start_time, title, address, map_url,
+             │               │                                 stay_name, stay_map_url, stay_latitude, stay_longitude, transports[], linked_subchapter_id)
+             │               └── 1:N ── public.trip_plan_stops (day_id, start_time, title, address, map_url, latitude, longitude,
              │                                                  drive_duration, notes, backup_option, added_by, sort_order)
              └── 1:N ── public.expense_trackers (title, base_currency, fx_rates, chapter_id [unique 1:1 FK],
                                                  plan_id [unique 1:1 FK], share_token, companion_enabled,
