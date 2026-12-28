@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { haversineKm, roundCoord } from "@/lib/planMaps";
+import { haversineKm, isValidCoords, roundCoord } from "@/lib/planMaps";
+
+const MAPLIBRE_WORKER_URL = "/maplibre-gl-worker.mjs";
+let workerConfigured = false;
+
+function ensureMapLibreWorker() {
+  if (workerConfigured || typeof window === "undefined") return;
+  try {
+    maplibregl.setWorkerUrl(MAPLIBRE_WORKER_URL);
+    workerConfigured = true;
+  } catch {
+    // Ignore if already configured in another chunk
+  }
+}
 
 export type PlanMapPin = {
   id: string;
@@ -29,6 +42,8 @@ export type PlanVectorMapProps = {
   /** Primary outbound Google Maps directions URL (Open Stay Route / Navigate Day). */
   directionsUrl?: string | null;
   directionsLabel?: string;
+  /** Optional extra action rendered in the map header (e.g. Owner "Auto-pin missing"). */
+  headerAction?: ReactNode;
   /** When set, smoothly pans to and opens the popup for the matching pin. */
   focusedPinId?: string | null;
   focusSeq?: number;
@@ -82,21 +97,34 @@ function buildPopupHtml(pin: PlanMapPin): string {
   return `<div class="plan-map-popup-body">${parts.join("")}</div>`;
 }
 
+function sanitizeSegments(
+  segments: Array<Array<[number, number]>>,
+): Array<Array<[number, number]>> {
+  return segments
+    .map((seg) =>
+      seg.filter(
+        (pt): pt is [number, number] =>
+          Array.isArray(pt) &&
+          pt.length === 2 &&
+          isValidCoords(pt[1], pt[0]),
+      ),
+    )
+    .filter((seg) => seg.length >= 2);
+}
+
 function buildRouteGeoJson(
   segments: Array<Array<[number, number]>>,
 ): GeoJSON.FeatureCollection<GeoJSON.LineString> {
   return {
     type: "FeatureCollection",
-    features: segments
-      .filter((seg) => seg.length >= 2)
-      .map((coordinates) => ({
-        type: "Feature" as const,
-        properties: {},
-        geometry: {
-          type: "LineString" as const,
-          coordinates,
-        },
-      })),
+    features: sanitizeSegments(segments).map((coordinates) => ({
+      type: "Feature" as const,
+      properties: {},
+      geometry: {
+        type: "LineString" as const,
+        coordinates,
+      },
+    })),
   };
 }
 
@@ -125,7 +153,8 @@ function readCachedOsrm(key: string): Array<[number, number]> | null {
           Array.isArray(pt) &&
           pt.length === 2 &&
           typeof pt[0] === "number" &&
-          typeof pt[1] === "number",
+          typeof pt[1] === "number" &&
+          isValidCoords(pt[1], pt[0]),
       )
     ) {
       const coords = parsed as Array<[number, number]>;
@@ -238,6 +267,7 @@ export default function PlanVectorMap({
   summary,
   directionsUrl,
   directionsLabel = "Open in Google Maps",
+  headerAction,
   focusedPinId,
   focusSeq,
   routeProfile = "driving",
@@ -259,11 +289,17 @@ export default function PlanVectorMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map());
   const themeRef = useRef<MapTheme>(theme);
+  const appliedThemeRef = useRef<MapTheme>(theme);
   const segmentsRef = useRef<Array<Array<[number, number]>>>([]);
 
-  const stopPins = useMemo(
-    () => pins.filter((pin) => pin.kind === "stop"),
+  const validPins = useMemo(
+    () => pins.filter((pin) => isValidCoords(pin.lat, pin.lng)),
     [pins],
+  );
+
+  const stopPins = useMemo(
+    () => validPins.filter((pin) => pin.kind === "stop"),
+    [validPins],
   );
 
   const osrmEligible = useMemo(
@@ -276,7 +312,7 @@ export default function PlanVectorMap({
     [osrmEligible, stopPins, routeProfile],
   );
 
-  // Compute direct fallback segments for day mode
+  // Compute direct fallback segments for day mode ([lng, lat] order)
   const fallbackDaySegments = useMemo<Array<Array<[number, number]>>>(() => {
     if (mode !== "day" || stopPins.length < 2) return [];
     return [stopPins.map((pin) => [pin.lng, pin.lat] as [number, number])];
@@ -365,16 +401,21 @@ export default function PlanVectorMap({
 
   // Mount & strictly dispose MapLibre GL JS instance
   useEffect(() => {
-    if (pins.length === 0 || !containerRef.current) return;
+    if (validPins.length === 0 || !containerRef.current) return;
 
+    ensureMapLibreWorker();
+
+    const container = containerRef.current;
     const markers = markersRef.current;
+    const initialZoom = mode === "overview" ? 11 : 14;
     let map: maplibregl.Map | null = null;
+
     try {
       map = new maplibregl.Map({
-        container: containerRef.current,
+        container,
         style: STYLE_URLS[themeRef.current],
-        center: [pins[0].lng, pins[0].lat],
-        zoom: 12,
+        center: [validPins[0].lng, validPins[0].lat],
+        zoom: initialZoom,
         cooperativeGestures: true,
         attributionControl: { compact: true },
       });
@@ -388,28 +429,51 @@ export default function PlanVectorMap({
     }
 
     mapRef.current = map;
+    appliedThemeRef.current = themeRef.current;
     map.addControl(
       new maplibregl.NavigationControl({ showCompass: false }),
       "bottom-right",
     );
 
+    const rafId = window.requestAnimationFrame(() => {
+      map?.resize();
+    });
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        map?.resize();
+      });
+      resizeObserver.observe(container);
+    }
+
     const handleLoad = () => {
       if (!map) return;
+      map.resize();
+      setTileNotice(null);
       upsertRouteLayers(map, segmentsRef.current, mode, themeRef.current);
     };
 
-    const handleError = () => {
+    const handleError = (event: { error?: { message?: string } }) => {
+      const msg = event?.error?.message ?? "";
+      if (msg.includes("AbortError") || msg.includes("aborted")) return;
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         setTileNotice(
           "Map tiles unavailable offline. Outbound Google Maps links remain ready.",
         );
+        return;
       }
+      setTileNotice(
+        "Map tiles could not load right now. Outbound Google Maps links remain ready.",
+      );
     };
 
     map.on("load", handleLoad);
     map.on("error", handleError);
 
     return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       for (const marker of markers.values()) {
         marker.remove();
       }
@@ -421,14 +485,16 @@ export default function PlanVectorMap({
     };
     // Intentionally recreate map only when pin presence toggles or mode changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pins.length === 0, mode]);
+  }, [validPins.length === 0, mode]);
 
-  // Switch Bright / Dark basemap style cleanly and re-add route layers on style.load
+  // Switch Bright / Dark basemap style ONLY when theme actually changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || appliedThemeRef.current === theme) return;
+    appliedThemeRef.current = theme;
     const targetStyle = STYLE_URLS[theme];
     map.once("style.load", () => {
+      setTileNotice(null);
       upsertRouteLayers(map, segmentsRef.current, mode, theme);
     });
     map.setStyle(targetStyle);
@@ -454,7 +520,7 @@ export default function PlanVectorMap({
   // Sync markers and fit bounds whenever pins change
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || pins.length === 0) return;
+    if (!map || validPins.length === 0) return;
 
     for (const marker of markersRef.current.values()) {
       marker.remove();
@@ -463,7 +529,7 @@ export default function PlanVectorMap({
 
     const bounds = new maplibregl.LngLatBounds();
 
-    for (const pin of pins) {
+    for (const pin of validPins) {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `plan-map-pin plan-map-pin-${pin.kind}`;
@@ -490,24 +556,39 @@ export default function PlanVectorMap({
       bounds.extend([pin.lng, pin.lat]);
     }
 
-    if (pins.length === 1) {
+    const singleZoom = mode === "overview" ? 11 : 14;
+    const multiMaxZoom = mode === "overview" ? 12 : 15;
+
+    if (validPins.length === 1) {
       map.jumpTo({
-        center: [pins[0].lng, pins[0].lat],
-        zoom: 14.5,
+        center: [validPins[0].lng, validPins[0].lat],
+        zoom: singleZoom,
       });
     } else {
-      map.fitBounds(bounds, {
-        padding: { top: 46, right: 46, bottom: 46, left: 46 },
-        maxZoom: 15,
-        duration: 0,
-      });
+      const sw = bounds.getSouthWest();
+      const ne = bounds.getNorthEast();
+      const isZeroArea =
+        Math.abs(sw.lng - ne.lng) < 1e-5 && Math.abs(sw.lat - ne.lat) < 1e-5;
+      if (isZeroArea) {
+        map.jumpTo({
+          center: [validPins[0].lng, validPins[0].lat],
+          zoom: singleZoom,
+        });
+      } else {
+        map.fitBounds(bounds, {
+          padding: { top: 46, right: 46, bottom: 46, left: 46 },
+          maxZoom: multiMaxZoom,
+          duration: 0,
+        });
+      }
     }
-  }, [pins]);
+    map.resize();
+  }, [validPins, mode]);
 
   // Focus & open popup when a stop's map-pin button is clicked
   useEffect(() => {
     if (!focusedPinId || !mapRef.current) return;
-    const pin = pins.find((item) => item.id === focusedPinId);
+    const pin = validPins.find((item) => item.id === focusedPinId);
     const marker = markersRef.current.get(focusedPinId);
     if (!pin || !marker) return;
 
@@ -526,22 +607,25 @@ export default function PlanVectorMap({
     if (!marker.getPopup()?.isOpen()) {
       marker.togglePopup();
     }
-  }, [focusedPinId, focusSeq, pins]);
+  }, [focusedPinId, focusSeq, validPins]);
 
-  if (pins.length === 0) {
+  if (validPins.length === 0) {
     return (
       <div className="plan-map-empty" role="status">
         <span>{emptyMessage}</span>
-        {directionsUrl && (
-          <a
-            href={directionsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="plan-map-directions-btn"
-          >
-            {directionsLabel} ↗
-          </a>
-        )}
+        <div className="plan-map-header-actions">
+          {headerAction}
+          {directionsUrl && (
+            <a
+              href={directionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="plan-map-directions-btn"
+            >
+              {directionsLabel} ↗
+            </a>
+          )}
+        </div>
       </div>
     );
   }
@@ -557,6 +641,7 @@ export default function PlanVectorMap({
           {summary && <small>{summary}</small>}
         </div>
         <div className="plan-map-header-actions">
+          {headerAction}
           {directionsUrl && (
             <a
               href={directionsUrl}

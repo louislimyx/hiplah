@@ -8,6 +8,7 @@ var STATIC_ASSET_PREFIXES = [
   "/icons/",
   "/manifest.webmanifest",
   "/pdf.worker.min.mjs",
+  "/maplibre-gl-worker.mjs",
 ];
 
 var OFFLINE_PAGE_PATTERNS = [

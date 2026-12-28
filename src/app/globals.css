@@ -23481,12 +23481,12 @@ a:focus-visible,
    ========================================================================== */
 
 .plan-overview-map-wrap {
-  margin: 0 0 18px;
+  margin: 18px 0 0;
   min-width: 0;
 }
 
 .plan-day-map-section {
-  margin: 14px 0 18px;
+  margin: 18px 0 0;
   border: 1px solid var(--line);
   background: var(--charcoal-raised);
   min-width: 0;
@@ -23588,9 +23588,35 @@ a:focus-visible,
 
 .plan-map-header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.plan-autopin-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--paper);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.plan-autopin-btn:hover:not(:disabled) {
+  background: rgba(214, 199, 169, 0.16);
+  border-color: var(--accent);
+}
+
+.plan-autopin-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
 }
 
 .plan-map-directions-btn {

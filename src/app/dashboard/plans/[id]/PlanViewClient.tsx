@@ -7,6 +7,10 @@ import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { computePlanSyncDiff } from "@/lib/planSync";
+import {
+  collectMissingPinTargets,
+  geocodePlaceWithPhoton,
+} from "@/lib/planMaps";
 import type { PlanDetail } from "@/lib/plan-types";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 
@@ -31,6 +35,8 @@ export default function PlanViewClient({
   const [error, setError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState("");
+  const [autoPinning, setAutoPinning] = useState(false);
+  const [autoPinProgress, setAutoPinProgress] = useState("");
   const online = useOnlineStatus();
 
   useEffect(() => {
@@ -59,6 +65,75 @@ export default function PlanViewClient({
     () => (detail ? computePlanSyncDiff(detail.plan, detail.days) : null),
     [detail],
   );
+
+  const missingPinTargets = useMemo(
+    () =>
+      detail
+        ? collectMissingPinTargets(detail.plan.country, detail.days, detail.stops)
+        : [],
+    [detail],
+  );
+
+  async function autoPinMissingLocations() {
+    if (autoPinning || !detail || missingPinTargets.length === 0 || !online) {
+      return;
+    }
+    setAutoPinning(true);
+    setError("");
+    setSyncStatus("");
+    const total = missingPinTargets.length;
+    let pinned = 0;
+
+    try {
+      for (let i = 0; i < total; i += 1) {
+        const target = missingPinTargets[i];
+        setAutoPinProgress(`Pinning ${i + 1} of ${total} locations...`);
+        const coords = await geocodePlaceWithPhoton(target.query);
+        if (coords) {
+          const endpoint =
+            target.kind === "stay"
+              ? `/api/plans/${planId}/days/${target.dayId}`
+              : `/api/plans/${planId}/stops/${target.stopId}`;
+          const body =
+            target.kind === "stay"
+              ? { stay_latitude: coords.lat, stay_longitude: coords.lng }
+              : { latitude: coords.lat, longitude: coords.lng };
+          const res = await fetch(endpoint, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (res.ok) {
+            pinned += 1;
+          }
+        }
+        if (i < total - 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 250));
+        }
+      }
+
+      const refreshed = await fetch(`/api/plans/${planId}`);
+      if (refreshed.ok) {
+        const payload = (await refreshed.json()) as PlanDetail;
+        if (payload.plan) setDetail(payload);
+      }
+
+      setSyncStatus(
+        pinned > 0
+          ? `Pinned ${pinned} of ${total} missing ${total === 1 ? "location" : "locations"}.`
+          : "No coordinates found automatically. Paste a Google Maps link in Edit Plan to pin manually.",
+      );
+    } catch (pinError) {
+      setError(
+        pinError instanceof Error
+          ? pinError.message
+          : "Unable to auto-pin locations right now.",
+      );
+    } finally {
+      setAutoPinning(false);
+      setAutoPinProgress("");
+    }
+  }
 
   async function syncWithChapter() {
     if (syncing || !detail?.plan.chapter_id) return;
@@ -172,6 +247,20 @@ export default function PlanViewClient({
             stops={detail.stops}
             initialDayId={initialDayId}
             hero={false}
+            mapHeaderAction={
+              online && (missingPinTargets.length > 0 || autoPinning) ? (
+                <button
+                  type="button"
+                  className="plan-autopin-btn"
+                  disabled={autoPinning}
+                  onClick={() => void autoPinMissingLocations()}
+                >
+                  {autoPinning
+                    ? autoPinProgress || "Pinning..."
+                    : `Auto-pin missing (${missingPinTargets.length})`}
+                </button>
+              ) : undefined
+            }
           />
         </>
       ) : (

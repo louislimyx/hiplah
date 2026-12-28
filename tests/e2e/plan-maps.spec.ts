@@ -8,10 +8,27 @@ test.describe("hiplah Plan interactive vector maps", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await gotoStable(page, "/demo/plan");
 
-    // Overview map mounts inside Overview panel with bright theme default
+    // Overview map mounts inside Overview panel BELOW the overview table with bright theme default
     const overviewMap = page.locator(".plan-map-card-overview");
     await expect(overviewMap).toBeVisible({ timeout: 15_000 });
     await expect(overviewMap).toHaveAttribute("data-map-theme", "bright");
+
+    const layoutOrder = await page.evaluate(() => {
+      const overviewTable = document.querySelector(".plan-logistics-table")?.getBoundingClientRect();
+      const overviewMapBox = document.querySelector(".plan-map-card-overview")?.getBoundingClientRect();
+      const daySchedule = document.querySelector(".plan-schedule")?.getBoundingClientRect();
+      const dayMapBox = document.querySelector(".plan-map-card-day")?.getBoundingClientRect();
+      return {
+        overviewBelowTable:
+          Boolean(overviewTable && overviewMapBox) &&
+          overviewMapBox!.top >= overviewTable!.bottom - 2,
+        dayBelowSchedule:
+          Boolean(daySchedule && dayMapBox) &&
+          dayMapBox!.top >= daySchedule!.bottom - 2,
+      };
+    });
+    expect(layoutOrder.overviewBelowTable).toBe(true);
+    expect(layoutOrder.dayBelowSchedule).toBe(true);
 
     // Collapsing Trip Overview unmounts the overview map cleanly
     const overviewToggle = page.locator(".plan-option-c-overview-toggle");

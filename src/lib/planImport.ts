@@ -88,8 +88,8 @@ ${EXAMPLE_STRUCTURE}
 
 Rules:
 - This can be a trip, celebration, family event, wedding, weekend, or any planned occasion.
-- Leave map_url and stay_map_url as empty strings. Do not invent or guess Google Maps URLs.
-- Include accurate decimal lat/lng (and stay_lat/stay_lng for hotels) when you know the location; otherwise leave them null.
+- Leave map_url and stay_map_url empty so hiplah builds verified Google Maps links automatically.
+- Always provide accurate decimal lat/lng (and stay_lat/stay_lng for hotels/stays). If you do not know the exact building coordinates, provide the town, park entrance, or neighborhood coordinates instead of null.
 - Give a clear searchable address for every stop so hiplah can generate a working Maps link.
 - Use 24-hour HH:MM times, YYYY-MM-DD dates, or null when dates are flexible.
 - Use plain hyphens, not em dashes.

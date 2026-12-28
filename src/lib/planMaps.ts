@@ -584,3 +584,144 @@ export function buildOverviewStayPoints(
 
   return { stays, routeSegments, directionsUrl };
 }
+
+export type MissingPinTarget =
+  | {
+      kind: "stay";
+      dayId: string;
+      label: string;
+      query: string;
+    }
+  | {
+      kind: "stop";
+      stopId: string;
+      dayId: string;
+      label: string;
+      query: string;
+    };
+
+/**
+ * Collects stays (with a stay name or night area) and stops that are missing
+ * coordinates so the Owner "Auto-pin missing" helper can geocode them on demand.
+ */
+export function collectMissingPinTargets(
+  country: string | null | undefined,
+  days: Array<
+    Pick<
+      PlanDay,
+      | "id"
+      | "day_number"
+      | "sort_order"
+      | "night_area"
+      | "stay_name"
+      | "stay_map_url"
+      | "stay_latitude"
+      | "stay_longitude"
+    >
+  >,
+  stops: Array<
+    Pick<
+      PlanStop,
+      | "id"
+      | "day_id"
+      | "title"
+      | "address"
+      | "map_url"
+      | "latitude"
+      | "longitude"
+      | "sort_order"
+    >
+  >,
+): MissingPinTarget[] {
+  const orderedDays = [...days].sort(
+    (a, b) => a.sort_order - b.sort_order || a.day_number - b.day_number,
+  );
+  const dayById = new Map(orderedDays.map((d) => [d.id, d]));
+  const targets: MissingPinTarget[] = [];
+
+  for (const day of orderedDays) {
+    const stayText = day.stay_name?.trim() || day.night_area?.trim() || "";
+    if (stayText && !resolveDayStayCoords(day)) {
+      const query = [day.stay_name?.trim(), day.night_area?.trim(), country?.trim()]
+        .filter((part): part is string => Boolean(part))
+        .join(", ");
+      if (query) {
+        targets.push({
+          kind: "stay",
+          dayId: day.id,
+          label: stayText,
+          query,
+        });
+      }
+    }
+  }
+
+  for (const day of orderedDays) {
+    const dayStops = stops
+      .filter((s) => s.day_id === day.id)
+      .sort((a, b) => a.sort_order - b.sort_order);
+    for (const stop of dayStops) {
+      if (resolveStopCoords(stop)) continue;
+      const parentDay = dayById.get(stop.day_id);
+      const query = [
+        stop.title.trim(),
+        stop.address?.trim(),
+        parentDay?.night_area?.trim(),
+        country?.trim(),
+      ]
+        .filter((part): part is string => Boolean(part))
+        .join(", ");
+      if (query) {
+        targets.push({
+          kind: "stop",
+          stopId: stop.id,
+          dayId: stop.day_id,
+          label: stop.title.trim(),
+          query,
+        });
+      }
+    }
+  }
+
+  return targets;
+}
+
+/**
+ * Zero-cost client-side geocoding via Photon (Komoot).
+ * Always invoked only on explicit user click, never on keystroke.
+ */
+export async function geocodePlaceWithPhoton(
+  query: string,
+  timeoutMs = 5000,
+): Promise<LatLng | null> {
+  const trimmed = query.trim();
+  if (!trimmed) return null;
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`,
+      { signal: controller.signal },
+    );
+    if (!res.ok) return null;
+    const payload = await res.json();
+    const coords = payload?.features?.[0]?.geometry?.coordinates;
+    if (
+      Array.isArray(coords) &&
+      coords.length >= 2 &&
+      typeof coords[0] === "number" &&
+      typeof coords[1] === "number" &&
+      isValidCoords(coords[1], coords[0])
+    ) {
+      return {
+        lat: roundCoord(coords[1]),
+        lng: roundCoord(coords[0]),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}

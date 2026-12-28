@@ -4,6 +4,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsPlaceUrl,
   buildOverviewStayPoints,
+  collectMissingPinTargets,
   extractCoordsFromMapsUrl,
   haversineKm,
   parseCoordPair,
@@ -284,5 +285,69 @@ describe("buildOverviewStayPoints", () => {
       10,
     );
     expect(seg).toHaveLength(11);
+  });
+});
+
+describe("collectMissingPinTargets", () => {
+  it("collects only stays and stops that lack coordinates", () => {
+    const targets = collectMissingPinTargets(
+      "Australia",
+      [
+        {
+          id: "d1",
+          day_number: 1,
+          sort_order: 0,
+          night_area: "Melbourne CBD",
+          stay_name: "Grand Hyatt Melbourne",
+          stay_map_url: null,
+          stay_latitude: -37.81475,
+          stay_longitude: 144.97028,
+        },
+        {
+          id: "d2",
+          day_number: 2,
+          sort_order: 1,
+          night_area: "Torquay",
+          stay_name: "RACV Torquay Resort",
+          stay_map_url: null,
+          stay_latitude: null,
+          stay_longitude: null,
+        },
+      ],
+      [
+        {
+          id: "s1",
+          day_id: "d1",
+          title: "Pinned Stop",
+          address: "Melbourne",
+          map_url: null,
+          latitude: -37.81,
+          longitude: 144.96,
+          sort_order: 0,
+        },
+        {
+          id: "s2",
+          day_id: "d2",
+          title: "Bells Beach Lookout",
+          address: "Bells Beach VIC",
+          map_url: null,
+          latitude: null,
+          longitude: null,
+          sort_order: 0,
+        },
+      ],
+    );
+
+    expect(targets).toHaveLength(2);
+    expect(targets[0]).toMatchObject({
+      kind: "stay",
+      dayId: "d2",
+      query: "RACV Torquay Resort, Torquay, Australia",
+    });
+    expect(targets[1]).toMatchObject({
+      kind: "stop",
+      stopId: "s2",
+      query: "Bells Beach Lookout, Bells Beach VIC, Torquay, Australia",
+    });
   });
 });

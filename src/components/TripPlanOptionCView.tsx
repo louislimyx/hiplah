@@ -41,6 +41,7 @@ export type TripPlanOptionCViewProps = {
   onViewDayPhotos?: (subchapterId: string) => void;
   backLink?: { href: string; label: string };
   heroActions?: React.ReactNode;
+  mapHeaderAction?: React.ReactNode;
   defaultOverviewCollapsed?: boolean;
   initialDayId?: string;
 };
@@ -55,6 +56,7 @@ export default function TripPlanOptionCView({
   onViewDayPhotos,
   backLink,
   heroActions,
+  mapHeaderAction,
   defaultOverviewCollapsed = false,
   initialDayId,
 }: TripPlanOptionCViewProps) {
@@ -272,24 +274,6 @@ export default function TripPlanOptionCView({
             id="plan-overview-panel"
             className="plan-option-c-overview-panel"
           >
-            <div className="plan-overview-map-wrap">
-              <PlanVectorMap
-                mode="overview"
-                pins={overviewPins}
-                routeSegments={overviewStays.routeSegments}
-                heading="Overnight Stays Map"
-                summary={
-                  overviewPins.length > 0
-                    ? `${overviewPins.length} pinned ${overviewPins.length === 1 ? "stay" : "stays"}`
-                    : undefined
-                }
-                directionsUrl={overviewStays.directionsUrl}
-                directionsLabel="Open Stay Route"
-                emptyMessage="Add coordinates or paste a Google Maps link on overnight stays to see the trip route."
-                ariaLabel="Trip overnight stays map"
-              />
-            </div>
-
             <div className="plan-logistics-table" role="table" aria-label="Trip overview">
               <div className="plan-logistics-table-head" role="row">
                 {["Day", "Date", "Area", "Hotel / Stay", "Transport", "Stops"].map(
@@ -342,6 +326,26 @@ export default function TripPlanOptionCView({
                 );
               })}
             </div>
+
+            <div className="plan-overview-map-wrap">
+              <PlanVectorMap
+                mode="overview"
+                pins={overviewPins}
+                routeSegments={overviewStays.routeSegments}
+                heading="Overnight Stays Map"
+                summary={
+                  overviewPins.length > 0
+                    ? `${overviewPins.length} pinned ${overviewPins.length === 1 ? "stay" : "stays"}`
+                    : undefined
+                }
+                directionsUrl={overviewStays.directionsUrl}
+                directionsLabel="Open Stay Route"
+                headerAction={mapHeaderAction}
+                emptyMessage="Add coordinates or paste a Google Maps link on overnight stays to see the trip route."
+                ariaLabel="Trip overnight stays map"
+              />
+            </div>
+
             {days.length >= 6 && (
               <div className="plan-option-c-overview-bottom-action">
                 <button
@@ -415,56 +419,6 @@ export default function TripPlanOptionCView({
               </div>
             </div>
 
-            <div className="plan-day-map-section" ref={dayMapRef}>
-              <button
-                type="button"
-                className="plan-day-map-toggle"
-                aria-expanded={!isDayMapCollapsed}
-                aria-controls={`plan-day-map-panel-${activeDay.id}`}
-                onClick={() => setIsDayMapCollapsed((current) => !current)}
-              >
-                <span>
-                  Day {activeDay.day_number} Map
-                  {dayPins.length > 0
-                    ? ` · ${dayPins.length} ${dayPins.length === 1 ? "pin" : "pins"}`
-                    : ""}
-                </span>
-                <span className="plan-day-map-toggle-action">
-                  {isDayMapCollapsed ? "Show map" : "Hide map"}
-                  <svg
-                    className={isDayMapCollapsed ? "" : "is-expanded"}
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                  >
-                    <path d="m4 6 4 4 4-4" />
-                  </svg>
-                </span>
-              </button>
-              {!isDayMapCollapsed && (
-                <div
-                  id={`plan-day-map-panel-${activeDay.id}`}
-                  className="plan-day-map-panel"
-                >
-                  <PlanVectorMap
-                    mode="day"
-                    pins={dayPins}
-                    heading={`Day ${activeDay.day_number} Route`}
-                    summary={
-                      activeStops.length > 0
-                        ? `${activeStops.length} ${activeStops.length === 1 ? "stop" : "stops"}`
-                        : undefined
-                    }
-                    directionsUrl={dayDirectionsUrl}
-                    directionsLabel="Navigate Day in Google Maps"
-                    focusedPinId={focusedPin?.id ?? null}
-                    focusSeq={focusedPin?.seq ?? 0}
-                    emptyMessage="Add coordinates or paste a Google Maps link on stops to plot this day on the map."
-                    ariaLabel={`Day ${activeDay.day_number} interactive route map`}
-                  />
-                </div>
-              )}
-            </div>
-
             <div className="plan-schedule" role="table" aria-label={`Day ${activeDay.day_number} schedule`}>
               <div className="plan-schedule-head" role="row">
                 <span role="columnheader">Time</span>
@@ -532,6 +486,57 @@ export default function TripPlanOptionCView({
                 );
               }) : (
                 <p className="plan-schedule-empty">No stops yet.</p>
+              )}
+            </div>
+
+            <div className="plan-day-map-section" ref={dayMapRef}>
+              <button
+                type="button"
+                className="plan-day-map-toggle"
+                aria-expanded={!isDayMapCollapsed}
+                aria-controls={`plan-day-map-panel-${activeDay.id}`}
+                onClick={() => setIsDayMapCollapsed((current) => !current)}
+              >
+                <span>
+                  Day {activeDay.day_number} Map
+                  {dayPins.length > 0
+                    ? ` · ${dayPins.length} ${dayPins.length === 1 ? "pin" : "pins"}`
+                    : ""}
+                </span>
+                <span className="plan-day-map-toggle-action">
+                  {isDayMapCollapsed ? "Show map" : "Hide map"}
+                  <svg
+                    className={isDayMapCollapsed ? "" : "is-expanded"}
+                    viewBox="0 0 16 16"
+                    aria-hidden="true"
+                  >
+                    <path d="m4 6 4 4 4-4" />
+                  </svg>
+                </span>
+              </button>
+              {!isDayMapCollapsed && (
+                <div
+                  id={`plan-day-map-panel-${activeDay.id}`}
+                  className="plan-day-map-panel"
+                >
+                  <PlanVectorMap
+                    mode="day"
+                    pins={dayPins}
+                    heading={`Day ${activeDay.day_number} Route`}
+                    summary={
+                      activeStops.length > 0
+                        ? `${activeStops.length} ${activeStops.length === 1 ? "stop" : "stops"}`
+                        : undefined
+                    }
+                    directionsUrl={dayDirectionsUrl}
+                    directionsLabel="Navigate Day in Google Maps"
+                    headerAction={mapHeaderAction}
+                    focusedPinId={focusedPin?.id ?? null}
+                    focusSeq={focusedPin?.seq ?? 0}
+                    emptyMessage="Add coordinates or paste a Google Maps link on stops to plot this day on the map."
+                    ariaLabel={`Day ${activeDay.day_number} interactive route map`}
+                  />
+                </div>
               )}
             </div>
           </article>
