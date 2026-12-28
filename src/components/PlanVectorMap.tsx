@@ -44,6 +44,8 @@ export type PlanVectorMapProps = {
   directionsLabel?: string;
   /** Optional extra action rendered in the map header (e.g. Owner "Auto-pin missing"). */
   headerAction?: ReactNode;
+  /** Optional inline feedback banner rendered right below the map header (e.g. Auto-pin summary). */
+  headerNotice?: ReactNode;
   /** When set, smoothly pans to and opens the popup for the matching pin. */
   focusedPinId?: string | null;
   focusSeq?: number;
@@ -268,6 +270,7 @@ export default function PlanVectorMap({
   directionsUrl,
   directionsLabel = "Open in Google Maps",
   headerAction,
+  headerNotice,
   focusedPinId,
   focusSeq,
   routeProfile = "driving",
@@ -611,21 +614,28 @@ export default function PlanVectorMap({
 
   if (validPins.length === 0) {
     return (
-      <div className="plan-map-empty" role="status">
-        <span>{emptyMessage}</span>
-        <div className="plan-map-header-actions">
-          {headerAction}
-          {directionsUrl && (
-            <a
-              href={directionsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="plan-map-directions-btn"
-            >
-              {directionsLabel} ↗
-            </a>
-          )}
+      <div className="plan-map-empty-wrap">
+        <div className="plan-map-empty" role="status">
+          <span>{emptyMessage}</span>
+          <div className="plan-map-header-actions">
+            {headerAction}
+            {directionsUrl && (
+              <a
+                href={directionsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="plan-map-directions-btn"
+              >
+                {directionsLabel} ↗
+              </a>
+            )}
+          </div>
         </div>
+        {headerNotice && (
+          <div className="plan-map-header-notice" role="status">
+            {headerNotice}
+          </div>
+        )}
       </div>
     );
   }
@@ -654,6 +664,12 @@ export default function PlanVectorMap({
           )}
         </div>
       </div>
+
+      {headerNotice && (
+        <div className="plan-map-header-notice" role="status">
+          {headerNotice}
+        </div>
+      )}
 
       <div className="plan-map-frame">
         <div

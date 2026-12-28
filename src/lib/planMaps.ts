@@ -587,22 +587,95 @@ export function buildOverviewStayPoints(
 
 export type MissingPinTarget =
   | {
+      id: string;
       kind: "stay";
       dayId: string;
       label: string;
-      query: string;
+      existingUrl: string | null;
+      queries: string[];
+      fingerprint: string;
     }
   | {
+      id: string;
       kind: "stop";
       stopId: string;
       dayId: string;
       label: string;
-      query: string;
+      existingUrl: string | null;
+      queries: string[];
+      fingerprint: string;
     };
 
+function dedupeQueries(candidates: Array<string | null | undefined>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of candidates) {
+    const cleaned = (raw ?? "")
+      .replace(/\s+/g, " ")
+      .replace(/\s*,\s*,+/g, ",")
+      .replace(/^,\s*|,\s*$/g, "")
+      .trim();
+    if (!cleaned || cleaned.length < 2) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(cleaned);
+  }
+  return result;
+}
+
+function joinParts(parts: Array<string | null | undefined>): string {
+  const cleaned: string[] = [];
+  for (const part of parts) {
+    const val = (part ?? "").trim();
+    if (!val) continue;
+    const lower = val.toLowerCase();
+    if (cleaned.some((existing) => existing.toLowerCase().includes(lower))) {
+      continue;
+    }
+    cleaned.push(val);
+  }
+  return cleaned.join(", ");
+}
+
 /**
- * Collects stays (with a stay name or night area) and stops that are missing
- * coordinates so the Owner "Auto-pin missing" helper can geocode them on demand.
+ * Builds clean progressive geocoding fallback queries for a stay or stop,
+ * avoiding overly long concatenated strings that return 0 hits on Photon.
+ */
+export function buildProgressiveGeocodeQueries(input: {
+  kind: "stay" | "stop";
+  title?: string | null;
+  address?: string | null;
+  nightArea?: string | null;
+  country?: string | null;
+}): string[] {
+  const title = input.title?.trim() || "";
+  const address = input.address?.trim() || "";
+  const nightArea = input.nightArea?.trim() || "";
+  const country = input.country?.trim() || "";
+
+  if (input.kind === "stay") {
+    return dedupeQueries([
+      title ? joinParts([title, nightArea, country]) : null,
+      title ? joinParts([title, country]) : null,
+      nightArea ? joinParts([nightArea, country]) : null,
+    ]);
+  }
+
+  // Stops: try exact address first, then cleaner title + area/country fallbacks
+  const primaryTitle = title.split(/\s*(?:->|&)\s*/)[0]?.trim() || title;
+  return dedupeQueries([
+    address ? joinParts([address, country]) : null,
+    address || null,
+    title ? joinParts([title, nightArea, country]) : null,
+    primaryTitle ? joinParts([primaryTitle, country]) : null,
+  ]);
+}
+
+/**
+ * Collects stays (with a searchable stay name or night area) and stops (with a
+ * title or address) that do not yet have persisted coordinates in the database.
+ * Blank departure-day stays are never counted.
  */
 export function collectMissingPinTargets(
   country: string | null | undefined,
@@ -640,20 +713,29 @@ export function collectMissingPinTargets(
   const targets: MissingPinTarget[] = [];
 
   for (const day of orderedDays) {
-    const stayText = day.stay_name?.trim() || day.night_area?.trim() || "";
-    if (stayText && !resolveDayStayCoords(day)) {
-      const query = [day.stay_name?.trim(), day.night_area?.trim(), country?.trim()]
-        .filter((part): part is string => Boolean(part))
-        .join(", ");
-      if (query) {
-        targets.push({
-          kind: "stay",
-          dayId: day.id,
-          label: stayText,
-          query,
-        });
-      }
-    }
+    if (isValidCoords(day.stay_latitude, day.stay_longitude)) continue;
+    const stayName = day.stay_name?.trim() || "";
+    const nightArea = day.night_area?.trim() || "";
+    const label = stayName || nightArea;
+    if (!label) continue;
+
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stay",
+      title: stayName || null,
+      nightArea: nightArea || null,
+      country,
+    });
+    if (queries.length === 0 && !day.stay_map_url?.trim()) continue;
+
+    targets.push({
+      id: `stay:${day.id}`,
+      kind: "stay",
+      dayId: day.id,
+      label,
+      existingUrl: day.stay_map_url?.trim() || null,
+      queries,
+      fingerprint: `${stayName}|${nightArea}|${day.stay_map_url?.trim() || ""}`,
+    });
   }
 
   for (const day of orderedDays) {
@@ -661,25 +743,32 @@ export function collectMissingPinTargets(
       .filter((s) => s.day_id === day.id)
       .sort((a, b) => a.sort_order - b.sort_order);
     for (const stop of dayStops) {
-      if (resolveStopCoords(stop)) continue;
+      if (isValidCoords(stop.latitude, stop.longitude)) continue;
+      const title = stop.title?.trim() || "";
+      const address = stop.address?.trim() || "";
+      const label = title || address;
+      if (!label) continue;
+
       const parentDay = dayById.get(stop.day_id);
-      const query = [
-        stop.title.trim(),
-        stop.address?.trim(),
-        parentDay?.night_area?.trim(),
-        country?.trim(),
-      ]
-        .filter((part): part is string => Boolean(part))
-        .join(", ");
-      if (query) {
-        targets.push({
-          kind: "stop",
-          stopId: stop.id,
-          dayId: stop.day_id,
-          label: stop.title.trim(),
-          query,
-        });
-      }
+      const queries = buildProgressiveGeocodeQueries({
+        kind: "stop",
+        title: title || null,
+        address: address || null,
+        nightArea: parentDay?.night_area ?? null,
+        country,
+      });
+      if (queries.length === 0 && !stop.map_url?.trim()) continue;
+
+      targets.push({
+        id: `stop:${stop.id}`,
+        kind: "stop",
+        stopId: stop.id,
+        dayId: stop.day_id,
+        label,
+        existingUrl: stop.map_url?.trim() || null,
+        queries,
+        fingerprint: `${title}|${address}|${stop.map_url?.trim() || ""}`,
+      });
     }
   }
 
@@ -703,7 +792,12 @@ export async function geocodePlaceWithPhoton(
       `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`,
       { signal: controller.signal },
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(`[planMaps] Photon HTTP ${res.status} for "${trimmed}"`);
+      }
+      return null;
+    }
     const payload = await res.json();
     const coords = payload?.features?.[0]?.geometry?.coordinates;
     if (
@@ -718,10 +812,38 @@ export async function geocodePlaceWithPhoton(
         lng: roundCoord(coords[0]),
       };
     }
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[planMaps] Photon returned 0 hits for "${trimmed}"`);
+    }
     return null;
-  } catch {
+  } catch (err) {
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[planMaps] Photon lookup failed for "${trimmed}":`, err);
+    }
     return null;
   } finally {
     globalThis.clearTimeout(timer);
   }
+}
+
+/**
+ * Resolves coordinates for a missing pin target:
+ * 1. Instant local extraction from existing map_url / stay_map_url ($0, 0 network)
+ * 2. Progressive Photon fallback queries with gentle rate spacing
+ */
+export async function resolveMissingPinCoords(
+  target: Pick<MissingPinTarget, "existingUrl" | "queries">,
+  delayMs = 220,
+): Promise<LatLng | null> {
+  const fromUrl = extractCoordsFromMapsUrl(target.existingUrl);
+  if (fromUrl) return fromUrl;
+
+  for (let i = 0; i < target.queries.length; i += 1) {
+    const coords = await geocodePlaceWithPhoton(target.queries[i]);
+    if (coords) return coords;
+    if (i < target.queries.length - 1 && delayMs > 0) {
+      await new Promise((resolve) => globalThis.setTimeout(resolve, delayMs));
+    }
+  }
+  return null;
 }

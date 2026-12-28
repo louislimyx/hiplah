@@ -23619,6 +23619,31 @@ a:focus-visible,
   cursor: wait;
 }
 
+.plan-autopin-btn.is-retry {
+  color: var(--paper-muted);
+  border-color: var(--line);
+}
+
+.plan-map-empty-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan-map-header-notice {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(214, 199, 169, 0.08);
+  color: var(--paper);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.plan-map-empty-wrap .plan-map-header-notice {
+  border: 1px solid var(--line);
+}
+
 .plan-map-directions-btn {
   display: inline-flex;
   align-items: center;

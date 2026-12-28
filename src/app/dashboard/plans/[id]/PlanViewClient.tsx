@@ -9,7 +9,8 @@ import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import {
   collectMissingPinTargets,
-  geocodePlaceWithPhoton,
+  resolveMissingPinCoords,
+  type MissingPinTarget,
 } from "@/lib/planMaps";
 import type { PlanDetail } from "@/lib/plan-types";
 import type { AccountQuotaUsage } from "@/lib/quotas";
@@ -37,6 +38,10 @@ export default function PlanViewClient({
   const [syncStatus, setSyncStatus] = useState("");
   const [autoPinning, setAutoPinning] = useState(false);
   const [autoPinProgress, setAutoPinProgress] = useState("");
+  const [autoPinNotice, setAutoPinNotice] = useState("");
+  const [unmatchedFingerprints, setUnmatchedFingerprints] = useState<
+    Record<string, string>
+  >({});
   const online = useOnlineStatus();
 
   useEffect(() => {
@@ -74,21 +79,39 @@ export default function PlanViewClient({
     [detail],
   );
 
-  async function autoPinMissingLocations() {
-    if (autoPinning || !detail || missingPinTargets.length === 0 || !online) {
+  const freshMissingTargets = useMemo(
+    () =>
+      missingPinTargets.filter(
+        (target) => unmatchedFingerprints[target.id] !== target.fingerprint,
+      ),
+    [missingPinTargets, unmatchedFingerprints],
+  );
+
+  const retryableTargets = useMemo(
+    () =>
+      missingPinTargets.filter(
+        (target) => unmatchedFingerprints[target.id] === target.fingerprint,
+      ),
+    [missingPinTargets, unmatchedFingerprints],
+  );
+
+  async function autoPinLocations(targetsToRun: MissingPinTarget[]) {
+    if (autoPinning || !detail || targetsToRun.length === 0 || !online) {
       return;
     }
     setAutoPinning(true);
     setError("");
-    setSyncStatus("");
-    const total = missingPinTargets.length;
+    setAutoPinNotice("");
+    const total = targetsToRun.length;
     let pinned = 0;
+    const failedLabels: string[] = [];
+    const nextUnmatched: Record<string, string> = { ...unmatchedFingerprints };
 
     try {
       for (let i = 0; i < total; i += 1) {
-        const target = missingPinTargets[i];
+        const target = targetsToRun[i];
         setAutoPinProgress(`Pinning ${i + 1} of ${total} locations...`);
-        const coords = await geocodePlaceWithPhoton(target.query);
+        const coords = await resolveMissingPinCoords(target, 220);
         if (coords) {
           const endpoint =
             target.kind === "stay"
@@ -105,12 +128,43 @@ export default function PlanViewClient({
           });
           if (res.ok) {
             pinned += 1;
+            delete nextUnmatched[target.id];
+            // Immediately update local React state so pins appear without waiting
+            setDetail((current) => {
+              if (!current) return current;
+              if (target.kind === "stay") {
+                return {
+                  ...current,
+                  days: current.days.map((d) =>
+                    d.id === target.dayId
+                      ? { ...d, stay_latitude: coords.lat, stay_longitude: coords.lng }
+                      : d,
+                  ),
+                };
+              }
+              return {
+                ...current,
+                stops: current.stops.map((s) =>
+                  s.id === target.stopId
+                    ? { ...s, latitude: coords.lat, longitude: coords.lng }
+                    : s,
+                ),
+              };
+            });
+          } else {
+            failedLabels.push(target.label);
+            nextUnmatched[target.id] = target.fingerprint;
           }
+        } else {
+          failedLabels.push(target.label);
+          nextUnmatched[target.id] = target.fingerprint;
         }
         if (i < total - 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 250));
+          await new Promise((resolve) => window.setTimeout(resolve, 220));
         }
       }
+
+      setUnmatchedFingerprints(nextUnmatched);
 
       const refreshed = await fetch(`/api/plans/${planId}`);
       if (refreshed.ok) {
@@ -118,11 +172,20 @@ export default function PlanViewClient({
         if (payload.plan) setDetail(payload);
       }
 
-      setSyncStatus(
-        pinned > 0
-          ? `Pinned ${pinned} of ${total} missing ${total === 1 ? "location" : "locations"}.`
-          : "No coordinates found automatically. Paste a Google Maps link in Edit Plan to pin manually.",
-      );
+      if (failedLabels.length === 0) {
+        setAutoPinNotice(
+          `Pinned ${pinned} ${pinned === 1 ? "location" : "locations"}.`,
+        );
+      } else {
+        const preview = failedLabels.slice(0, 3).join(", ");
+        const extra =
+          failedLabels.length > 3 ? ` (+${failedLabels.length - 3} more)` : "";
+        setAutoPinNotice(
+          pinned > 0
+            ? `Pinned ${pinned} of ${total} · ${failedLabels.length} could not be auto-found (paste a Google Maps link in Edit): ${preview}${extra}`
+            : `0 of ${total} could be auto-found (paste a Google Maps link in Edit): ${preview}${extra}`,
+        );
+      }
     } catch (pinError) {
       setError(
         pinError instanceof Error
@@ -248,19 +311,32 @@ export default function PlanViewClient({
             initialDayId={initialDayId}
             hero={false}
             mapHeaderAction={
-              online && (missingPinTargets.length > 0 || autoPinning) ? (
+              online && (freshMissingTargets.length > 0 || retryableTargets.length > 0 || autoPinning) ? (
                 <button
                   type="button"
-                  className="plan-autopin-btn"
+                  className={
+                    freshMissingTargets.length > 0 || autoPinning
+                      ? "plan-autopin-btn"
+                      : "plan-autopin-btn is-retry"
+                  }
                   disabled={autoPinning}
-                  onClick={() => void autoPinMissingLocations()}
+                  onClick={() =>
+                    void autoPinLocations(
+                      freshMissingTargets.length > 0
+                        ? freshMissingTargets
+                        : retryableTargets,
+                    )
+                  }
                 >
                   {autoPinning
                     ? autoPinProgress || "Pinning..."
-                    : `Auto-pin missing (${missingPinTargets.length})`}
+                    : freshMissingTargets.length > 0
+                      ? `Auto-pin missing (${freshMissingTargets.length})`
+                      : `Retry unmatched (${retryableTargets.length})`}
                 </button>
               ) : undefined
             }
+            mapHeaderNotice={autoPinNotice || undefined}
           />
         </>
       ) : (

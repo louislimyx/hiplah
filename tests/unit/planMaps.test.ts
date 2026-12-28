@@ -4,10 +4,12 @@ import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsPlaceUrl,
   buildOverviewStayPoints,
+  buildProgressiveGeocodeQueries,
   collectMissingPinTargets,
   extractCoordsFromMapsUrl,
   haversineKm,
   parseCoordPair,
+  resolveMissingPinCoords,
 } from "@/lib/planMaps";
 
 describe("extractCoordsFromMapsUrl", () => {
@@ -289,7 +291,7 @@ describe("buildOverviewStayPoints", () => {
 });
 
 describe("collectMissingPinTargets", () => {
-  it("collects only stays and stops that lack coordinates", () => {
+  it("ignores blank departure-day stays and already-pinned items", () => {
     const targets = collectMissingPinTargets(
       "Australia",
       [
@@ -309,6 +311,16 @@ describe("collectMissingPinTargets", () => {
           sort_order: 1,
           night_area: "Torquay",
           stay_name: "RACV Torquay Resort",
+          stay_map_url: null,
+          stay_latitude: null,
+          stay_longitude: null,
+        },
+        {
+          id: "d3",
+          day_number: 3,
+          sort_order: 2,
+          night_area: null,
+          stay_name: null,
           stay_map_url: null,
           stay_latitude: null,
           stay_longitude: null,
@@ -340,14 +352,44 @@ describe("collectMissingPinTargets", () => {
 
     expect(targets).toHaveLength(2);
     expect(targets[0]).toMatchObject({
+      id: "stay:d2",
       kind: "stay",
       dayId: "d2",
-      query: "RACV Torquay Resort, Torquay, Australia",
+      label: "RACV Torquay Resort",
     });
+    expect(targets[0].queries[0]).toBe("RACV Torquay Resort, Australia");
+    expect(targets[0].queries).toContain("Torquay, Australia");
+
     expect(targets[1]).toMatchObject({
+      id: "stop:s2",
       kind: "stop",
       stopId: "s2",
-      query: "Bells Beach Lookout, Bells Beach VIC, Torquay, Australia",
+      label: "Bells Beach Lookout",
     });
+    expect(targets[1].queries[0]).toBe("Bells Beach VIC, Australia");
+    expect(targets[1].queries).toContain("Bells Beach Lookout, Australia");
+  });
+});
+
+describe("buildProgressiveGeocodeQueries", () => {
+  it("builds clean progressive fallbacks for stops without over-concatenation", () => {
+    const queries = buildProgressiveGeocodeQueries({
+      kind: "stop",
+      title: "Royal Exhibition Building & Carlton Gardens",
+      address: "9 Nicholson St, Carlton VIC 3053",
+      nightArea: "Melbourne CBD",
+      country: "Australia",
+    });
+    expect(queries[0]).toBe("9 Nicholson St, Carlton VIC 3053, Australia");
+    expect(queries).toContain("9 Nicholson St, Carlton VIC 3053");
+    expect(queries).toContain("Royal Exhibition Building, Australia");
+  });
+
+  it("extracts coordinates locally from existingUrl without hitting Photon", async () => {
+    const coords = await resolveMissingPinCoords({
+      existingUrl: "https://maps.google.com/?q=-38.3304,144.3256",
+      queries: ["Should Not Be Needed"],
+    });
+    expect(coords).toEqual({ lat: -38.3304, lng: 144.3256 });
   });
 });

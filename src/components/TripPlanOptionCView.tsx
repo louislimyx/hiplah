@@ -42,6 +42,7 @@ export type TripPlanOptionCViewProps = {
   backLink?: { href: string; label: string };
   heroActions?: React.ReactNode;
   mapHeaderAction?: React.ReactNode;
+  mapHeaderNotice?: React.ReactNode;
   defaultOverviewCollapsed?: boolean;
   initialDayId?: string;
 };
@@ -57,6 +58,7 @@ export default function TripPlanOptionCView({
   backLink,
   heroActions,
   mapHeaderAction,
+  mapHeaderNotice,
   defaultOverviewCollapsed = false,
   initialDayId,
 }: TripPlanOptionCViewProps) {
@@ -341,6 +343,7 @@ export default function TripPlanOptionCView({
                 directionsUrl={overviewStays.directionsUrl}
                 directionsLabel="Open Stay Route"
                 headerAction={mapHeaderAction}
+                headerNotice={mapHeaderNotice}
                 emptyMessage="Add coordinates or paste a Google Maps link on overnight stays to see the trip route."
                 ariaLabel="Trip overnight stays map"
               />
@@ -531,6 +534,7 @@ export default function TripPlanOptionCView({
                     directionsUrl={dayDirectionsUrl}
                     directionsLabel="Navigate Day in Google Maps"
                     headerAction={mapHeaderAction}
+                    headerNotice={mapHeaderNotice}
                     focusedPinId={focusedPin?.id ?? null}
                     focusSeq={focusedPin?.seq ?? 0}
                     emptyMessage="Add coordinates or paste a Google Maps link on stops to plot this day on the map."
