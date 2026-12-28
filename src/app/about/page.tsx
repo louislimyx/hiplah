@@ -31,20 +31,20 @@ export default function AboutPage() {
         </div>
 
         <div className="terms-intro">
-          hiplah brings together ad-free, widescreen-first photo and video
+          hiplah brings together ad-free, full-resolution HD photo and video
           chapters, continuous Book Mode monographs, multi-day itineraries,
           private booking vaults, multi-currency expense tracking, and offline
           trip packs for trips, celebrations, and milestones. No app-store
-          clutter, no guest accounts, and no crushed chat-app compression.
+          clutter, no guest accounts, and no chat-app quality loss.
         </div>
 
         <div className="terms-list about-list">
           <section>
             <h2>Why we built it</h2>
             <p>
-              Most photos and video clips either end up buried in chat threads
-              that strip away quality or in cluttered cloud folders. Meanwhile,
-              the logistics behind those moments end up scattered across
+              Most photos and videos either end up buried in chat threads that
+              strip away quality or in cluttered cloud folders. Meanwhile, the
+              logistics behind those moments end up scattered across
               spreadsheets, group chats, PDF attachments, and currency apps that
               fail the moment you lose signal.
             </p>
@@ -52,8 +52,8 @@ export default function AboutPage() {
               hiplah brings the entire arc together into one calm, ad-free place
               without forcing sign-ups on friends and family.{" "}
               <strong>hiplah Chapters</strong> stays at the heart of the
-              experience: full-resolution photos and tap-to-play video clips
-              together in widescreen galleries, mobile Rotate-to-Cinema,
+              experience: full-resolution HD photos and tap-to-play videos side
+              by side in widescreen galleries, mobile Rotate-to-Cinema,
               continuous vertical Book Mode (crisp poster thumbnails with
               duration badges and zero noisy autoplay), optional HD or ZIP
               downloads, and zero-login guest reactions and margin notes.
@@ -116,9 +116,9 @@ export default function AboutPage() {
                 <dd>
                   Photos use three-tier processing for fast thumbnails, crisp
                   widescreen display views, and full HD originals available for
-                  single-item or bulk ZIP download. Larger videos offer smart
-                  on-device compression (1080p or 720p H.264 MP4) before upload
-                  to save storage, with the option to keep originals. Subchapter
+                  single-item or bulk ZIP download. Videos render with crisp
+                  poster thumbnails and stream cleanly on tap while preserving
+                  high-resolution playback and optional downloads. Subchapter
                   media is organized into matching ZIP folders, and chapter
                   owners control who sees download buttons.
                 </dd>
@@ -128,13 +128,12 @@ export default function AboutPage() {
                 <dd>
                   Photo thumbnails and widescreen display views have embedded
                   file metadata stripped during WebP processing, while original
-                  HD photos and uncompressed original videos retain their device
-                  metadata (compressed videos and converted HEIC / HEIF files
-                  are re-encoded on your device before upload). Videos follow
-                  the exact same Private, Link-only, or On Profile sharing and
-                  download permissions as photos. Vault bookings and PDFs live
-                  in private storage, default to Personal (owner-only), and are
-                  never exposed on public Chapter links.
+                  HD photos kept for download retain their original camera
+                  metadata (except HEIC / HEIF files converted before upload).
+                  Videos follow the exact same Private, Link-only, or On Profile
+                  sharing and download permissions as photos. Vault bookings and
+                  PDFs live in private storage, default to Personal
+                  (owner-only), and are never exposed on public Chapter links.
                 </dd>
               </div>
               <div>

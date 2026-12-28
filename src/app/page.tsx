@@ -35,9 +35,9 @@ async function HomeContent() {
             <span className="block">Keep the memories</span>
           </h1>
           <p>
-            Ad-free photo and video chapters for trips, celebrations, and
-            milestones. Plan the schedule, keep bookings and expenses ready
-            offline, and share memories with one link.
+            Ad-free, full-resolution HD photo and video chapters for trips,
+            celebrations, and milestones. Plan the schedule, keep bookings and
+            expenses ready offline, and share memories with one link.
           </p>
           <div className="landing-actions">
             <Link className="landing-primary" href="/login">
@@ -76,10 +76,9 @@ async function HomeContent() {
               <span>01</span>
               <h2>hiplah Chapters</h2>
               <p>
-                Pair HD photos and video clips in widescreen chapters and
-                vertical Book Mode monographs. On-device video compression saves
-                storage, with tap-to-play posters, optional downloads, and
-                zero-login guest notes.
+                Upload and present HD photos and videos together in widescreen
+                chapters and vertical Book Mode monographs. Crisp tap-to-play
+                posters, optional HD downloads, and zero-login guest notes.
               </p>
             </article>
             <article>
