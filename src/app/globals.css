@@ -23933,17 +23933,19 @@ a:focus-visible,
 
 .plan-coords-input-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
   min-width: 0;
 }
 
 .plan-coords-input-row input {
-  flex: 1 1 auto;
+  flex: 1 1 160px;
   min-width: 0;
 }
 
-.plan-find-pin-btn {
+.plan-find-pin-btn,
+.plan-clear-pin-btn {
   flex-shrink: 0;
   padding: 0 12px;
   min-height: 44px;
@@ -23954,6 +23956,17 @@ a:focus-visible,
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.plan-clear-pin-btn {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--paper-muted);
+}
+
+.plan-clear-pin-btn:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--paper);
 }
 
 .plan-find-pin-btn:hover:not(:disabled) {

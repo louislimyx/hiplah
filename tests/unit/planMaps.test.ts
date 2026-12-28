@@ -8,12 +8,15 @@ import {
   collectDayMissingStopTargets,
   collectMissingPinTargets,
   collectOverviewMissingStayTargets,
+  detectExplicitCountry,
   extractCoordsFromMapsUrl,
   haversineKm,
   isAllowedGoogleMapsResolveUrl,
   isGoogleMapsShortUrl,
+  isNonLocationPlaceholder,
   parseCoordPair,
   resolveMissingPinCoords,
+  selectBestGeocodeCandidate,
 } from "@/lib/planMaps";
 
 describe("extractCoordsFromMapsUrl", () => {
@@ -393,8 +396,139 @@ describe("buildProgressiveGeocodeQueries", () => {
     const coords = await resolveMissingPinCoords({
       existingUrl: "https://maps.google.com/?q=-38.3304,144.3256",
       queries: ["Should Not Be Needed"],
+      expectedCountry: "Australia",
+      isBroadStay: false,
     });
     expect(coords).toEqual({ lat: -38.3304, lng: 144.3256 });
+  });
+});
+
+describe("country-bias protection and candidate validation", () => {
+  it("does not append Australia to Bali airport transit or Ngurah Rai International Airport, Bali", () => {
+    const transitQueries = buildProgressiveGeocodeQueries({
+      kind: "stay",
+      title: "Bali airport transit",
+      nightArea: "Bali",
+      country: "Australia",
+    });
+    expect(transitQueries.length).toBeGreaterThan(0);
+    expect(transitQueries.every((q) => !/australia/i.test(q))).toBe(true);
+    expect(transitQueries.some((q) => /indonesia/i.test(q))).toBe(true);
+
+    const airportQueries = buildProgressiveGeocodeQueries({
+      kind: "stop",
+      title: "Ngurah Rai International Airport, Bali",
+      address: "Ngurah Rai International Airport, Bali",
+      country: "Australia",
+    });
+    expect(airportQueries.every((q) => !/australia/i.test(q))).toBe(true);
+    expect(detectExplicitCountry("Ngurah Rai International Airport, Bali")).toBe(
+      "Indonesia",
+    );
+  });
+
+  it("rejects Australian matches when expected country is Indonesia or Singapore", () => {
+    const rejectedAus = selectBestGeocodeCandidate(
+      [
+        {
+          lat: -33.8688,
+          lng: 151.2093,
+          name: "Bali Street",
+          country: "Australia",
+          osmKey: "highway",
+          osmValue: "residential",
+          type: "street",
+        },
+      ],
+      { expectedCountry: "Indonesia", isBroadStay: true },
+    );
+    expect(rejectedAus).toBeNull();
+
+    const singaporePick = selectBestGeocodeCandidate(
+      [
+        {
+          lat: -33.75,
+          lng: 150.99,
+          name: "Singapore Road",
+          country: "Australia",
+          osmKey: "highway",
+          osmValue: "residential",
+          type: "street",
+        },
+        {
+          lat: 1.3521,
+          lng: 103.8198,
+          name: "Singapore",
+          country: "Singapore",
+          osmKey: "place",
+          osmValue: "country",
+          type: "country",
+        },
+      ],
+      { expectedCountry: "Singapore", isBroadStay: true },
+    );
+    expect(singaporePick).toEqual({ lat: 1.3521, lng: 103.8198 });
+  });
+
+  it("still biases local ambiguous places like Esperance or Torquay to plan.country", () => {
+    const esperance = buildProgressiveGeocodeQueries({
+      kind: "stay",
+      title: "Esperance",
+      nightArea: "Esperance",
+      country: "Australia",
+    });
+    expect(esperance[0]).toBe("Esperance, Australia");
+
+    const torquay = buildProgressiveGeocodeQueries({
+      kind: "stop",
+      title: "Torquay",
+      address: "Torquay",
+      country: "Australia",
+    });
+    expect(torquay[0]).toBe("Torquay, Australia");
+  });
+
+  it("skips generic non-location stay placeholders like Home, In transit, or Campervan", () => {
+    expect(isNonLocationPlaceholder("Home")).toBe(true);
+    expect(isNonLocationPlaceholder("In transit")).toBe(true);
+    expect(isNonLocationPlaceholder("Overnight flight")).toBe(true);
+    expect(isNonLocationPlaceholder("Campervan")).toBe(true);
+    expect(isNonLocationPlaceholder("Singapore")).toBe(false);
+    expect(isNonLocationPlaceholder("Bali airport transit")).toBe(false);
+
+    const targets = collectOverviewMissingStayTargets("Australia", [
+      {
+        id: "d-home",
+        day_number: 1,
+        sort_order: 0,
+        night_area: "Home",
+        stay_name: "Home",
+        stay_map_url: null,
+        stay_latitude: null,
+        stay_longitude: null,
+      },
+      {
+        id: "d-van",
+        day_number: 2,
+        sort_order: 1,
+        night_area: null,
+        stay_name: "Campervan",
+        stay_map_url: null,
+        stay_latitude: null,
+        stay_longitude: null,
+      },
+      {
+        id: "d-esp",
+        day_number: 3,
+        sort_order: 2,
+        night_area: "Esperance",
+        stay_name: "Esperance Bay Holiday Park",
+        stay_map_url: null,
+        stay_latitude: null,
+        stay_longitude: null,
+      },
+    ]);
+    expect(targets.map((t) => t.id)).toEqual(["stay:d-esp"]);
   });
 });
 

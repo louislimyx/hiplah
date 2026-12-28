@@ -1,4 +1,5 @@
 import type { PlanDay, PlanStop } from "@/lib/plan-types";
+import { COUNTRIES } from "@/lib/taxonomy";
 
 export type LatLng = {
   lat: number;
@@ -648,6 +649,8 @@ export type MissingPinTarget =
       label: string;
       existingUrl: string | null;
       queries: string[];
+      expectedCountry: string | null;
+      isBroadStay: boolean;
       fingerprint: string;
     }
   | {
@@ -658,8 +661,257 @@ export type MissingPinTarget =
       label: string;
       existingUrl: string | null;
       queries: string[];
+      expectedCountry: string | null;
+      isBroadStay: boolean;
       fingerprint: string;
     };
+
+export type GeocodeCandidate = {
+  lat: number;
+  lng: number;
+  name?: string | null;
+  country?: string | null;
+  osmKey?: string | null;
+  osmValue?: string | null;
+  type?: string | null;
+};
+
+export type GeocodeValidationContext = {
+  expectedCountry?: string | null;
+  isBroadStay?: boolean;
+};
+
+const INTERNATIONAL_HUB_COUNTRY_MAP: Record<string, string> = {
+  singapore: "Singapore",
+  changi: "Singapore",
+  bali: "Indonesia",
+  denpasar: "Indonesia",
+  "ngurah rai": "Indonesia",
+  ubud: "Indonesia",
+  seminyak: "Indonesia",
+  canggu: "Indonesia",
+  jakarta: "Indonesia",
+  "kuala lumpur": "Malaysia",
+  klia: "Malaysia",
+  penang: "Malaysia",
+  johor: "Malaysia",
+  tokyo: "Japan",
+  osaka: "Japan",
+  kyoto: "Japan",
+  narita: "Japan",
+  haneda: "Japan",
+  sapporo: "Japan",
+  fukuoka: "Japan",
+  bangkok: "Thailand",
+  phuket: "Thailand",
+  "chiang mai": "Thailand",
+  hanoi: "Vietnam",
+  "ho chi minh": "Vietnam",
+  saigon: "Vietnam",
+  "da nang": "Vietnam",
+  seoul: "South Korea",
+  incheon: "South Korea",
+  busan: "South Korea",
+  "hong kong": "Hong Kong",
+  taipei: "Taiwan",
+  taoyuan: "Taiwan",
+  london: "United Kingdom",
+  heathrow: "United Kingdom",
+  gatwick: "United Kingdom",
+  paris: "France",
+  rome: "Italy",
+  milan: "Italy",
+  zurich: "Switzerland",
+  amsterdam: "Netherlands",
+  frankfurt: "Germany",
+  dubai: "United Arab Emirates",
+  "abu dhabi": "United Arab Emirates",
+  doha: "Qatar",
+  auckland: "New Zealand",
+  queenstown: "New Zealand",
+  christchurch: "New Zealand",
+  manila: "Philippines",
+  cebu: "Philippines",
+  shanghai: "China",
+  beijing: "China",
+  guangzhou: "China",
+  "new york": "United States",
+  "los angeles": "United States",
+  "san francisco": "United States",
+};
+
+const COUNTRY_NAME_ALIASES: Record<string, string> = {
+  uk: "united kingdom",
+  "great britain": "united kingdom",
+  england: "united kingdom",
+  scotland: "united kingdom",
+  usa: "united states",
+  "united states of america": "united states",
+  "republic of singapore": "singapore",
+  "republic of indonesia": "indonesia",
+  "republic of korea": "south korea",
+  "korea, south": "south korea",
+  uae: "united arab emirates",
+  nz: "new zealand",
+  "hong kong sar": "hong kong",
+};
+
+const NON_LOCATION_PLACEHOLDER_PATTERNS = [
+  /^(home|at home|back home)$/i,
+  /^(in transit|transit|flight|overnight flight|onboard|airplane|plane|flying)$/i,
+  /^(campervan|motorhome|rv|van|caravan|car|rental car)$/i,
+  /^(tbd|tba|none|n\/a|na|nil|free day|rest day|travel day|departure|arrival)$/i,
+];
+
+const AIRPORT_KEYWORD_PATTERN =
+  /\b(airport|aerodrome|terminal|changi|ngurah rai|narita|haneda|heathrow|gatwick|klia|incheon)\b/i;
+
+function normalizeCountryName(raw: string | null | undefined): string {
+  const cleaned = (raw ?? "").trim().toLowerCase();
+  if (!cleaned) return "";
+  return COUNTRY_NAME_ALIASES[cleaned] ?? cleaned;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Detects an explicit country name or well-known international hub/region
+ * mentioned inside a place title/address/area string.
+ */
+export function detectExplicitCountry(
+  text: string | null | undefined,
+): string | null {
+  const input = (text ?? "").trim();
+  if (!input) return null;
+
+  for (const country of COUNTRIES) {
+    const pattern = new RegExp(`\\b${escapeRegExp(country.name)}\\b`, "i");
+    if (pattern.test(input)) return country.name;
+  }
+
+  for (const [hub, countryName] of Object.entries(
+    INTERNATIONAL_HUB_COUNTRY_MAP,
+  )) {
+    const pattern = new RegExp(`\\b${escapeRegExp(hub)}\\b`, "i");
+    if (pattern.test(input)) return countryName;
+  }
+
+  return null;
+}
+
+/**
+ * Returns true if the text is a generic non-place placeholder (e.g. "Home",
+ * "In transit", "Overnight flight", "Campervan") with no real geographic location.
+ */
+export function isNonLocationPlaceholder(
+  text: string | null | undefined,
+): boolean {
+  const cleaned = (text ?? "").trim();
+  if (!cleaned) return true;
+  if (detectExplicitCountry(cleaned)) return false;
+  if (AIRPORT_KEYWORD_PATTERN.test(cleaned)) return false;
+  return NON_LOCATION_PLACEHOLDER_PATTERNS.some((pattern) =>
+    pattern.test(cleaned),
+  );
+}
+
+/**
+ * Validates and picks the highest-scoring geocoder candidate from a list
+ * (e.g., limit=5 from Photon or Nominatim) instead of blindly accepting index 0.
+ */
+export function selectBestGeocodeCandidate(
+  candidates: GeocodeCandidate[],
+  context: GeocodeValidationContext = {},
+): LatLng | null {
+  const expectedNorm = normalizeCountryName(context.expectedCountry);
+  let best: { coords: LatLng; score: number } | null = null;
+
+  for (const cand of candidates) {
+    if (!isValidCoords(cand.lat, cand.lng)) continue;
+
+    const candCountryNorm = normalizeCountryName(cand.country);
+    // Strict country conflict rejection when expectedCountry is known
+    if (expectedNorm && candCountryNorm && candCountryNorm !== expectedNorm) {
+      continue;
+    }
+
+    const osmKey = (cand.osmKey ?? "").toLowerCase();
+    const osmValue = (cand.osmValue ?? "").toLowerCase();
+    const type = (cand.type ?? "").toLowerCase();
+
+    const isStreetOrHouse =
+      osmKey === "highway" ||
+      type === "street" ||
+      type === "house" ||
+      osmValue === "residential" ||
+      osmValue === "unclassified" ||
+      osmValue === "service" ||
+      osmValue === "track" ||
+      osmValue === "path";
+
+    // Reject random street/house hits when geocoding a broad overnight area/city/country
+    if (context.isBroadStay && isStreetOrHouse) {
+      continue;
+    }
+
+    let score = 0;
+    if (expectedNorm && candCountryNorm === expectedNorm) {
+      score += 50;
+    }
+
+    if (context.isBroadStay) {
+      if (
+        osmKey === "place" ||
+        osmKey === "boundary" ||
+        type === "country" ||
+        type === "state" ||
+        type === "city" ||
+        type === "town" ||
+        type === "village" ||
+        type === "district" ||
+        type === "locality"
+      ) {
+        score += 35;
+      } else if (
+        osmKey === "aeroway" ||
+        osmKey === "tourism" ||
+        osmValue === "aerodrome" ||
+        osmValue === "hotel" ||
+        osmValue === "resort" ||
+        osmValue === "camp_site" ||
+        osmValue === "caravan_site"
+      ) {
+        score += 30;
+      }
+    } else {
+      if (
+        osmKey === "aeroway" ||
+        osmKey === "tourism" ||
+        osmKey === "amenity" ||
+        osmKey === "leisure" ||
+        osmKey === "natural" ||
+        osmKey === "historic"
+      ) {
+        score += 20;
+      } else if (osmKey === "place" || osmKey === "building") {
+        score += 15;
+      } else if (isStreetOrHouse) {
+        score += 5;
+      }
+    }
+
+    if (!best || score > best.score) {
+      best = {
+        coords: { lat: roundCoord(cand.lat), lng: roundCoord(cand.lng) },
+        score,
+      };
+    }
+  }
+
+  return best?.coords ?? null;
+}
 
 function dedupeQueries(candidates: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
@@ -693,9 +945,17 @@ function joinParts(parts: Array<string | null | undefined>): string {
   return cleaned.join(", ");
 }
 
+function stripTransitFluff(raw: string): string {
+  return raw
+    .replace(/\b(transit|layover|stopover|overnight)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Builds clean progressive geocoding fallback queries for a stay or stop,
- * avoiding overly long concatenated strings that return 0 hits on Photon.
+ * avoiding country-bias poisoning on international/transit days and skipping
+ * generic non-location placeholders like "Home" or "In transit".
  */
 export function buildProgressiveGeocodeQueries(input: {
   kind: "stay" | "stop";
@@ -707,29 +967,83 @@ export function buildProgressiveGeocodeQueries(input: {
   const title = input.title?.trim() || "";
   const address = input.address?.trim() || "";
   const nightArea = input.nightArea?.trim() || "";
-  const country = input.country?.trim() || "";
+  const planCountry = input.country?.trim() || "";
+
+  const combined = [title, address, nightArea].filter(Boolean).join(", ");
+  if (!combined || isNonLocationPlaceholder(combined)) {
+    return [];
+  }
+
+  const explicitCountry = detectExplicitCountry(combined);
+  const effectiveCountry = explicitCountry ?? planCountry;
+  const isForeignToPlan = Boolean(
+    explicitCountry &&
+      planCountry &&
+      normalizeCountryName(explicitCountry) !==
+        normalizeCountryName(planCountry),
+  );
+  const hasAirport = AIRPORT_KEYWORD_PATTERN.test(combined);
 
   if (input.kind === "stay") {
+    const cleanTitle = title && !isNonLocationPlaceholder(title) ? title : "";
+    const cleanArea =
+      nightArea && !isNonLocationPlaceholder(nightArea) ? nightArea : "";
+    const strippedTitle = cleanTitle ? stripTransitFluff(cleanTitle) : "";
+    const strippedArea = cleanArea ? stripTransitFluff(cleanArea) : "";
+
+    if (isForeignToPlan) {
+      return dedupeQueries([
+        cleanTitle ? joinParts([cleanTitle, cleanArea, explicitCountry]) : null,
+        strippedTitle ? joinParts([strippedTitle, explicitCountry]) : null,
+        cleanArea ? joinParts([cleanArea, explicitCountry]) : null,
+        strippedArea ? joinParts([strippedArea, explicitCountry]) : null,
+      ]);
+    }
+
     return dedupeQueries([
-      title ? joinParts([title, nightArea, country]) : null,
-      title ? joinParts([title, country]) : null,
-      nightArea ? joinParts([nightArea, country]) : null,
+      hasAirport && cleanTitle ? joinParts([cleanTitle, cleanArea]) : null,
+      cleanTitle ? joinParts([cleanTitle, cleanArea, effectiveCountry]) : null,
+      cleanTitle ? joinParts([cleanTitle, effectiveCountry]) : null,
+      strippedTitle && strippedTitle !== cleanTitle
+        ? joinParts([strippedTitle, effectiveCountry])
+        : null,
+      cleanArea ? joinParts([cleanArea, effectiveCountry]) : null,
     ]);
   }
 
-  // Stops: try exact address first, then cleaner title + area/country fallbacks
+  // Stops: try exact address first, then cleaner title fallbacks without country poisoning
   const primaryTitle = title.split(/\s*(?:->|&)\s*/)[0]?.trim() || title;
+  const strippedPrimary = stripTransitFluff(primaryTitle);
+
+  if (isForeignToPlan) {
+    return dedupeQueries([
+      address ? joinParts([address, explicitCountry]) : null,
+      address || null,
+      title ? joinParts([title, explicitCountry]) : null,
+      strippedPrimary ? joinParts([strippedPrimary, explicitCountry]) : null,
+    ]);
+  }
+
+  const areaForStop =
+    nightArea && !isNonLocationPlaceholder(nightArea) ? nightArea : "";
+
   return dedupeQueries([
-    address ? joinParts([address, country]) : null,
+    hasAirport && address ? address : null,
+    address ? joinParts([address, effectiveCountry]) : null,
     address || null,
-    title ? joinParts([title, nightArea, country]) : null,
-    primaryTitle ? joinParts([primaryTitle, country]) : null,
+    hasAirport && title ? title : null,
+    title ? joinParts([title, areaForStop, effectiveCountry]) : null,
+    primaryTitle ? joinParts([primaryTitle, effectiveCountry]) : null,
+    strippedPrimary && strippedPrimary !== primaryTitle
+      ? joinParts([strippedPrimary, effectiveCountry])
+      : null,
   ]);
 }
 
 /**
  * Collects ONLY unpinned overnight stays (with a searchable stay name or night area)
- * for the Overview Map. Blank departure-day stays are never counted.
+ * for the Overview Map. Blank departure-day stays and non-location placeholders
+ * (e.g., "Home", "In transit", "Campervan") are never counted.
  */
 export function collectOverviewMissingStayTargets(
   country: string | null | undefined,
@@ -767,6 +1081,10 @@ export function collectOverviewMissingStayTargets(
     });
     if (queries.length === 0 && !day.stay_map_url?.trim()) continue;
 
+    const combined = [stayName, nightArea].filter(Boolean).join(", ");
+    const explicitCountry = detectExplicitCountry(combined);
+    const hasStreetNumber = /\b\d+[a-z]?\s+[a-z]/i.test(combined);
+
     targets.push({
       id: `stay:${day.id}`,
       kind: "stay",
@@ -774,6 +1092,8 @@ export function collectOverviewMissingStayTargets(
       label,
       existingUrl: day.stay_map_url?.trim() || null,
       queries,
+      expectedCountry: explicitCountry ?? country?.trim() ?? null,
+      isBroadStay: !hasStreetNumber,
       fingerprint: `${stayName}|${nightArea}|${day.stay_map_url?.trim() || ""}`,
     });
   }
@@ -824,6 +1144,9 @@ export function collectDayMissingStopTargets(
     });
     if (queries.length === 0 && !stop.map_url?.trim()) continue;
 
+    const combined = [title, address, day.night_area].filter(Boolean).join(", ");
+    const explicitCountry = detectExplicitCountry(combined);
+
     targets.push({
       id: `stop:${stop.id}`,
       kind: "stop",
@@ -832,6 +1155,8 @@ export function collectDayMissingStopTargets(
       label,
       existingUrl: stop.map_url?.trim() || null,
       queries,
+      expectedCountry: explicitCountry ?? country?.trim() ?? null,
+      isBroadStay: false,
       fingerprint: `${title}|${address}|${stop.map_url?.trim() || ""}`,
     });
   }
@@ -911,10 +1236,12 @@ export async function resolveShortMapLinkViaApi(
 
 /**
  * Geocodes progressive fallback queries via our authenticated server proxy
- * (Photon first, polite Nominatim fallback on the server).
+ * (Photon first, polite Nominatim fallback on the server) with country & type
+ * candidate validation.
  */
 export async function geocodeQueriesViaApi(
   queries: string[],
+  options: GeocodeValidationContext = {},
 ): Promise<LatLng | null> {
   const cleaned = queries.map((q) => q.trim()).filter(Boolean).slice(0, 4);
   if (cleaned.length === 0) return null;
@@ -922,7 +1249,11 @@ export async function geocodeQueriesViaApi(
     const res = await fetch("/api/plans/geocode", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ queries: cleaned }),
+      body: JSON.stringify({
+        queries: cleaned,
+        expectedCountry: options.expectedCountry ?? null,
+        isBroadStay: Boolean(options.isBroadStay),
+      }),
     });
     if (!res.ok) {
       if (process.env.NODE_ENV !== "production") {
@@ -953,7 +1284,10 @@ export async function geocodeQueriesViaApi(
  * 3. Authenticated server-side geocode proxy (Photon -> Nominatim fallback)
  */
 export async function resolveMissingPinCoords(
-  target: Pick<MissingPinTarget, "existingUrl" | "queries">,
+  target: Pick<
+    MissingPinTarget,
+    "existingUrl" | "queries" | "expectedCountry" | "isBroadStay"
+  >,
 ): Promise<LatLng | null> {
   const fromUrl = extractCoordsFromMapsUrl(target.existingUrl);
   if (fromUrl) return fromUrl;
@@ -963,5 +1297,8 @@ export async function resolveMissingPinCoords(
     if (resolved) return resolved;
   }
 
-  return geocodeQueriesViaApi(target.queries);
+  return geocodeQueriesViaApi(target.queries, {
+    expectedCountry: target.expectedCountry,
+    isBroadStay: target.isBroadStay,
+  });
 }

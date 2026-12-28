@@ -20,6 +20,7 @@ import { formatDateRange } from "@/lib/dates";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import {
   buildProgressiveGeocodeQueries,
+  detectExplicitCountry,
   extractCoordsFromMapsUrl,
   formatCoord,
   geocodeQueriesViaApi,
@@ -564,7 +565,14 @@ export default function TripPlanWorkspace({
     }
     setFindingStayPin(true);
     setStayPinStatus("");
-    const result = await geocodeQueriesViaApi(queries);
+    const combinedStay = [dayDraft.stay_name, dayDraft.night_area]
+      .filter(Boolean)
+      .join(", ");
+    const result = await geocodeQueriesViaApi(queries, {
+      expectedCountry:
+        detectExplicitCountry(combinedStay) ?? (metaDraft.country || null),
+      isBroadStay: !/\b\d+[a-z]?\s+[a-z]/i.test(combinedStay),
+    });
     setFindingStayPin(false);
     if (result) {
       const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
@@ -594,7 +602,14 @@ export default function TripPlanWorkspace({
     }
     setFindingStopPin(true);
     setStopPinStatus("");
-    const result = await geocodeQueriesViaApi(queries);
+    const combinedStop = [stopDraft.title, stopDraft.address, dayDraft.night_area]
+      .filter(Boolean)
+      .join(", ");
+    const result = await geocodeQueriesViaApi(queries, {
+      expectedCountry:
+        detectExplicitCountry(combinedStop) ?? (metaDraft.country || null),
+      isBroadStay: false,
+    });
     setFindingStopPin(false);
     if (result) {
       const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
@@ -1115,6 +1130,26 @@ export default function TripPlanWorkspace({
                               >
                                 {findingStayPin ? "Finding..." : "Find pin"}
                               </button>
+                              {(dayDraft.stay_latitude !== null ||
+                                dayDraft.stay_longitude !== null ||
+                                dayDraft.stay_coords_text.trim() !== "") && (
+                                <button
+                                  type="button"
+                                  className="plan-clear-pin-btn"
+                                  disabled={findingStayPin}
+                                  onClick={() => {
+                                    setDayDraft((current) => ({
+                                      ...current,
+                                      stay_latitude: null,
+                                      stay_longitude: null,
+                                      stay_coords_text: "",
+                                    }));
+                                    setStayPinStatus("Pin cleared. Save to apply.");
+                                  }}
+                                >
+                                  Clear pin
+                                </button>
+                              )}
                             </div>
                             {stayPinStatus && (
                               <small className="plan-coords-hint">{stayPinStatus}</small>
@@ -1816,6 +1851,26 @@ export default function TripPlanWorkspace({
                   >
                     {findingStopPin ? "Finding..." : "Find pin"}
                   </button>
+                  {(stopDraft.latitude !== null ||
+                    stopDraft.longitude !== null ||
+                    stopDraft.coords_text.trim() !== "") && (
+                    <button
+                      type="button"
+                      className="plan-clear-pin-btn"
+                      disabled={findingStopPin}
+                      onClick={() => {
+                        setStopDraft((draft) => ({
+                          ...draft,
+                          latitude: null,
+                          longitude: null,
+                          coords_text: "",
+                        }));
+                        setStopPinStatus("Pin cleared.");
+                      }}
+                    >
+                      Clear pin
+                    </button>
+                  )}
                 </div>
                 {stopPinStatus && (
                   <small className="plan-coords-hint">{stopPinStatus}</small>
