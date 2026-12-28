@@ -99,7 +99,7 @@ The authenticated workspace switches cleanly between pillars via the minimal `Wo
 
 #### Chapter Builder & Resilient Upload Pipeline (`/dashboard/chapters/[id]`)
 - **Hierarchy:** Top-level chapters with up to 30 ordered subchapters (organized by day, city, or event segment), each with drag/reorder support and independent titles/dates.
-- **Format Support & In-Browser Conversion:** Accepts JPEG, PNG, WebP, and iPhone HEIC/HEIF up to 25 MB per file. HEIC/HEIF files convert automatically in the browser (`heic-to` at 0.92 JPEG quality) before direct-to-R2 upload.
+- **Format Support & In-Browser Conversion:** Accepts photos in JPEG, PNG, WebP, and iPhone HEIC/HEIF up to 25 MB per file (HEIC/HEIF converts automatically in-browser via `heic-to` at 0.92 JPEG quality) and videos in MP4, MOV, and WebM up to 150 MB per clip via direct-to-R2 presigned uploads (`POST /api/uploads/video/presign` and `POST /api/uploads/video/finalize` with R2 `HeadObject` verification). Videos larger than 10 MB or 1080p offer optional client-side compression via lazy-loaded `mediabunny` (`VideoUploadModal`), with automatic original upload for small/already-compact clips and crisp poster extraction.
 - **Chronological Ordering:** Batch uploads sort by EXIF `taken_at` -> `lastModified` -> filename; builders also include a manual `Sort by time taken` action and explicit `Save Changes` flow.
 - **Visual Duplicate Detection (`DuplicateUploadModal`):** Before uploading, the browser computes a SHA-256 `file_hash` (with `original_filename` fallback) and compares against both existing chapter photos and earlier files in the same batch. Unique files upload immediately without blocking, while duplicates pause for review with side-by-side 1:1 previews (`Existing` vs. `New file`), a tap-to-enlarge comparison lightbox with Existing/New toggle, one-click `Upload as copy` (auto-renaming before the extension, e.g., `photo (2).jpg`) or `Skip`, and bulk `Skip all duplicates` / `Upload all as copies` controls when 2+ duplicates remain.
 - **Failed Upload Retry Queue (`FailedUploadsPanel`):** Retains failed `File` objects in memory scoped to the target chapter/subchapter with thumbnails and plain-English errors, requesting fresh presigned R2 URLs on per-item `Retry` or `Retry All`.
@@ -217,17 +217,18 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
 | **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`), self-hosted `pdfjs-dist` worker (`public/pdf.worker.min.mjs`), and IndexedDB (`hiplah_offline_v1`) centralized Offline Packs (`/offline`) across Vault, Plan, and Finance |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `022`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `028`)
 
 ```
 auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
              │                           preferred_currency, quick_converter_currency)
              ├── 1:N ── public.chapters (parent_chapter_id self-FK, visibility, allow_downloads, share_token,
              │                           country, region, city, category, event_date, end_date, view_count)
-             │               └── 1:N ── public.photos (original_key, display_key, thumb_key, is_cover [unique partial idx],
-             │                                         file_size_bytes, file_hash [indexed], original_filename,
-             │                                         aspect_ratio, orientation, caption, camera, lens, aperture,
-             │                                         shutter_speed, iso, gps_latitude, gps_longitude, taken_at)
+             │               └── 1:N ── public.photos (original_key, display_key, thumb_key, media_type ['photo'|'video'],
+             │                                         video_key, video_mime_type, video_duration_seconds, video_size_bytes,
+             │                                         is_cover [unique partial idx], file_size_bytes, file_hash [indexed],
+             │                                         original_filename, aspect_ratio, orientation, caption, camera, lens,
+             │                                         aperture, shutter_speed, iso, gps_latitude, gps_longitude, taken_at)
              │                              ├── 1:N ── public.photo_notes (author_name, body, user_id, guest_token_hash, updated_at)
              │                              └── 1:N ── public.photo_reactions (emoji, visitor_id)
              ├── 1:N ── public.trip_plans (chapter_id [unique partial 1:1 FK], share_token, show_on_chapter,
@@ -316,9 +317,9 @@ public.rate_limit_events (id, bucket, created_at) - service-only durable sliding
 | :--- | :--- | :--- |
 | Top-level chapters | **20** per creator | Checked via `get_user_quota_usage()` RPC |
 | Subchapters per chapter | **30** per top-level chapter | Enforced in chapter API and `syncPlanToLinkedChapter` |
-| Photos per chapter / subchapter | **50** per chapter or subchapter | Enforced in both `presign` and `process` (`POST /api/uploads/*`) |
-| Max file size | **25 MB** per photo | Checked in `presign` and `process` (`HeadObject` + buffer size) |
-| Total storage | **500 MB** per creator | Sum of `photos.file_size_bytes` via `get_user_quota_usage()` |
+| Items per chapter / subchapter | **50** photos or videos per chapter or subchapter | Enforced in `presign`, `process`, and `video/finalize` (`POST /api/uploads/*`) |
+| Max file size | **25 MB** per photo · **150 MB** per video | Checked in `presign` and `process` / `video/finalize` (`HeadObject` + size) |
+| Total storage | **500 MB** per creator | Sum of `photos.file_size_bytes + photos.video_size_bytes + vault_attachments.file_size_bytes` via `get_user_quota_usage()` |
 | Plan days | **31** days per plan | Enforced in `plans.ts` (`MAX_PLAN_DAYS`) and companion day RPC |
 | AI import caps | **250K chars · 31 days · 40 stops/day · 200 total stops** | Enforced in `planImport.ts` (client + server) |
 
