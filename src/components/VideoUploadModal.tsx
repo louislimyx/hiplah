@@ -14,6 +14,7 @@ import {
   decideVideoCompressionOutcome,
   formatVideoDuration,
   normalizeVideoMimeType,
+  shouldSkipVideoCompressionPrompt,
   type VideoQualityPreset,
 } from "@/lib/videoUploadRules";
 import type { BuilderPhoto } from "@/app/dashboard/chapters/[id]/ChapterBuilder";
@@ -74,6 +75,14 @@ export default function VideoUploadModal({
     useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const completedRef = useRef<VideoUploadCompletion[]>([]);
+  const runQueueRef = useRef<
+    (
+      mode: "compress" | "original",
+      startIndex?: number,
+      forceOriginalForStartIndex?: boolean,
+      overrideItems?: LocalVideoMetadata[],
+    ) => Promise<void>
+  >(async () => {});
   const webCodecsSupported = useMemo(() => isWebCodecsSupported(), []);
 
   useEffect(() => {
@@ -94,23 +103,28 @@ export default function VideoUploadModal({
           initial[idx] = { stage: "ready" };
         });
         setItemStates(initial);
+        setInspecting(false);
+
+        if (
+          shouldSkipVideoCompressionPrompt(metadataList, remainingStorageBytes)
+        ) {
+          void runQueueRef.current("original", 0, false, metadataList);
+        }
       })
-      .finally(() => {
+      .catch(() => {
         if (active) setInspecting(false);
       });
 
     return () => {
       active = false;
     };
-  }, [open, files]);
+  }, [open, files, remainingStorageBytes]);
 
   useEffect(() => {
     return () => {
       abortControllerRef.current?.abort();
     };
   }, []);
-
-  if (!open) return null;
 
   const totalOriginalBytes = items.reduce((sum, item) => sum + item.sizeBytes, 0);
   const hasUnsupportedFile = items.some((item) => item.mimeType === null);
@@ -274,8 +288,10 @@ export default function VideoUploadModal({
     mode: "compress" | "original",
     startIndex = 0,
     forceOriginalForStartIndex = false,
+    overrideItems?: LocalVideoMetadata[],
   ) {
-    if (running || items.length === 0) return;
+    const activeItems = overrideItems ?? items;
+    if (running || activeItems.length === 0) return;
     setRunning(true);
     setGlobalError("");
     setFallbackIndex(null);
@@ -295,8 +311,8 @@ export default function VideoUploadModal({
     }
 
     try {
-      for (let idx = startIndex; idx < items.length; idx += 1) {
-        const item = items[idx];
+      for (let idx = startIndex; idx < activeItems.length; idx += 1) {
+        const item = activeItems[idx];
         if (controller.signal.aborted) break;
 
         if (!item.mimeType) {
@@ -395,6 +411,27 @@ export default function VideoUploadModal({
             0,
             remainingQuota - compressedResult.file.size,
           );
+        } else if (decision.action === "auto_upload_original") {
+          patchItemState(idx, {
+            stage: "uploading",
+            label: decision.reason,
+            percent: 5,
+            savingsNote: "Already compact",
+          });
+          const completed = await uploadSingleClip(
+            item,
+            item.file,
+            {
+              width: item.width,
+              height: item.height,
+              durationSeconds: item.durationSeconds,
+            },
+            idx,
+            controller.signal,
+            "Already compact · original uploaded",
+          );
+          completedRef.current.push(completed);
+          remainingQuota = Math.max(0, remainingQuota - item.sizeBytes);
         } else {
           patchItemState(idx, {
             stage: "fallback",
@@ -430,6 +467,25 @@ export default function VideoUploadModal({
     }
   }
 
+  useEffect(() => {
+    runQueueRef.current = runQueue;
+  });
+
+  if (!open) return null;
+
+  const modalTitle =
+    fallbackIndex !== null
+      ? fallbackCanUploadOriginal
+        ? "Upload original video?"
+        : "Video could not be uploaded"
+      : running
+        ? items.length > 1
+          ? `Uploading ${items.length} videos`
+          : "Uploading video"
+        : items.length > 1
+          ? `Prepare ${items.length} videos`
+          : "Compress video before uploading?";
+
   return (
     <div
       className="video-upload-modal-backdrop"
@@ -441,11 +497,7 @@ export default function VideoUploadModal({
         <header className="video-upload-modal-header">
           <div>
             <p className="video-upload-modal-kicker">Chapter video</p>
-            <h2 id="video-upload-modal-title">
-              {items.length > 1
-                ? `Prepare ${items.length} videos`
-                : "Compress video before uploading?"}
-            </h2>
+            <h2 id="video-upload-modal-title">{modalTitle}</h2>
             <p className="video-upload-modal-sub">
               Target: {targetTitle || "Chapter"} · Remaining storage:{" "}
               {formatBytes(remainingStorageBytes)}

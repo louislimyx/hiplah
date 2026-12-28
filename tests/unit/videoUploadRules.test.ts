@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUTO_UPLOAD_VIDEO_MAX_BYTES,
   MAX_VIDEO_FILE_SIZE_BYTES,
   decideVideoCompressionOutcome,
   formatVideoDuration,
@@ -7,6 +8,7 @@ import {
   isVideoFile,
   normalizeVideoMimeType,
   reduceAspectRatio,
+  shouldSkipVideoCompressionPrompt,
   validateVideoUploadInput,
 } from "@/lib/videoUploadRules";
 import { isOfflineCacheableMediaMime } from "@/lib/offline/db";
@@ -156,15 +158,94 @@ describe("videoUploadRules - compression vs original fallback decisions", () => 
     expect(decision.canUploadOriginal).toBe(true);
   });
 
-  it("falls back to original when compressed output is larger than original", () => {
+  it("auto-uploads original without pausing when compressed output is larger than or equal to original", () => {
     const decision = decideVideoCompressionOutcome({
       originalSizeBytes: 20 * MB,
       compressedSizeBytes: 25 * MB,
       webCodecsSupported: true,
       remainingQuotaBytes: 200 * MB,
     });
-    expect(decision.action).toBe("fallback_original");
+    expect(decision.action).toBe("auto_upload_original");
     expect(decision.canUploadOriginal).toBe(true);
+    expect(decision.reason).toContain("Already compact");
+  });
+
+  it("skips compression prompt when every selected video is <= 10 MB, <= 1080p, and within quota", () => {
+    expect(
+      shouldSkipVideoCompressionPrompt(
+        [
+          {
+            sizeBytes: AUTO_UPLOAD_VIDEO_MAX_BYTES,
+            width: 1920,
+            height: 1080,
+            mimeType: "video/mp4",
+          },
+        ],
+        50 * MB,
+      ),
+    ).toBe(true);
+
+    // Portrait 1080p (1080x1920) is also <= 1080p
+    expect(
+      shouldSkipVideoCompressionPrompt(
+        [
+          {
+            sizeBytes: 6 * MB,
+            width: 1080,
+            height: 1920,
+            mimeType: "video/quicktime",
+          },
+        ],
+        50 * MB,
+      ),
+    ).toBe(true);
+  });
+
+  it("shows compression prompt when a video exceeds 10 MB, exceeds 1080p (4K), or exceeds remaining quota", () => {
+    // Over 10 MB
+    expect(
+      shouldSkipVideoCompressionPrompt(
+        [
+          {
+            sizeBytes: AUTO_UPLOAD_VIDEO_MAX_BYTES + 1,
+            width: 1920,
+            height: 1080,
+            mimeType: "video/mp4",
+          },
+        ],
+        200 * MB,
+      ),
+    ).toBe(false);
+
+    // 4K resolution even if <= 10 MB
+    expect(
+      shouldSkipVideoCompressionPrompt(
+        [
+          {
+            sizeBytes: 8 * MB,
+            width: 3840,
+            height: 2160,
+            mimeType: "video/mp4",
+          },
+        ],
+        200 * MB,
+      ),
+    ).toBe(false);
+
+    // Exceeds remaining quota
+    expect(
+      shouldSkipVideoCompressionPrompt(
+        [
+          {
+            sizeBytes: 8 * MB,
+            width: 1280,
+            height: 720,
+            mimeType: "video/mp4",
+          },
+        ],
+        5 * MB,
+      ),
+    ).toBe(false);
   });
 
   it("blocks when even compressed clip exceeds remaining quota", () => {

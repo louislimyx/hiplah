@@ -7,6 +7,9 @@ import {
 export { MAX_VIDEO_FILE_SIZE_BYTES };
 
 export const MAX_VIDEO_POSTER_SIZE_BYTES = 5 * 1024 * 1024;
+export const AUTO_UPLOAD_VIDEO_MAX_BYTES = 10 * 1024 * 1024;
+export const AUTO_UPLOAD_VIDEO_MAX_LONG_EDGE = 1920;
+export const AUTO_UPLOAD_VIDEO_MAX_SHORT_EDGE = 1080;
 
 export const ACCEPTED_VIDEO_MIME_TYPES = [
   "video/mp4",
@@ -140,8 +143,41 @@ export function validateVideoUploadInput(input: {
   };
 }
 
+export function shouldSkipVideoCompressionPrompt(
+  items: {
+    sizeBytes: number;
+    width: number;
+    height: number;
+    mimeType: AcceptedVideoMimeType | null;
+  }[],
+  remainingStorageBytes: number,
+): boolean {
+  if (items.length === 0) return false;
+  let totalBytes = 0;
+  for (const item of items) {
+    if (!item.mimeType) return false;
+    if (item.sizeBytes <= 0 || item.sizeBytes > AUTO_UPLOAD_VIDEO_MAX_BYTES) {
+      return false;
+    }
+    const longestEdge = Math.max(item.width || 0, item.height || 0);
+    const shortestEdge = Math.min(item.width || 0, item.height || 0);
+    if (
+      longestEdge > AUTO_UPLOAD_VIDEO_MAX_LONG_EDGE ||
+      shortestEdge > AUTO_UPLOAD_VIDEO_MAX_SHORT_EDGE
+    ) {
+      return false;
+    }
+    totalBytes += item.sizeBytes;
+  }
+  return totalBytes <= remainingStorageBytes;
+}
+
 export type CompressionDecision = {
-  action: "use_compressed" | "fallback_original" | "blocked";
+  action:
+    | "use_compressed"
+    | "auto_upload_original"
+    | "fallback_original"
+    | "blocked";
   canUploadOriginal: boolean;
   savedBytes: number;
   savedPercent: number;
@@ -199,15 +235,15 @@ export function decideVideoCompressionOutcome(input: {
     };
   }
 
-  // If compressed is larger than or equal to original, prefer original when eligible
+  // If compressed is larger than or equal to original, auto-proceed with original when eligible
   if (compressedSize >= input.originalSizeBytes) {
     return {
-      action: canUploadOriginal ? "fallback_original" : "blocked",
+      action: canUploadOriginal ? "auto_upload_original" : "blocked",
       canUploadOriginal,
       savedBytes: 0,
       savedPercent: 0,
       reason: canUploadOriginal
-        ? "This video is already well compressed. Uploading the original keeps quality without extra size."
+        ? "Already compact · uploading original..."
         : "Compressed output was not smaller and the file exceeds the upload or storage limit.",
     };
   }
