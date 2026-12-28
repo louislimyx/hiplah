@@ -44,6 +44,15 @@ test.describe("hiplah Plan interactive vector maps", () => {
     await expect(dayMap).toBeVisible({ timeout: 15_000 });
     await expect(dayMap).toHaveAttribute("data-map-theme", "bright");
 
+    // No floating MapLibre overlay attribution pill; muted editorial footer renders below canvas
+    await expect(page.locator(".maplibregl-ctrl-attrib")).toHaveCount(0);
+    await expect(overviewMap.locator(".plan-map-attribution")).toContainText(
+      "OpenFreeMap",
+    );
+    await expect(dayMap.locator(".plan-map-attribution")).toContainText(
+      "OpenStreetMap",
+    );
+
     const navLink = dayMap.getByRole("link", {
       name: /Navigate Day in Google Maps/i,
     });

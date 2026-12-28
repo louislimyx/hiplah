@@ -23670,7 +23670,30 @@ a:focus-visible,
   height: 300px;
   background: #eceae4;
   overflow: hidden;
-  border-radius: 0 0 5px 5px;
+}
+
+.plan-map-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--paper-faint);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.plan-map-attribution a {
+  color: var(--paper-muted);
+  text-decoration: none;
+}
+
+.plan-map-attribution a:hover {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .plan-map-card[data-map-theme="dark"] .plan-map-frame {
