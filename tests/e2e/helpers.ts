@@ -31,7 +31,7 @@ export async function gotoStable(page: Page, path: string) {
   await page.goto(path, { waitUntil: "load" });
   await page.addStyleTag({ content: FREEZE_CSS });
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
 }
 
 /** Rendered text, excluding <option> lists (currency pickers legitimately list every code). */

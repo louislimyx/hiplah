@@ -2,6 +2,8 @@ import { apiErrorResponse } from "@/lib/apiError";
 import {
   getOwnedDay,
   getOwnedPlan,
+  parseLatitude,
+  parseLongitude,
   parseMapUrl,
   parseOptionalText,
   parseRequiredText,
@@ -32,6 +34,14 @@ export async function POST(request: Request, context: Context) {
   const mapUrl = parseMapUrl(
     input.mapUrl !== undefined ? input.mapUrl : input.map_url,
   );
+  const latitude = parseLatitude(
+    input.latitude !== undefined ? input.latitude : input.lat,
+    "Latitude",
+  );
+  const longitude = parseLongitude(
+    input.longitude !== undefined ? input.longitude : input.lng,
+    "Longitude",
+  );
   const driveDuration = parseOptionalText(
     input.driveDuration !== undefined
       ? input.driveDuration
@@ -51,6 +61,8 @@ export async function POST(request: Request, context: Context) {
     startTime,
     address,
     mapUrl,
+    latitude,
+    longitude,
     driveDuration,
     notes,
     backupOption,
@@ -64,6 +76,8 @@ export async function POST(request: Request, context: Context) {
     "error" in startTime ||
     "error" in address ||
     "error" in mapUrl ||
+    "error" in latitude ||
+    "error" in longitude ||
     "error" in driveDuration ||
     "error" in notes ||
     "error" in backupOption ||
@@ -91,6 +105,8 @@ export async function POST(request: Request, context: Context) {
       start_time: startTime.value ?? null,
       address: address.value ?? null,
       map_url: mapUrl.value ?? null,
+      latitude: latitude.value ?? null,
+      longitude: longitude.value ?? null,
       drive_duration: driveDuration.value ?? null,
       notes: notes.value ?? null,
       backup_option: backupOption.value ?? null,

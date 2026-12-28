@@ -5,6 +5,8 @@ import {
   getOwnedDay,
   getOwnedPlan,
   isUuid,
+  parseLatitude,
+  parseLongitude,
   parseOptionalText,
   parseRequiredText,
   parseStayMapUrl,
@@ -34,6 +36,8 @@ export async function PATCH(request: Request, context: Context) {
     night_area?: string | null;
     stay_name?: string | null;
     stay_map_url?: string | null;
+    stay_latitude?: number | null;
+    stay_longitude?: number | null;
     transports?: string[];
     updated_at: string;
   } = { updated_at: new Date().toISOString() };
@@ -55,27 +59,43 @@ export async function PATCH(request: Request, context: Context) {
     if ("error" in summary) {
       return Response.json({ error: summary.error }, { status: 400 });
     }
-    if (input.night_area !== undefined) {
-      const nightArea = parseOptionalText(input.night_area, "Night area");
-      if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
-      update.night_area = nightArea.value;
-    }
-    if (input.stay_name !== undefined) {
-      const stayName = parseOptionalText(input.stay_name, "Stay name");
-      if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
-      update.stay_name = stayName.value;
-    }
-    if (input.stay_map_url !== undefined) {
-      const stayMapUrl = parseStayMapUrl(input.stay_map_url);
-      if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
-      update.stay_map_url = stayMapUrl.value;
-    }
-    if (input.transports !== undefined) {
-      const transports = parseTransports(input.transports);
-      if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
-      update.transports = transports.value;
-    }
     update.summary = summary.value;
+  }
+  if (input.night_area !== undefined) {
+    const nightArea = parseOptionalText(input.night_area, "Night area");
+    if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
+    update.night_area = nightArea.value;
+  }
+  if (input.stay_name !== undefined) {
+    const stayName = parseOptionalText(input.stay_name, "Stay name");
+    if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
+    update.stay_name = stayName.value;
+  }
+  if (input.stay_map_url !== undefined) {
+    const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+    if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+    update.stay_map_url = stayMapUrl.value;
+  }
+  if (input.stay_latitude !== undefined || input.stayLatitude !== undefined) {
+    const stayLatitude = parseLatitude(
+      input.stay_latitude !== undefined ? input.stay_latitude : input.stayLatitude,
+      "Stay latitude",
+    );
+    if ("error" in stayLatitude) return Response.json({ error: stayLatitude.error }, { status: 400 });
+    update.stay_latitude = stayLatitude.value;
+  }
+  if (input.stay_longitude !== undefined || input.stayLongitude !== undefined) {
+    const stayLongitude = parseLongitude(
+      input.stay_longitude !== undefined ? input.stay_longitude : input.stayLongitude,
+      "Stay longitude",
+    );
+    if ("error" in stayLongitude) return Response.json({ error: stayLongitude.error }, { status: 400 });
+    update.stay_longitude = stayLongitude.value;
+  }
+  if (input.transports !== undefined) {
+    const transports = parseTransports(input.transports);
+    if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
+    update.transports = transports.value;
   }
   if (input.planDate !== undefined || input.plan_date !== undefined) {
     const date = parseOptionalText(

@@ -11,9 +11,9 @@ export const MAX_PLAN_DAYS = 31;
 export const PLAN_SELECT =
   "id, owner_id, chapter_id, title, country, start_date, end_date, share_token, show_on_chapter, companion_enabled, pin_version, created_at, updated_at";
 export const DAY_SELECT =
-  "id, plan_id, day_number, plan_date, title, summary, night_area, stay_name, stay_map_url, transports, linked_subchapter_id, sort_order, created_at, updated_at";
+  "id, plan_id, day_number, plan_date, title, summary, night_area, stay_name, stay_map_url, stay_latitude, stay_longitude, transports, linked_subchapter_id, sort_order, created_at, updated_at";
 export const STOP_SELECT =
-  "id, day_id, plan_id, start_time, title, address, map_url, drive_duration, notes, backup_option, added_by, sort_order, created_at, updated_at";
+  "id, day_id, plan_id, start_time, title, address, map_url, latitude, longitude, drive_duration, notes, backup_option, added_by, sort_order, created_at, updated_at";
 
 export type PlanClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -75,6 +75,26 @@ export function parseMapUrl(value: unknown) {
 
 export function parseStayMapUrl(value: unknown) {
   return parseMapUrlWithLabel(value, "Stay map link");
+}
+
+export function parseLatitude(value: unknown, label = "Latitude") {
+  if (value === undefined) return { value: undefined } as const;
+  if (value === null || value === "") return { value: null } as const;
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(num) || num < -90 || num > 90) {
+    return { error: `${label} must be between -90 and 90.` } as const;
+  }
+  return { value: Math.round(num * 1e6) / 1e6 } as const;
+}
+
+export function parseLongitude(value: unknown, label = "Longitude") {
+  if (value === undefined) return { value: undefined } as const;
+  if (value === null || value === "") return { value: null } as const;
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(num) || num < -180 || num > 180) {
+    return { error: `${label} must be between -180 and 180.` } as const;
+  }
+  return { value: Math.round(num * 1e6) / 1e6 } as const;
 }
 
 export function parseTransports(value: unknown) {

@@ -4,6 +4,8 @@ import {
   getOwnedPlan,
   isUuid,
   MAX_PLAN_DAYS,
+  parseLatitude,
+  parseLongitude,
   parseOptionalText,
   parseRequiredText,
   parseStayMapUrl,
@@ -54,10 +56,20 @@ export async function POST(request: Request, context: Context) {
   const nightArea = parseOptionalText(input.night_area, "Night area");
   const stayName = parseOptionalText(input.stay_name, "Stay name");
   const stayMapUrl = parseStayMapUrl(input.stay_map_url);
+  const stayLatitude = parseLatitude(
+    input.stay_latitude !== undefined ? input.stay_latitude : input.stayLatitude,
+    "Stay latitude",
+  );
+  const stayLongitude = parseLongitude(
+    input.stay_longitude !== undefined ? input.stay_longitude : input.stayLongitude,
+    "Stay longitude",
+  );
   const transports = parseTransports(input.transports);
   if ("error" in nightArea) return Response.json({ error: nightArea.error }, { status: 400 });
   if ("error" in stayName) return Response.json({ error: stayName.error }, { status: 400 });
   if ("error" in stayMapUrl) return Response.json({ error: stayMapUrl.error }, { status: 400 });
+  if ("error" in stayLatitude) return Response.json({ error: stayLatitude.error }, { status: 400 });
+  if ("error" in stayLongitude) return Response.json({ error: stayLongitude.error }, { status: 400 });
   if ("error" in transports) return Response.json({ error: transports.error }, { status: 400 });
   if ("error" in summary) {
     return Response.json({ error: summary.error }, { status: 400 });
@@ -143,6 +155,8 @@ export async function POST(request: Request, context: Context) {
       night_area: nightArea.value ?? null,
       stay_name: stayName.value ?? null,
       stay_map_url: stayMapUrl.value ?? null,
+      stay_latitude: stayLatitude.value ?? null,
+      stay_longitude: stayLongitude.value ?? null,
       transports: transports.value ?? [],
       plan_date: planDate.value ?? fallbackDate,
       linked_subchapter_id: linkedSubchapterId,

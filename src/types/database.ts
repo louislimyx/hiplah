@@ -219,6 +219,8 @@ export type Database = {
           night_area: string | null;
           stay_name: string | null;
           stay_map_url: string | null;
+          stay_latitude: number | null;
+          stay_longitude: number | null;
           transports: string[];
           linked_subchapter_id: string | null;
           sort_order: number;
@@ -235,6 +237,8 @@ export type Database = {
           night_area?: string | null;
           stay_name?: string | null;
           stay_map_url?: string | null;
+          stay_latitude?: number | null;
+          stay_longitude?: number | null;
           transports?: string[];
           linked_subchapter_id?: string | null;
           sort_order?: number;
@@ -250,6 +254,8 @@ export type Database = {
           night_area?: string | null;
           stay_name?: string | null;
           stay_map_url?: string | null;
+          stay_latitude?: number | null;
+          stay_longitude?: number | null;
           transports?: string[];
           linked_subchapter_id?: string | null;
           sort_order?: number;
@@ -282,6 +288,8 @@ export type Database = {
           title: string;
           address: string | null;
           map_url: string | null;
+          latitude: number | null;
+          longitude: number | null;
           drive_duration: string | null;
           notes: string | null;
           backup_option: string | null;
@@ -298,6 +306,8 @@ export type Database = {
           title: string;
           address?: string | null;
           map_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
           drive_duration?: string | null;
           notes?: string | null;
           backup_option?: string | null;
@@ -313,6 +323,8 @@ export type Database = {
           title?: string;
           address?: string | null;
           map_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
           drive_duration?: string | null;
           notes?: string | null;
           backup_option?: string | null;

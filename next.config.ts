@@ -8,10 +8,10 @@ const CSP_REPORT_ONLY = [
   "object-src 'none'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https: https://tiles.openfreemap.org",
   "media-src 'self' https: blob:",
   "font-src 'self' data: https:",
-  "connect-src 'self' https:",
+  "connect-src 'self' https: https://tiles.openfreemap.org https://router.project-osrm.org https://photon.komoot.io",
   "worker-src 'self' blob:",
   "frame-src 'self' blob:",
 ].join("; ");

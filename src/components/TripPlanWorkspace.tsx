@@ -18,6 +18,12 @@ import type { AccountQuotaUsage } from "@/lib/quotas";
 import PlanAiImportModal from "@/components/PlanAiImportModal";
 import { formatDateRange } from "@/lib/dates";
 import { computePlanSyncDiff } from "@/lib/planSync";
+import {
+  extractCoordsFromMapsUrl,
+  formatCoord,
+  parseCoordPair,
+  roundCoord,
+} from "@/lib/planMaps";
 import { MAX_CHAPTER_TITLE_LENGTH } from "@/lib/quotas";
 import type {
   Plan,
@@ -32,6 +38,9 @@ type StopDraft = {
   drive_duration: string;
   address: string;
   map_url: string;
+  coords_text: string;
+  latitude: number | null;
+  longitude: number | null;
   notes: string;
   backup_option: string;
 };
@@ -50,6 +59,9 @@ type DayDraft = {
   night_area: string;
   stay_name: string;
   stay_map_url: string;
+  stay_coords_text: string;
+  stay_latitude: number | null;
+  stay_longitude: number | null;
   transports: string[];
 };
 
@@ -66,6 +78,9 @@ const emptyStop: StopDraft = {
   drive_duration: "",
   address: "",
   map_url: "",
+  coords_text: "",
+  latitude: null,
+  longitude: null,
   notes: "",
   backup_option: "",
 };
@@ -147,6 +162,10 @@ export default function TripPlanWorkspace({
   const [syncStatus, setSyncStatus] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [stayExpanded, setStayExpanded] = useState(false);
+  const [stayPinStatus, setStayPinStatus] = useState("");
+  const [findingStayPin, setFindingStayPin] = useState(false);
+  const [stopPinStatus, setStopPinStatus] = useState("");
+  const [findingStopPin, setFindingStopPin] = useState(false);
   const [transportInput, setTransportInput] = useState("");
   const [pendingNav, setPendingNav] = useState<PendingNavigation | null>(null);
 
@@ -320,6 +339,8 @@ export default function TripPlanWorkspace({
           night_area: dayDraft.night_area.trim() || null,
           stay_name: dayDraft.stay_name.trim() || null,
           stay_map_url: dayDraft.stay_map_url.trim() || null,
+          stay_latitude: dayDraft.stay_latitude,
+          stay_longitude: dayDraft.stay_longitude,
           transports: dayDraft.transports,
         });
       }
@@ -491,27 +512,122 @@ export default function TripPlanWorkspace({
       setError("A stop title is required.");
       return;
     }
+    const payload = {
+      start_time: stopDraft.start_time,
+      title: stopDraft.title,
+      drive_duration: stopDraft.drive_duration,
+      address: stopDraft.address,
+      map_url: stopDraft.map_url,
+      latitude: stopDraft.latitude,
+      longitude: stopDraft.longitude,
+      notes: stopDraft.notes,
+      backup_option: stopDraft.backup_option,
+    };
     try {
       if (stopEditor?.stop) {
         await action(
           `${baseApi}/stops/${stopEditor.stop.id}`,
           "PATCH",
-          stopDraft,
+          payload,
         );
       } else {
         await action(
           `${baseApi}/days/${activeDay.id}/stops`,
           "POST",
-          stopDraft,
+          payload,
         );
       }
       setStopEditor(null);
       setStopDraft(emptyStop);
+      setStopPinStatus("");
       await reload(activeDay.id);
     } catch (stopError) {
       setError(
         stopError instanceof Error ? stopError.message : "Unable to save stop.",
       );
+    }
+  }
+
+  async function findPinViaPhoton(query: string) {
+    const trimmed = query.trim();
+    if (!trimmed) return null;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch(
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(trimmed)}&limit=1`,
+        { signal: controller.signal },
+      );
+      if (!response.ok) return null;
+      const data = await response.json();
+      const coords = data?.features?.[0]?.geometry?.coordinates;
+      if (
+        Array.isArray(coords) &&
+        coords.length >= 2 &&
+        typeof coords[0] === "number" &&
+        typeof coords[1] === "number"
+      ) {
+        return { lat: roundCoord(coords[1]), lng: roundCoord(coords[0]) };
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  async function handleFindStayPin() {
+    const query = [dayDraft.stay_name, dayDraft.night_area, metaDraft.country]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(", ");
+    if (!query) {
+      setStayPinStatus("Enter a stay name or area first.");
+      return;
+    }
+    setFindingStayPin(true);
+    setStayPinStatus("");
+    const result = await findPinViaPhoton(query);
+    setFindingStayPin(false);
+    if (result) {
+      const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
+      setDayDraft((current) => ({
+        ...current,
+        stay_latitude: result.lat,
+        stay_longitude: result.lng,
+        stay_coords_text: formatted,
+      }));
+      setStayPinStatus("Pin found.");
+    } else {
+      setStayPinStatus("No pin found. Paste a Google Maps link or lat, lng.");
+    }
+  }
+
+  async function handleFindStopPin() {
+    const query = [stopDraft.title, stopDraft.address, metaDraft.country]
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .join(", ");
+    if (!query) {
+      setStopPinStatus("Enter a stop title or address first.");
+      return;
+    }
+    setFindingStopPin(true);
+    setStopPinStatus("");
+    const result = await findPinViaPhoton(query);
+    setFindingStopPin(false);
+    if (result) {
+      const formatted = `${formatCoord(result.lat)}, ${formatCoord(result.lng)}`;
+      setStopDraft((draft) => ({
+        ...draft,
+        latitude: result.lat,
+        longitude: result.lng,
+        coords_text: formatted,
+      }));
+      setStopPinStatus("Pin found.");
+    } else {
+      setStopPinStatus("No pin found. Paste a Google Maps link or lat, lng.");
     }
   }
 
@@ -564,6 +680,12 @@ export default function TripPlanWorkspace({
       night_area: previousDay.night_area ?? "",
       stay_name: previousDay.stay_name ?? "",
       stay_map_url: previousDay.stay_map_url ?? "",
+      stay_latitude: previousDay.stay_latitude ?? null,
+      stay_longitude: previousDay.stay_longitude ?? null,
+      stay_coords_text: formatCoordsInput(
+        previousDay.stay_latitude,
+        previousDay.stay_longitude,
+      ),
     }));
     setStayExpanded(true);
   }
@@ -919,15 +1041,58 @@ export default function TripPlanWorkspace({
                             <input
                               type="url"
                               value={dayDraft.stay_map_url}
-                              onChange={(event) =>
+                              onChange={(event) => {
+                                const nextUrl = event.target.value;
+                                const extracted = extractCoordsFromMapsUrl(nextUrl);
                                 setDayDraft((current) => ({
                                   ...current,
-                                  stay_map_url: event.target.value,
-                                }))
-                              }
-                              placeholder="https://..."
+                                  stay_map_url: nextUrl,
+                                  ...(extracted
+                                    ? {
+                                        stay_latitude: extracted.lat,
+                                        stay_longitude: extracted.lng,
+                                        stay_coords_text: `${formatCoord(extracted.lat)}, ${formatCoord(extracted.lng)}`,
+                                      }
+                                    : {}),
+                                }));
+                                if (extracted) {
+                                  setStayPinStatus("Coordinates extracted from link.");
+                                }
+                              }}
+                              placeholder="https://maps.google.com/..."
                             />
                           </label>
+                          <div className="plan-field plan-coords-field">
+                            <span>Stay pin (lat, lng)</span>
+                            <div className="plan-coords-input-row">
+                              <input
+                                value={dayDraft.stay_coords_text}
+                                onChange={(event) => {
+                                  const raw = event.target.value;
+                                  const parsed = parseCoordPair(raw);
+                                  setDayDraft((current) => ({
+                                    ...current,
+                                    stay_coords_text: raw,
+                                    stay_latitude: raw.trim() ? (parsed?.lat ?? current.stay_latitude) : null,
+                                    stay_longitude: raw.trim() ? (parsed?.lng ?? current.stay_longitude) : null,
+                                  }));
+                                  if (stayPinStatus) setStayPinStatus("");
+                                }}
+                                placeholder="-37.81475, 144.97028"
+                              />
+                              <button
+                                type="button"
+                                className="plan-find-pin-btn"
+                                disabled={findingStayPin}
+                                onClick={handleFindStayPin}
+                              >
+                                {findingStayPin ? "Finding..." : "Find pin"}
+                              </button>
+                            </div>
+                            {stayPinStatus && (
+                              <small className="plan-coords-hint">{stayPinStatus}</small>
+                            )}
+                          </div>
                         </div>
                         <div className="plan-transport-builder">
                           <span className="plan-transport-label">Transport</span>
@@ -1575,15 +1740,58 @@ export default function TripPlanWorkspace({
                 <input
                   type="url"
                   value={stopDraft.map_url}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    const nextUrl = event.target.value;
+                    const extracted = extractCoordsFromMapsUrl(nextUrl);
                     setStopDraft((draft) => ({
                       ...draft,
-                      map_url: event.target.value,
-                    }))
-                  }
-                  placeholder="https://"
+                      map_url: nextUrl,
+                      ...(extracted
+                        ? {
+                            latitude: extracted.lat,
+                            longitude: extracted.lng,
+                            coords_text: `${formatCoord(extracted.lat)}, ${formatCoord(extracted.lng)}`,
+                          }
+                        : {}),
+                    }));
+                    if (extracted) {
+                      setStopPinStatus("Coordinates extracted from link.");
+                    }
+                  }}
+                  placeholder="https://maps.google.com/..."
                 />
               </label>
+              <div className="plan-field plan-stop-wide plan-coords-field">
+                <span>Map pin (lat, lng)</span>
+                <div className="plan-coords-input-row">
+                  <input
+                    value={stopDraft.coords_text}
+                    onChange={(event) => {
+                      const raw = event.target.value;
+                      const parsed = parseCoordPair(raw);
+                      setStopDraft((draft) => ({
+                        ...draft,
+                        coords_text: raw,
+                        latitude: raw.trim() ? (parsed?.lat ?? draft.latitude) : null,
+                        longitude: raw.trim() ? (parsed?.lng ?? draft.longitude) : null,
+                      }));
+                      if (stopPinStatus) setStopPinStatus("");
+                    }}
+                    placeholder="-37.81475, 144.97028"
+                  />
+                  <button
+                    type="button"
+                    className="plan-find-pin-btn"
+                    disabled={findingStopPin}
+                    onClick={handleFindStopPin}
+                  >
+                    {findingStopPin ? "Finding..." : "Find pin"}
+                  </button>
+                </div>
+                {stopPinStatus && (
+                  <small className="plan-coords-hint">{stopPinStatus}</small>
+                )}
+              </div>
               <label className="plan-field plan-stop-wide">
                 <span>Notes</span>
                 <textarea
@@ -2083,6 +2291,14 @@ function metaDraftsEqual(left: PlanMetaDraft, right: PlanMetaDraft) {
   );
 }
 
+function formatCoordsInput(
+  lat: number | null | undefined,
+  lng: number | null | undefined,
+) {
+  if (typeof lat !== "number" || typeof lng !== "number") return "";
+  return `${formatCoord(lat)}, ${formatCoord(lng)}`;
+}
+
 function emptyDayDraft(): DayDraft {
   return {
     title: "",
@@ -2091,6 +2307,9 @@ function emptyDayDraft(): DayDraft {
     night_area: "",
     stay_name: "",
     stay_map_url: "",
+    stay_coords_text: "",
+    stay_latitude: null,
+    stay_longitude: null,
     transports: [],
   };
 }
@@ -2103,6 +2322,9 @@ function dayToDraft(day: PlanDay): DayDraft {
     night_area: day.night_area ?? "",
     stay_name: day.stay_name ?? "",
     stay_map_url: day.stay_map_url ?? "",
+    stay_coords_text: formatCoordsInput(day.stay_latitude, day.stay_longitude),
+    stay_latitude: day.stay_latitude ?? null,
+    stay_longitude: day.stay_longitude ?? null,
     transports: [...(day.transports ?? [])],
   };
 }
@@ -2115,6 +2337,8 @@ function dayDraftsEqual(left: DayDraft, right: DayDraft) {
     left.night_area === right.night_area &&
     left.stay_name === right.stay_name &&
     left.stay_map_url === right.stay_map_url &&
+    left.stay_latitude === right.stay_latitude &&
+    left.stay_longitude === right.stay_longitude &&
     left.transports.join("\n") === right.transports.join("\n")
   );
 }
@@ -2126,6 +2350,9 @@ function stopToDraft(stop: PlanStop): StopDraft {
     drive_duration: stop.drive_duration ?? "",
     address: stop.address ?? "",
     map_url: stop.map_url ?? "",
+    coords_text: formatCoordsInput(stop.latitude, stop.longitude),
+    latitude: stop.latitude ?? null,
+    longitude: stop.longitude ?? null,
     notes: stop.notes ?? "",
     backup_option: stop.backup_option ?? "",
   };

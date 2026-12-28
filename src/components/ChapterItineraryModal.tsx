@@ -40,6 +40,8 @@ export default function ChapterItineraryModal({
     night_area: day.night_area,
     stay_name: day.stay_name,
     stay_map_url: day.stay_map_url,
+    stay_latitude: day.stay_latitude ?? null,
+    stay_longitude: day.stay_longitude ?? null,
     transports: day.transports,
     linked_subchapter_id: day.linked_subchapter_id,
     sort_order: index,

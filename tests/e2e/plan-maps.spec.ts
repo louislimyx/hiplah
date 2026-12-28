@@ -1,0 +1,71 @@
+import { expect, test } from "@playwright/test";
+import { VIEWPORTS, gotoStable } from "./helpers";
+
+test.describe("hiplah Plan interactive vector maps", () => {
+  test("sample plan renders bright overview map that unmounts on collapse, plus per-day map with numbered pins and Google Maps links", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoStable(page, "/demo/plan");
+
+    // Overview map mounts inside Overview panel with bright theme default
+    const overviewMap = page.locator(".plan-map-card-overview");
+    await expect(overviewMap).toBeVisible({ timeout: 15_000 });
+    await expect(overviewMap).toHaveAttribute("data-map-theme", "bright");
+
+    // Collapsing Trip Overview unmounts the overview map cleanly
+    const overviewToggle = page.locator(".plan-option-c-overview-toggle");
+    await overviewToggle.click();
+    await expect(overviewMap).toHaveCount(0);
+
+    // Expanding brings it back
+    await overviewToggle.click();
+    await expect(overviewMap).toBeVisible({ timeout: 15_000 });
+
+    // Per-day map mounts with bright theme, Google Maps directions URL, and Bright|Dark toggle
+    const dayMap = page.locator(".plan-map-card-day");
+    await expect(dayMap).toBeVisible({ timeout: 15_000 });
+    await expect(dayMap).toHaveAttribute("data-map-theme", "bright");
+
+    const navLink = dayMap.getByRole("link", {
+      name: /Navigate Day in Google Maps/i,
+    });
+    await expect(navLink).toBeVisible();
+    const href = await navLink.getAttribute("href");
+    expect(href).toContain("https://www.google.com/maps/dir/?api=1");
+
+    // Bright | Dark toggle switches cleanly
+    await dayMap.getByRole("button", { name: "Dark" }).click();
+    await expect(dayMap).toHaveAttribute("data-map-theme", "dark");
+    await dayMap.getByRole("button", { name: "Bright" }).click();
+    await expect(dayMap).toHaveAttribute("data-map-theme", "bright");
+
+    // Stop rows include numbered index and Pin focus button
+    const pinButtons = page.locator(".plan-schedule-pin-btn");
+    expect(await pinButtons.count()).toBeGreaterThanOrEqual(3);
+    await pinButtons.first().click();
+
+    // Hiding the day map unmounts it cleanly
+    const dayMapToggle = page.locator(".plan-day-map-toggle");
+    await dayMapToggle.click();
+    await expect(dayMap).toHaveCount(0);
+  });
+
+  for (const vp of VIEWPORTS.filter((v) => v.width <= 1280)) {
+    test(`sample plan maps have zero horizontal overflow @ ${vp.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await gotoStable(page, "/demo/plan");
+      await expect(page.locator(".plan-map-card-day")).toBeVisible({
+        timeout: 15_000,
+      });
+
+      const metrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.innerWidth + 1);
+    });
+  }
+});

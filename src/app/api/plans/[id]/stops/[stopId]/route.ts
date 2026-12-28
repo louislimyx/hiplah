@@ -2,6 +2,8 @@ import { apiErrorResponse } from "@/lib/apiError";
 import {
   getOwnedPlan,
   isUuid,
+  parseLatitude,
+  parseLongitude,
   parseMapUrl,
   parseOptionalText,
   parseRequiredText,
@@ -28,6 +30,8 @@ export async function PATCH(request: Request, context: Context) {
     start_time?: string | null;
     address?: string | null;
     map_url?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
     drive_duration?: string | null;
     notes?: string | null;
     backup_option?: string | null;
@@ -86,6 +90,26 @@ export async function PATCH(request: Request, context: Context) {
       return Response.json({ error: parsed.error }, { status: 400 });
     }
     update[field] = parsed.value;
+  }
+  if (input.latitude !== undefined || input.lat !== undefined) {
+    const latitude = parseLatitude(
+      input.latitude !== undefined ? input.latitude : input.lat,
+      "Latitude",
+    );
+    if ("error" in latitude) {
+      return Response.json({ error: latitude.error }, { status: 400 });
+    }
+    update.latitude = latitude.value;
+  }
+  if (input.longitude !== undefined || input.lng !== undefined) {
+    const longitude = parseLongitude(
+      input.longitude !== undefined ? input.longitude : input.lng,
+      "Longitude",
+    );
+    if ("error" in longitude) {
+      return Response.json({ error: longitude.error }, { status: 400 });
+    }
+    update.longitude = longitude.value;
   }
 
   const { data: stop, error } = await owned.supabase

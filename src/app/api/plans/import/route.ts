@@ -212,6 +212,8 @@ async function insertImportedDays(
     night_area: day.night_area,
     stay_name: day.stay_name,
     stay_map_url: day.stay_map_url,
+    stay_latitude: day.stay_latitude,
+    stay_longitude: day.stay_longitude,
     transports: day.transports,
   }));
   const { data: insertedDays, error: dayError } = await supabase

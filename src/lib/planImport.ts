@@ -1,5 +1,6 @@
 import { jsonrepair } from "jsonrepair";
 import { COUNTRIES } from "@/lib/taxonomy";
+import { extractCoordsFromMapsUrl, isValidCoords, roundCoord } from "@/lib/planMaps";
 
 export type NormalizedPlanImport = {
   title: string;
@@ -14,12 +15,16 @@ export type NormalizedPlanImport = {
     night_area: string | null;
     stay_name: string | null;
     stay_map_url: string | null;
+    stay_latitude: number | null;
+    stay_longitude: number | null;
     transports: string[];
     stops: Array<{
       start_time: string | null;
       title: string;
       address: string | null;
       map_url: string | null;
+      latitude: number | null;
+      longitude: number | null;
       drive_duration: string | null;
       notes: string | null;
       backup_option: string | null;
@@ -56,6 +61,8 @@ const EXAMPLE_STRUCTURE = `{
       "night_area": "Neighborhood or town for the night",
       "stay_name": "Hotel or stay name (or empty string)",
       "stay_map_url": "",
+      "stay_lat": null,
+      "stay_lng": null,
       "transports": ["Flight SQ215", "Car Rental"],
       "stops": [
         {
@@ -63,6 +70,8 @@ const EXAMPLE_STRUCTURE = `{
           "title": "Stop name",
           "address": "Clear place name and street/city for Google Maps",
           "map_url": "",
+          "lat": null,
+          "lng": null,
           "drive_duration": "35 min drive",
           "notes": "Useful tip, booking detail, or ticket note",
           "backup_option": "Indoor or rainy-day alternative"
@@ -80,6 +89,7 @@ ${EXAMPLE_STRUCTURE}
 Rules:
 - This can be a trip, celebration, family event, wedding, weekend, or any planned occasion.
 - Leave map_url and stay_map_url as empty strings. Do not invent or guess Google Maps URLs.
+- Include accurate decimal lat/lng (and stay_lat/stay_lng for hotels) when you know the location; otherwise leave them null.
 - Give a clear searchable address for every stop so hiplah can generate a working Maps link.
 - Use 24-hour HH:MM times, YYYY-MM-DD dates, or null when dates are flexible.
 - Use plain hyphens, not em dashes.
@@ -181,11 +191,18 @@ export function normalizePlanImportValue(value: unknown): PlanImportParseResult 
         continue;
       }
       const mapUrl = safeUrl(rawStop.map_url, warnings, "A stop map link");
+      const stopCoords = normalizeCoords(
+        rawStop.latitude ?? rawStop.lat,
+        rawStop.longitude ?? rawStop.lng,
+        mapUrl,
+      );
       stops.push({
         start_time: normalizeTime(rawStop.start_time),
         title,
         address: nullableText(rawStop.address, 300),
         map_url: mapUrl,
+        latitude: stopCoords?.lat ?? null,
+        longitude: stopCoords?.lng ?? null,
         drive_duration: nullableText(rawStop.drive_duration, 120),
         notes: nullableText(rawStop.notes, 2000),
         backup_option: nullableText(rawStop.backup_option, 1000),
@@ -197,6 +214,12 @@ export function normalizePlanImportValue(value: unknown): PlanImportParseResult 
     if (transports.changed) {
       warnings.push(`Day ${index + 1} transport details were cleaned up.`);
     }
+    const stayMapUrl = safeUrl(rawDay.stay_map_url, warnings, "A stay map link");
+    const stayCoords = normalizeCoords(
+      rawDay.stay_latitude ?? rawDay.stay_lat ?? rawDay.lat,
+      rawDay.stay_longitude ?? rawDay.stay_lng ?? rawDay.lng,
+      stayMapUrl,
+    );
     days.push({
       day_number: index + 1,
       plan_date: validDate(rawDay.plan_date),
@@ -204,7 +227,9 @@ export function normalizePlanImportValue(value: unknown): PlanImportParseResult 
       summary: nullableText(rawDay.summary, 2000),
       night_area: nullableText(rawDay.night_area, 160),
       stay_name: nullableText(rawDay.stay_name, 160),
-      stay_map_url: safeUrl(rawDay.stay_map_url, warnings, "A stay map link"),
+      stay_map_url: stayMapUrl,
+      stay_latitude: stayCoords?.lat ?? null,
+      stay_longitude: stayCoords?.lng ?? null,
       transports: transports.value,
       stops,
     });
@@ -356,4 +381,27 @@ function normalizeTime(value: unknown) {
     }
   }
   return /^[\w\s-]{1,20}$/.test(candidate) ? candidate || null : null;
+}
+
+function normalizeCoords(
+  rawLat: unknown,
+  rawLng: unknown,
+  fallbackUrl: string | null,
+): { lat: number; lng: number } | null {
+  const lat =
+    typeof rawLat === "number"
+      ? rawLat
+      : typeof rawLat === "string" && rawLat.trim()
+        ? Number(rawLat.trim())
+        : Number.NaN;
+  const lng =
+    typeof rawLng === "number"
+      ? rawLng
+      : typeof rawLng === "string" && rawLng.trim()
+        ? Number(rawLng.trim())
+        : Number.NaN;
+  if (isValidCoords(lat, lng)) {
+    return { lat: roundCoord(lat), lng: roundCoord(lng) };
+  }
+  return extractCoordsFromMapsUrl(fallbackUrl);
 }

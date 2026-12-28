@@ -39,6 +39,8 @@ export type PlanDay = {
   night_area: string | null;
   stay_name: string | null;
   stay_map_url: string | null;
+  stay_latitude?: number | null;
+  stay_longitude?: number | null;
   transports: string[];
   linked_subchapter_id: string | null;
   sort_order: number;
@@ -61,6 +63,8 @@ export type PlanStop = {
   title: string;
   address: string | null;
   map_url: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   drive_duration: string | null;
   notes: string | null;
   backup_option: string | null;
@@ -86,6 +90,8 @@ export type PublicPlanStop = Pick<
   | "title"
   | "address"
   | "map_url"
+  | "latitude"
+  | "longitude"
   | "drive_duration"
   | "notes"
   | "backup_option"
@@ -96,7 +102,7 @@ export type PublicPlanStop = Pick<
 export type PublicPlanDay = Pick<
   PlanDay,
   "id" | "day_number" | "plan_date" | "title" | "summary" | "linked_subchapter_id"
-  | "night_area" | "stay_name" | "stay_map_url" | "transports"
+  | "night_area" | "stay_name" | "stay_map_url" | "stay_latitude" | "stay_longitude" | "transports"
 > & {
   stops: PublicPlanStop[];
 };
