@@ -77,6 +77,55 @@ test.describe("hiplah Plan interactive vector maps", () => {
     await expect(dayMap).toHaveCount(0);
   });
 
+  test("sample plan maps maximize to full viewport, lock body scroll, and restore via Close or Escape", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoStable(page, "/demo/plan");
+
+    const dayMap = page.locator(".plan-map-card-day");
+    await expect(dayMap).toBeVisible({ timeout: 15_000 });
+    await expect(dayMap).toHaveAttribute("data-maximized", "false");
+
+    // Maximize Day Map
+    await dayMap.locator(".plan-map-maximize-btn").click();
+    await expect(dayMap).toHaveAttribute("data-maximized", "true");
+
+    const maxMetrics = await page.evaluate(() => {
+      const card = document.querySelector(".plan-map-card-day");
+      const canvas = card?.querySelector("canvas");
+      const r = card?.getBoundingClientRect();
+      const cr = canvas?.getBoundingClientRect();
+      return {
+        bodyOverflow: document.body.style.overflow,
+        cardW: Math.round(r?.width ?? 0),
+        cardH: Math.round(r?.height ?? 0),
+        canvasH: Math.round(cr?.height ?? 0),
+        innerW: window.innerWidth,
+        innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+      };
+    });
+    expect(maxMetrics.bodyOverflow).toBe("hidden");
+    expect(maxMetrics.cardW).toBeGreaterThanOrEqual(maxMetrics.innerW - 1);
+    expect(maxMetrics.cardH).toBeGreaterThanOrEqual(maxMetrics.innerH - 1);
+    expect(maxMetrics.canvasH).toBeGreaterThan(500);
+    expect(maxMetrics.scrollW).toBeLessThanOrEqual(maxMetrics.innerW + 1);
+
+    // Close via Close button
+    await dayMap.getByRole("button", { name: "Exit full-screen map" }).click();
+    await expect(dayMap).toHaveAttribute("data-maximized", "false");
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+
+    // Maximize Overview Map and close via Escape key
+    const overviewMap = page.locator(".plan-map-card-overview");
+    await overviewMap.locator(".plan-map-maximize-btn").click();
+    await expect(overviewMap).toHaveAttribute("data-maximized", "true");
+    await page.keyboard.press("Escape");
+    await expect(overviewMap).toHaveAttribute("data-maximized", "false");
+    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
+  });
+
   for (const vp of VIEWPORTS.filter((v) => v.width <= 1280)) {
     test(`sample plan maps have zero horizontal overflow @ ${vp.name}`, async ({
       page,

@@ -196,6 +196,45 @@ function canUseOsrm(stopPins: PlanMapPin[]): boolean {
   return true;
 }
 
+function fitMapToPins(
+  map: maplibregl.Map,
+  pins: PlanMapPin[],
+  mode: "overview" | "day",
+) {
+  if (pins.length === 0) return;
+  const singleZoom = mode === "overview" ? 11 : 14;
+  const multiMaxZoom = mode === "overview" ? 12 : 15;
+
+  if (pins.length === 1) {
+    map.jumpTo({
+      center: [pins[0].lng, pins[0].lat],
+      zoom: singleZoom,
+    });
+    return;
+  }
+
+  const bounds = new maplibregl.LngLatBounds();
+  for (const pin of pins) {
+    bounds.extend([pin.lng, pin.lat]);
+  }
+  const sw = bounds.getSouthWest();
+  const ne = bounds.getNorthEast();
+  const isZeroArea =
+    Math.abs(sw.lng - ne.lng) < 1e-5 && Math.abs(sw.lat - ne.lat) < 1e-5;
+  if (isZeroArea) {
+    map.jumpTo({
+      center: [pins[0].lng, pins[0].lat],
+      zoom: singleZoom,
+    });
+  } else {
+    map.fitBounds(bounds, {
+      padding: { top: 46, right: 46, bottom: 46, left: 46 },
+      maxZoom: multiMaxZoom,
+      duration: 0,
+    });
+  }
+}
+
 function upsertRouteLayers(
   map: maplibregl.Map,
   segments: Array<Array<[number, number]>>,
@@ -278,6 +317,7 @@ export default function PlanVectorMap({
   ariaLabel,
 }: PlanVectorMapProps) {
   const [theme, setTheme] = useState<MapTheme>("bright");
+  const [isMaximized, setIsMaximized] = useState(false);
   const [tileNotice, setTileNotice] = useState<string | null>(() =>
     typeof navigator !== "undefined" && navigator.onLine === false
       ? "Map tiles unavailable offline. Outbound Google Maps links remain ready."
@@ -299,6 +339,11 @@ export default function PlanVectorMap({
     () => pins.filter((pin) => isValidCoords(pin.lat, pin.lng)),
     [pins],
   );
+  const validPinsRef = useRef<PlanMapPin[]>(validPins);
+
+  useEffect(() => {
+    validPinsRef.current = validPins;
+  }, [validPins]);
 
   const stopPins = useMemo(
     () => validPins.filter((pin) => pin.kind === "stop"),
@@ -520,6 +565,50 @@ export default function PlanVectorMap({
     }
   }, [activeSegments, mode, theme]);
 
+  // Lock body scroll and support Escape key while maximized
+  useEffect(() => {
+    if (!isMaximized) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setIsMaximized(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
+  }, [isMaximized]);
+
+  // Toggle cooperative gestures + resize & re-fit bounds smoothly when maximize changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (isMaximized) {
+      map.cooperativeGestures?.disable();
+    } else {
+      map.cooperativeGestures?.enable();
+    }
+
+    const syncLayout = () => {
+      if (!mapRef.current) return;
+      mapRef.current.resize();
+      fitMapToPins(mapRef.current, validPinsRef.current, mode);
+    };
+
+    const rafId = window.requestAnimationFrame(syncLayout);
+    const fallbackTimer = window.setTimeout(syncLayout, 120);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [isMaximized, mode]);
+
   // Sync markers and fit bounds whenever pins change
   useEffect(() => {
     const map = mapRef.current;
@@ -529,8 +618,6 @@ export default function PlanVectorMap({
       marker.remove();
     }
     markersRef.current.clear();
-
-    const bounds = new maplibregl.LngLatBounds();
 
     for (const pin of validPins) {
       const el = document.createElement("button");
@@ -556,35 +643,9 @@ export default function PlanVectorMap({
         .addTo(map);
 
       markersRef.current.set(pin.id, marker);
-      bounds.extend([pin.lng, pin.lat]);
     }
 
-    const singleZoom = mode === "overview" ? 11 : 14;
-    const multiMaxZoom = mode === "overview" ? 12 : 15;
-
-    if (validPins.length === 1) {
-      map.jumpTo({
-        center: [validPins[0].lng, validPins[0].lat],
-        zoom: singleZoom,
-      });
-    } else {
-      const sw = bounds.getSouthWest();
-      const ne = bounds.getNorthEast();
-      const isZeroArea =
-        Math.abs(sw.lng - ne.lng) < 1e-5 && Math.abs(sw.lat - ne.lat) < 1e-5;
-      if (isZeroArea) {
-        map.jumpTo({
-          center: [validPins[0].lng, validPins[0].lat],
-          zoom: singleZoom,
-        });
-      } else {
-        map.fitBounds(bounds, {
-          padding: { top: 46, right: 46, bottom: 46, left: 46 },
-          maxZoom: multiMaxZoom,
-          duration: 0,
-        });
-      }
-    }
+    fitMapToPins(map, validPins, mode);
     map.resize();
   }, [validPins, mode]);
 
@@ -642,8 +703,12 @@ export default function PlanVectorMap({
 
   return (
     <div
-      className={`plan-map-card plan-map-card-${mode}`}
+      className={`plan-map-card plan-map-card-${mode}${isMaximized ? " is-maximized" : ""}`}
       data-map-theme={theme}
+      data-maximized={isMaximized ? "true" : "false"}
+      role={isMaximized ? "dialog" : undefined}
+      aria-modal={isMaximized ? true : undefined}
+      aria-label={isMaximized ? `${heading} full-screen map` : undefined}
     >
       <div className="plan-map-header">
         <div className="plan-map-header-copy">
@@ -651,7 +716,7 @@ export default function PlanVectorMap({
           {summary && <small>{summary}</small>}
         </div>
         <div className="plan-map-header-actions">
-          {headerAction}
+          {!isMaximized && headerAction}
           {directionsUrl && (
             <a
               href={directionsUrl}
@@ -662,6 +727,31 @@ export default function PlanVectorMap({
               {directionsLabel} ↗
             </a>
           )}
+          <button
+            type="button"
+            className="plan-map-maximize-btn"
+            aria-label={
+              isMaximized ? "Exit full-screen map" : `Maximize ${heading}`
+            }
+            title={isMaximized ? "Close full-screen" : "Maximize"}
+            onClick={() => setIsMaximized((prev) => !prev)}
+          >
+            {isMaximized ? (
+              <>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" />
+                </svg>
+                <span>Close</span>
+              </>
+            ) : (
+              <>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M10 2h4v4M6 14H2v-4M14 2l-4.5 4.5M2 14l4.5-4.5" />
+                </svg>
+                <span>Maximize</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
