@@ -6,7 +6,7 @@ test.describe("hiplah Plan interactive vector maps", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await gotoStable(page, "/demo/plan");
+    await gotoStable(page, "/demo/plan", { stubTiles: true });
 
     // Overview map mounts inside Overview panel BELOW the overview table with bright theme default
     const overviewMap = page.locator(".plan-map-card-overview");
@@ -81,7 +81,7 @@ test.describe("hiplah Plan interactive vector maps", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await gotoStable(page, "/demo/plan");
+    await gotoStable(page, "/demo/plan", { stubTiles: true });
 
     const dayMap = page.locator(".plan-map-card-day");
     await expect(dayMap).toBeVisible({ timeout: 15_000 });
@@ -165,7 +165,7 @@ test.describe("hiplah Plan interactive vector maps", () => {
       page,
     }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await gotoStable(page, "/demo/plan");
+      await gotoStable(page, "/demo/plan", { stubTiles: true });
       await expect(page.locator(".plan-map-card-day")).toBeVisible({
         timeout: 15_000,
       });

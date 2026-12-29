@@ -7,7 +7,7 @@ for (const vp of VIEWPORTS) {
 
     for (const route of SAMPLE_ROUTES) {
       test(`${route.name}: no horizontal overflow`, async ({ page }) => {
-        await gotoStable(page, route.path);
+        await gotoStable(page, route.path, { stubTiles: true });
         const m = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth: window.innerWidth,
@@ -16,7 +16,7 @@ for (const vp of VIEWPORTS) {
       });
 
       test(`${route.name}: no top-bar control collisions`, async ({ page }) => {
-        await gotoStable(page, route.path);
+        await gotoStable(page, route.path, { stubTiles: true });
         const result = await page.evaluate(() => {
           const isVisible = (el: Element) => {
             const r = el.getBoundingClientRect();
@@ -70,7 +70,7 @@ for (const vp of VIEWPORTS) {
       });
 
       test(`${route.name}: selects and inputs are sane`, async ({ page }) => {
-        await gotoStable(page, route.path);
+        await gotoStable(page, route.path, { stubTiles: true });
         const bad = await page.evaluate(() => {
           const out: string[] = [];
           const fields = document.querySelectorAll<HTMLElement>(
@@ -128,7 +128,7 @@ for (const vp of VIEWPORTS.filter((v) => v.width >= 1280)) {
 test.describe("empty cover placeholder centering", () => {
   test("brand mark is horizontally centered in its container", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await gotoStable(page, "/demo/plan");
+    await gotoStable(page, "/demo/plan", { stubTiles: true });
     const found = await page.evaluate(() => {
       const logos = Array.from(
         document.querySelectorAll<HTMLElement>(

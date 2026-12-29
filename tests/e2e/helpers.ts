@@ -26,12 +26,90 @@ const FREEZE_CSS = `
   caret-color: transparent !important;
 }`;
 
-/** Navigates, waits for hydration + fonts, and freezes all CSS motion. */
-export async function gotoStable(page: Page, path: string) {
-  await page.goto(path, { waitUntil: "load" });
+const EMPTY_MAPLIBRE_STYLE = JSON.stringify({
+  version: 8,
+  sources: {},
+  layers: [],
+});
+
+const STUB_OSRM_RESPONSE = JSON.stringify({
+  code: "Ok",
+  routes: [
+    {
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [144.9631, -37.8136],
+          [144.9702, -37.8147],
+        ],
+      },
+      distance: 1200,
+      duration: 180,
+    },
+  ],
+});
+
+const STUB_PHOTON_RESPONSE = JSON.stringify({
+  type: "FeatureCollection",
+  features: [],
+});
+
+const routedPages = new WeakSet<Page>();
+const tileRoutedPages = new WeakSet<Page>();
+
+/**
+ * Intercepts external third-party map/routing/geocoding APIs so E2E tests are
+ * deterministic and never hang on external rate limits or tile bursts.
+ */
+export async function stubExternalMapApis(
+  page: Page,
+  options: { stubTiles?: boolean } = {},
+) {
+  if (!routedPages.has(page)) {
+    routedPages.add(page);
+    await page.route("https://router.project-osrm.org/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: STUB_OSRM_RESPONSE,
+      }),
+    );
+    await page.route("https://photon.komoot.io/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: STUB_PHOTON_RESPONSE,
+      }),
+    );
+  }
+
+  if (options.stubTiles && !tileRoutedPages.has(page)) {
+    tileRoutedPages.add(page);
+    await page.route("https://tiles.openfreemap.org/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: EMPTY_MAPLIBRE_STYLE,
+      }),
+    );
+  }
+}
+
+/** Navigates, stubs external map APIs, waits for root content + fonts, and freezes CSS motion. */
+export async function gotoStable(
+  page: Page,
+  path: string,
+  options: { stubTiles?: boolean } = {},
+) {
+  await stubExternalMapApis(page, { stubTiles: options.stubTiles ?? true });
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  await page
+    .locator("main, header, article, section")
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .catch(() => {});
   await page.addStyleTag({ content: FREEZE_CSS });
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
 }
 
 /** Rendered text, excluding <option> lists (currency pickers legitimately list every code). */
