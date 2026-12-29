@@ -10,7 +10,12 @@ import {
   MAX_SUBCHAPTERS_PER_CHAPTER,
 } from "@/lib/quotas";
 import {
-  getRegionForCountry,
+  getChapterCountries,
+  getPrimaryRegionForCountries,
+  normalizeCountries,
+  serializeCountriesLegacy,
+} from "@/lib/countries";
+import {
   isChapterCategory,
   isSubchapterTag,
 } from "@/lib/taxonomy";
@@ -27,6 +32,7 @@ export async function POST(request: Request) {
     title?: unknown;
     parentChapterId?: unknown;
     country?: unknown;
+    countries?: unknown;
     city?: unknown;
     category?: unknown;
     tag?: unknown;
@@ -50,8 +56,15 @@ export async function POST(request: Request) {
       : null;
   let inheritedVisibility: ChapterVisibility = "private";
   let inheritedAllowDownloads = true;
-  let inheritedCountry: string | null =
-    typeof input.country === "string" ? input.country.trim() || null : null;
+  const hasExplicitCountryInput =
+    input.countries !== undefined || input.country !== undefined;
+  let resolvedCountries: string[] = Array.isArray(input.countries)
+    ? normalizeCountries(
+        input.countries.filter((c): c is string => typeof c === "string"),
+      )
+    : typeof input.country === "string"
+      ? normalizeCountries(input.country)
+      : [];
 
   let count = 0;
   if (parentChapterId) {
@@ -62,7 +75,7 @@ export async function POST(request: Request) {
       supabase
         .from("chapters")
         .select(
-          "id, parent_chapter_id, visibility, allow_downloads, country",
+          "id, parent_chapter_id, visibility, allow_downloads, country, countries",
         )
         .eq("id", parentChapterId)
         .eq("owner_id", user.id)
@@ -83,7 +96,13 @@ export async function POST(request: Request) {
     inheritedVisibility =
       parent.visibility === "profile" ? "shareable" : parent.visibility;
     inheritedAllowDownloads = parent.allow_downloads;
-    inheritedCountry = parent.country;
+    if (!hasExplicitCountryInput) {
+      const parentCountries = getChapterCountries(parent);
+      resolvedCountries =
+        parentCountries.length === 1 ? parentCountries : [];
+    } else if (resolvedCountries.length > 1) {
+      resolvedCountries = resolvedCountries.slice(0, 1);
+    }
     if (countError) {
       return apiErrorResponse("api/dashboard/chapters", countError, "Request failed. Please try again.", 500);
     }
@@ -167,8 +186,9 @@ export async function POST(request: Request) {
       allow_downloads: parentChapterId
         ? inheritedAllowDownloads
         : allowDownloads,
-      country: inheritedCountry,
-      region: getRegionForCountry(inheritedCountry),
+      countries: resolvedCountries,
+      country: serializeCountriesLegacy(resolvedCountries),
+      region: getPrimaryRegionForCountries(resolvedCountries),
       city,
       category,
       tag: parentChapterId ? tag : null,

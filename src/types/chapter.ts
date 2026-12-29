@@ -55,6 +55,7 @@ export interface Chapter {
   dateRange: string;
   location: string;
   country?: string | null;
+  countries?: string[] | null;
   city?: string | null;
   category?: string | null;
   tag?: string | null;

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import CountrySelect from "@/components/CountrySelect";
+import CountryMultiSelect from "@/components/CountryMultiSelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
+import { serializeCountriesLegacy } from "@/lib/countries";
 import {
   getLocalTodayDateString,
   normalizeCreationDateRange,
@@ -37,7 +38,7 @@ export default function UnifiedCreateModal({
 
   // New Trip form state
   const [tripTitle, setTripTitle] = useState("");
-  const [tripCountry, setTripCountry] = useState("");
+  const [tripCountries, setTripCountries] = useState<string[]>([]);
   const [tripStartDate, setTripStartDate] = useState(today);
   const [tripEndDate, setTripEndDate] = useState(today);
   const [includePlan, setIncludePlan] = useState(true);
@@ -76,6 +77,7 @@ export default function UnifiedCreateModal({
     setSubmitting(true);
     setError("");
     const safeTitle = tripTitle.trim();
+    const legacyTripCountry = serializeCountriesLegacy(tripCountries);
 
     try {
       // 1. Create the Chapter with broad category "Trip"
@@ -84,7 +86,8 @@ export default function UnifiedCreateModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: safeTitle,
-          country: tripCountry,
+          countries: tripCountries,
+          country: legacyTripCountry,
           category: "Trip",
           eventDate: dateRange.start,
           endDate: dateRange.end,
@@ -109,7 +112,7 @@ export default function UnifiedCreateModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: safeTitle,
-            country: tripCountry || null,
+            country: legacyTripCountry,
             startDate: dateRange.start,
             endDate: dateRange.end,
             chapterId,
@@ -152,7 +155,7 @@ export default function UnifiedCreateModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             title: safeTitle,
-            country: tripCountry || null,
+            country: legacyTripCountry,
             start_date: dateRange.start,
             end_date: dateRange.end,
             plan_id: planId,
@@ -354,9 +357,9 @@ export default function UnifiedCreateModal({
               </label>
 
               <div className="chapter-create-meta-grid">
-                <CountrySelect
-                  value={tripCountry}
-                  onChange={setTripCountry}
+                <CountryMultiSelect
+                  value={tripCountries}
+                  onChange={setTripCountries}
                   initialFavoriteCountries={favoriteCountries}
                 />
                 <DateRangeSelect

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import WorkspaceMenu from "@/components/WorkspaceMenu";
+import { formatCountriesDisplay, normalizeCountries } from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { loadUnifiedShareModal } from "@/lib/lazy-modals";
 import { getTripPack, type TripPackRecord } from "@/lib/offline/db";
@@ -184,7 +185,12 @@ export default function UnifiedWorkspaceHeader({
     startDate || endDate
       ? formatDateRange(startDate ?? null, endDate ?? null, "")
       : "";
-  const metaText = [country || null, dateRangeLabel || null, category || null]
+  const formattedCountry =
+    formatCountriesDisplay(normalizeCountries(country), {
+      maxVisible: 3,
+      separator: " · ",
+    }) || null;
+  const metaText = [formattedCountry, dateRangeLabel || null, category || null]
     .filter(Boolean)
     .join(" · ");
 

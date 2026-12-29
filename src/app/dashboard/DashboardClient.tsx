@@ -5,6 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  extractUniqueFilterCountries,
+  formatCountriesDisplay,
+  getChapterCountries,
+  matchesCountryFilter,
+} from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { formatOwnerCollectionTitle } from "@/lib/profile";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
@@ -44,6 +50,7 @@ export type UnifiedHomeItem = {
   title: string;
   subtitle: string | null;
   country: string | null;
+  countries?: string[];
   region: string | null;
   city: string | null;
   category: string | null;
@@ -194,9 +201,7 @@ export default function DashboardClient({
         }
       : null;
 
-  const countries = [
-    ...new Set(activeItems.map((item) => item.country).filter(Boolean)),
-  ].sort();
+  const countries = extractUniqueFilterCountries(activeItems);
 
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
   const activeFilterCount =
@@ -216,11 +221,12 @@ export default function DashboardClient({
         item.title,
         item.subtitle,
         item.country,
+        ...getChapterCountries(item),
         item.city,
         item.category,
       ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
     })
-    .filter((item) => !countryFilter || item.country === countryFilter)
+    .filter((item) => matchesCountryFilter(item, countryFilter))
     .filter((item) => !categoryFilter || item.category === categoryFilter)
     .filter((item) => {
       if (!moduleFilter) return true;
@@ -742,9 +748,16 @@ export default function DashboardClient({
                       )}
                     </div>
 
-                    {(item.country || item.category) && (
+                    {(getChapterCountries(item).length > 0 || item.category) && (
                       <div className="chapter-taxonomy">
-                        {item.country && <span>{item.country}</span>}
+                        {getChapterCountries(item).length > 0 && (
+                          <span>
+                            {formatCountriesDisplay(getChapterCountries(item), {
+                              maxVisible: 2,
+                              separator: ", ",
+                            })}
+                          </span>
+                        )}
                         {item.category && <span>{item.category}</span>}
                       </div>
                     )}

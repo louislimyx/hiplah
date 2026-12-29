@@ -17,6 +17,7 @@ import {
   loadChapterItineraryModal,
   loadShareQrModal,
 } from "@/lib/lazy-modals";
+import { formatCountriesDisplay, getChapterCountries } from "@/lib/countries";
 import { HEART_REACTION } from "@/lib/reactions";
 import { formatVideoDuration } from "@/lib/videoUploadRules";
 import type { PublicItinerary } from "@/lib/plan-types";
@@ -1201,6 +1202,17 @@ export default function ChapterViewer({
               <p>{activeChapter.subtitle}</p>
               <div className="chapter-meta">
                 <span>{activeChapter.dateRange}</span>
+                {formatCountriesDisplay(getChapterCountries(activeChapter), {
+                  maxVisible: 3,
+                  separator: " · ",
+                }) && (
+                  <span>
+                    {formatCountriesDisplay(getChapterCountries(activeChapter), {
+                      maxVisible: 3,
+                      separator: " · ",
+                    })}
+                  </span>
+                )}
                 {activeChapter.city && <span>{activeChapter.city}</span>}
                 {activeChapter.category && <span>{activeChapter.category}</span>}
               </div>
@@ -1385,6 +1397,17 @@ export default function ChapterViewer({
           <p>{activeChapter.subtitle}</p>
           <div className="chapter-meta">
             <span>{activeChapter.dateRange}</span>
+            {formatCountriesDisplay(getChapterCountries(activeChapter), {
+              maxVisible: 3,
+              separator: " · ",
+            }) && (
+              <span>
+                {formatCountriesDisplay(getChapterCountries(activeChapter), {
+                  maxVisible: 3,
+                  separator: " · ",
+                })}
+              </span>
+            )}
             {activeChapter.city && <span>{activeChapter.city}</span>}
             {activeChapter.category && <span>{activeChapter.category}</span>}
           </div>

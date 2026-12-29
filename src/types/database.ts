@@ -38,6 +38,7 @@ export type Database = {
           parent_chapter_id: string | null;
           sort_order: number;
           country: string | null;
+          countries: string[];
           region: string | null;
           city: string | null;
           category: string | null;
@@ -58,6 +59,7 @@ export type Database = {
           parent_chapter_id?: string | null;
           sort_order?: number;
           country?: string | null;
+          countries?: string[];
           region?: string | null;
           city?: string | null;
           category?: string | null;
@@ -77,6 +79,7 @@ export type Database = {
           parent_chapter_id?: string | null;
           sort_order?: number;
           country?: string | null;
+          countries?: string[];
           region?: string | null;
           city?: string | null;
           category?: string | null;

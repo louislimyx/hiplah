@@ -7,6 +7,12 @@ import {
   groupBy,
   resolveChapterCover,
 } from "@/lib/data/chapters";
+import {
+  getChapterCountries,
+  getPrimaryRegionForCountries,
+  normalizeCountries,
+  serializeCountriesLegacy,
+} from "@/lib/countries";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { generateMediaUrl, resolveChapterCoverUrl } from "@/lib/r2";
 import { getRegionForCountry } from "@/lib/taxonomy";
@@ -232,8 +238,20 @@ async function DashboardContent({
           : `tracker:${tracker!.id}`;
 
     const mediaMeta = chapter ? chapterMetaById.get(chapter.id) : undefined;
-    const country = chapter?.country ?? plan?.country ?? vault?.country ?? null;
-    const region = chapter?.region ?? getRegionForCountry(country);
+    const countries =
+      chapter && getChapterCountries(chapter).length > 0
+        ? getChapterCountries(chapter)
+        : normalizeCountries(plan?.country ?? vault?.country ?? null);
+    const country =
+      serializeCountriesLegacy(countries) ??
+      chapter?.country ??
+      plan?.country ??
+      vault?.country ??
+      null;
+    const region =
+      chapter?.region ??
+      getPrimaryRegionForCountries(countries) ??
+      getRegionForCountry(country);
     const startDate =
       chapter?.event_date ?? plan?.start_date ?? vault?.start_date ?? null;
     const endDate =
@@ -255,6 +273,7 @@ async function DashboardContent({
         "Untitled Trip",
       subtitle: chapter?.subtitle ?? null,
       country,
+      countries,
       region,
       city: chapter?.city ?? null,
       category: chapter?.category ?? null,

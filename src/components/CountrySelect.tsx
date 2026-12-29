@@ -14,18 +14,21 @@ type CountrySelectProps = {
   value: string;
   onChange: (value: string) => void;
   initialFavoriteCountries: string[];
+  suggestedCountries?: string[];
   label?: string;
 };
 
 type CountryOption = {
   name: string;
   isFavorite: boolean;
+  isSuggested?: boolean;
 };
 
 export default function CountrySelect({
   value,
   onChange,
   initialFavoriteCountries,
+  suggestedCountries = [],
   label = "Country",
 }: CountrySelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -53,14 +56,46 @@ export default function CountrySelect({
     () => new Set(favorites),
     [favorites],
   );
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const visibleSuggested = useMemo(() => {
+    const seen = new Set<string>();
+    const list: CountryOption[] = [];
+    for (const raw of suggestedCountries) {
+      const cleaned = raw.trim();
+      if (!cleaned) continue;
+      const lower = cleaned.toLocaleLowerCase();
+      if (seen.has(lower)) continue;
+      if (normalizedQuery && !lower.includes(normalizedQuery)) continue;
+      seen.add(lower);
+      list.push({
+        name: cleaned,
+        isFavorite: favoriteNames.has(cleaned),
+        isSuggested: true,
+      });
+    }
+    return list;
+  }, [favoriteNames, normalizedQuery, suggestedCountries]);
+  const suggestedLower = useMemo(
+    () => new Set(visibleSuggested.map((item) => item.name.toLocaleLowerCase())),
+    [visibleSuggested],
+  );
   const visibleFavorites = matchingCountries
-    .filter(({ name }) => favoriteNames.has(name))
+    .filter(
+      ({ name }) =>
+        favoriteNames.has(name) &&
+        !suggestedLower.has(name.toLocaleLowerCase()),
+    )
     .map(({ name }) => ({ name, isFavorite: true }));
   const visibleCountries = matchingCountries
-    .filter(({ name }) => !favoriteNames.has(name))
+    .filter(
+      ({ name }) =>
+        !favoriteNames.has(name) &&
+        !suggestedLower.has(name.toLocaleLowerCase()),
+    )
     .map(({ name }) => ({ name, isFavorite: false }));
   const options: (CountryOption | null)[] = [
     ...(!query ? [null] : []),
+    ...visibleSuggested,
     ...visibleFavorites,
     ...visibleCountries,
   ];
@@ -264,11 +299,30 @@ export default function CountrySelect({
                 onClick={() => selectOption(0)}
               />
             )}
+            {visibleSuggested.length > 0 && (
+              <p className="country-select-heading">Trip Countries</p>
+            )}
+            {visibleSuggested.map((country, index) => {
+              const optionIndex = index + (query ? 0 : 1);
+              return (
+                <CountryRow
+                  key={`suggested-${country.name}`}
+                  id={`${listboxId}-${optionIndex}`}
+                  active={activeIndex === optionIndex}
+                  selected={value === country.name}
+                  name={country.name}
+                  isFavorite={country.isFavorite}
+                  onClick={() => selectOption(optionIndex)}
+                  onToggleFavorite={() => toggleFavorite(country.name)}
+                />
+              );
+            })}
             {visibleFavorites.length > 0 && (
               <p className="country-select-heading">Favourites</p>
             )}
             {visibleFavorites.map((country, index) => {
-              const optionIndex = index + (query ? 0 : 1);
+              const optionIndex =
+                index + visibleSuggested.length + (query ? 0 : 1);
               return (
                 <CountryRow
                   key={country.name}
@@ -287,7 +341,10 @@ export default function CountrySelect({
             )}
             {visibleCountries.map((country, index) => {
               const optionIndex =
-                index + visibleFavorites.length + (query ? 0 : 1);
+                index +
+                visibleSuggested.length +
+                visibleFavorites.length +
+                (query ? 0 : 1);
               return (
                 <CountryRow
                   key={country.name}

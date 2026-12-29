@@ -313,6 +313,7 @@ export const mockChapter: Chapter = {
   dateRange: "12 NOV - 14 NOV 2026",
   location: "Melbourne, Australia",
   country: "Australia",
+  countries: ["Australia"],
   category: "Trip",
   eventDate: "2026-11-12",
   endDate: "2026-11-14",

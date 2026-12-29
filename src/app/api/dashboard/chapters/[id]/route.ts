@@ -5,7 +5,11 @@ import { normalizeDateRange } from "@/lib/dates";
 import { getOwnedChapter, ownerErrorResponse } from "@/lib/chapter-owner";
 import { deleteR2Objects } from "@/lib/r2";
 import {
-  getRegionForCountry,
+  getPrimaryRegionForCountries,
+  normalizeCountries,
+  serializeCountriesLegacy,
+} from "@/lib/countries";
+import {
   isChapterCategory,
   isSubchapterTag,
 } from "@/lib/taxonomy";
@@ -23,6 +27,7 @@ type ChapterUpdateInput = {
   visibility?: unknown;
   allowDownloads?: unknown;
   country?: unknown;
+  countries?: unknown;
   city?: unknown;
   category?: unknown;
   tag?: unknown;
@@ -64,12 +69,25 @@ export async function PATCH(
       { status: 400 },
     );
   }
-  const country =
-    input.country === undefined
-      ? undefined
+  const hasCountriesUpdate =
+    input.countries !== undefined || input.country !== undefined;
+  const nextCountries = !hasCountriesUpdate
+    ? undefined
+    : Array.isArray(input.countries)
+      ? normalizeCountries(
+          input.countries.filter((c): c is string => typeof c === "string"),
+        )
       : typeof input.country === "string"
-        ? input.country.trim() || null
-        : null;
+        ? normalizeCountries(input.country)
+        : [];
+  const effectiveCountries =
+    nextCountries && chapter.parent_chapter_id && nextCountries.length > 1
+      ? nextCountries.slice(0, 1)
+      : nextCountries;
+  const country =
+    effectiveCountries === undefined
+      ? undefined
+      : serializeCountriesLegacy(effectiveCountries);
   const city =
     input.city === undefined
       ? undefined
@@ -143,8 +161,12 @@ export async function PATCH(
       allow_downloads: chapter.parent_chapter_id
         ? undefined
         : input.allowDownloads,
+      countries: effectiveCountries,
       country,
-      region: country === undefined ? undefined : getRegionForCountry(country),
+      region:
+        effectiveCountries === undefined
+          ? undefined
+          : getPrimaryRegionForCountries(effectiveCountries),
       city,
       category,
       tag: chapter.parent_chapter_id ? tag : undefined,

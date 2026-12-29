@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import BrandMark from "@/components/BrandMark";
 import QuickCurrencyConverter from "@/components/QuickCurrencyConverter";
 import TripPlanOptionCView from "@/components/TripPlanOptionCView";
+import { formatCountriesDisplay, getChapterCountries } from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { formatMinorAmount } from "@/lib/financeMath";
 import { loadVaultEmailViewerModal } from "@/lib/lazy-modals";
@@ -169,7 +170,12 @@ export default function UnifiedTripCompanionClient({
     trip.start_date || trip.end_date
       ? formatDateRange(trip.start_date, trip.end_date, "")
       : "";
-  const metaLine = [trip.country, dateRange].filter(Boolean).join(" · ");
+  const formattedCountries =
+    formatCountriesDisplay(getChapterCountries(trip), {
+      maxVisible: 3,
+      separator: " · ",
+    }) || null;
+  const metaLine = [formattedCountries, dateRange].filter(Boolean).join(" · ");
 
   return (
     <main className="plan-shell companion-trip-shell">

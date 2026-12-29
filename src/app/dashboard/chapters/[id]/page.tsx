@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { getChapterCountries } from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { getUserQuotaUsage } from "@/lib/data/quotas";
 import { toAccountQuotaUsage } from "@/lib/quotas";
@@ -459,6 +460,7 @@ async function toViewerChapter(
     ).toUpperCase(),
     location: "",
     country: chapter.country,
+    countries: getChapterCountries(chapter),
     city: chapter.city,
     category: chapter.category,
     tag: chapter.tag,

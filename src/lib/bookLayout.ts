@@ -1,3 +1,4 @@
+import { formatCountriesDisplay, getChapterCountries } from "@/lib/countries";
 import type { Chapter, Photo } from "@/types/chapter";
 
 export type PlateShape = "portrait" | "square" | "landscape";
@@ -348,7 +349,15 @@ export function buildBookStructure(
       subtitle: null,
       dateRange: cleanDateRange(chapter.dateRange),
       location:
-        [chapter.city, chapter.country].filter(Boolean).join(", ") || null,
+        [
+          chapter.city,
+          formatCountriesDisplay(getChapterCountries(chapter), {
+            maxVisible: 3,
+            separator: ", ",
+          }),
+        ]
+          .filter(Boolean)
+          .join(", ") || null,
       tag: null,
       photoCount: mainPlates.length,
       rows: groupPlatesIntoRows(mainPlates, {
@@ -375,8 +384,15 @@ export function buildBookStructure(
       subtitle: cleanSubtitle(subchapter.subtitle),
       dateRange: subDate,
       location:
-        [subchapter.city, subchapter.country].filter(Boolean).join(", ") ||
-        null,
+        [
+          subchapter.city,
+          formatCountriesDisplay(getChapterCountries(subchapter), {
+            maxVisible: 3,
+            separator: ", ",
+          }),
+        ]
+          .filter(Boolean)
+          .join(", ") || null,
       tag: subchapter.tag ?? null,
       photoCount: subPlates.length,
       rows: groupPlatesIntoRows(subPlates, {

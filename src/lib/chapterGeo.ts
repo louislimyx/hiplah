@@ -272,15 +272,19 @@ export function resolveChapterGeo(input: {
 }): ChapterLocation | null {
   const city = normalize(input.city);
   const region = normalize(input.region);
-  const country = normalize(input.country);
+  const countryCandidates = (input.country ?? "")
+    .split(",")
+    .map((part) => normalize(part))
+    .filter(Boolean);
+  const country = countryCandidates[0] ?? "";
 
   const matchedCity = CITIES.find(
     (place) =>
       place.aliases.includes(city) &&
-      (!country ||
+      (countryCandidates.length === 0 ||
         !place.countries ||
         place.countries.some((candidate) =>
-          aliasesForCountry(country).includes(candidate),
+          countryCandidates.some((c) => aliasesForCountry(c).includes(candidate)),
         )),
   );
   if (matchedCity) return toLocation(matchedCity, "city");
@@ -288,14 +292,20 @@ export function resolveChapterGeo(input: {
   const matchedRegion = REGIONS.find(
     (place) =>
       place.aliases.includes(region) &&
-      (!country ||
+      (countryCandidates.length === 0 ||
         !place.countries ||
         place.countries.some((candidate) =>
-          aliasesForCountry(country).includes(candidate),
+          countryCandidates.some((c) => aliasesForCountry(c).includes(candidate)),
         )),
   );
   if (matchedRegion) return toLocation(matchedRegion, "region");
 
+  for (const candidate of countryCandidates) {
+    const matchedCountry = COUNTRIES.find((place) =>
+      place.aliases.includes(candidate),
+    );
+    if (matchedCountry) return toLocation(matchedCountry, "country");
+  }
   const matchedCountry = COUNTRIES.find((place) =>
     place.aliases.includes(country),
   );

@@ -1,3 +1,4 @@
+import { normalizeCountries } from "@/lib/countries";
 import type { PlanDay, PlanStop } from "@/lib/plan-types";
 import { COUNTRIES } from "@/lib/taxonomy";
 
@@ -825,7 +826,10 @@ export function selectBestGeocodeCandidate(
   candidates: GeocodeCandidate[],
   context: GeocodeValidationContext = {},
 ): LatLng | null {
-  const expectedNorm = normalizeCountryName(context.expectedCountry);
+  const expectedCountries = normalizeCountries(context.expectedCountry).map(
+    (c) => normalizeCountryName(c),
+  );
+  const expectedSet = new Set(expectedCountries.filter(Boolean));
   let best: { coords: LatLng; score: number } | null = null;
 
   for (const cand of candidates) {
@@ -833,7 +837,11 @@ export function selectBestGeocodeCandidate(
 
     const candCountryNorm = normalizeCountryName(cand.country);
     // Strict country conflict rejection when expectedCountry is known
-    if (expectedNorm && candCountryNorm && candCountryNorm !== expectedNorm) {
+    if (
+      expectedSet.size > 0 &&
+      candCountryNorm &&
+      !expectedSet.has(candCountryNorm)
+    ) {
       continue;
     }
 
@@ -857,7 +865,7 @@ export function selectBestGeocodeCandidate(
     }
 
     let score = 0;
-    if (expectedNorm && candCountryNorm === expectedNorm) {
+    if (expectedSet.size > 0 && expectedSet.has(candCountryNorm)) {
       score += 50;
     }
 
@@ -967,7 +975,10 @@ export function buildProgressiveGeocodeQueries(input: {
   const title = input.title?.trim() || "";
   const address = input.address?.trim() || "";
   const nightArea = input.nightArea?.trim() || "";
-  const planCountry = input.country?.trim() || "";
+  const parsedPlanCountries = normalizeCountries(input.country);
+  // Never blindly append a multi-country string ("Kazakhstan, Kyrgyzstan") as a single bias
+  const planCountry =
+    parsedPlanCountries.length === 1 ? parsedPlanCountries[0] : "";
 
   const combined = [title, address, nightArea].filter(Boolean).join(", ");
   if (!combined || isNonLocationPlaceholder(combined)) {
@@ -1083,6 +1094,9 @@ export function collectOverviewMissingStayTargets(
 
     const combined = [stayName, nightArea].filter(Boolean).join(", ");
     const explicitCountry = detectExplicitCountry(combined);
+    const parsedCountries = normalizeCountries(country);
+    const singlePlanCountry =
+      parsedCountries.length === 1 ? parsedCountries[0] : null;
     const hasStreetNumber = /\b\d+[a-z]?\s+[a-z]/i.test(combined);
 
     targets.push({
@@ -1092,7 +1106,7 @@ export function collectOverviewMissingStayTargets(
       label,
       existingUrl: day.stay_map_url?.trim() || null,
       queries,
-      expectedCountry: explicitCountry ?? country?.trim() ?? null,
+      expectedCountry: explicitCountry ?? singlePlanCountry,
       isBroadStay: !hasStreetNumber,
       fingerprint: `${stayName}|${nightArea}|${day.stay_map_url?.trim() || ""}`,
     });
@@ -1146,6 +1160,9 @@ export function collectDayMissingStopTargets(
 
     const combined = [title, address, day.night_area].filter(Boolean).join(", ");
     const explicitCountry = detectExplicitCountry(combined);
+    const parsedCountries = normalizeCountries(country);
+    const singlePlanCountry =
+      parsedCountries.length === 1 ? parsedCountries[0] : null;
 
     targets.push({
       id: `stop:${stop.id}`,
@@ -1155,7 +1172,7 @@ export function collectDayMissingStopTargets(
       label,
       existingUrl: stop.map_url?.trim() || null,
       queries,
-      expectedCountry: explicitCountry ?? country?.trim() ?? null,
+      expectedCountry: explicitCountry ?? singlePlanCountry,
       isBroadStay: false,
       fingerprint: `${title}|${address}|${stop.map_url?.trim() || ""}`,
     });

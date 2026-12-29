@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import CountrySelect from "@/components/CountrySelect";
+import CountryMultiSelect from "@/components/CountryMultiSelect";
 import DateRangeSelect from "@/components/DateRangeSelect";
+import { normalizeCountries, serializeCountriesLegacy } from "@/lib/countries";
 import { getLocalTodayDateString, normalizeCreationDateRange } from "@/lib/dates";
 import {
   MAX_CHAPTER_SUBTITLE_LENGTH,
@@ -36,7 +37,7 @@ export default function CreateChapterModal({
   const today = getLocalTodayDateString();
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
-  const [country, setCountry] = useState("");
+  const [countries, setCountries] = useState<string[]>([]);
   const [category, setCategory] = useState("");
   const [eventDate, setEventDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
@@ -64,8 +65,8 @@ export default function CreateChapterModal({
     if (!title.trim()) {
       setTitle(plan.title.slice(0, MAX_CHAPTER_TITLE_LENGTH));
     }
-    if (!country && plan.country) {
-      setCountry(plan.country);
+    if (countries.length === 0 && plan.country) {
+      setCountries(normalizeCountries(plan.country));
     }
     if (!datesCustomized && plan.start_date) {
       setEventDate(plan.start_date);
@@ -93,7 +94,8 @@ export default function CreateChapterModal({
         body: JSON.stringify({
           title: title.trim(),
           subtitle: subtitle.trim(),
-          country,
+          countries,
+          country: serializeCountriesLegacy(countries),
           category,
           eventDate: dateRange.start,
           endDate: dateRange.end,
@@ -201,9 +203,9 @@ export default function CreateChapterModal({
             </label>
 
             <div className="chapter-create-meta-grid">
-              <CountrySelect
-                value={country}
-                onChange={setCountry}
+              <CountryMultiSelect
+                value={countries}
+                onChange={setCountries}
                 initialFavoriteCountries={favoriteCountries}
               />
               <label className="plan-field plan-visibility-select">

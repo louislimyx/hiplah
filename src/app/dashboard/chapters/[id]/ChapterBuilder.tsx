@@ -30,7 +30,13 @@ import {
   type LinkedPlanDaySummary,
 } from "@/lib/planSync";
 import { formatVisibilityLabel } from "@/lib/visibility";
+import CountryMultiSelect from "@/components/CountryMultiSelect";
 import CountrySelect from "@/components/CountrySelect";
+import {
+  getChapterCountries,
+  normalizeCountries,
+  serializeCountriesLegacy,
+} from "@/lib/countries";
 import DateRangeSelect from "@/components/DateRangeSelect";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
@@ -130,6 +136,7 @@ type ChapterDetails = {
   visibility: ChapterVisibility;
   allowDownloads: boolean;
   country: string;
+  countries: string[];
   city: string;
   category: string;
   tag: string;
@@ -345,7 +352,8 @@ export default function ChapterBuilder({
     endDateCustomized: false,
     visibility: chapter.visibility === "profile" ? "shareable" : chapter.visibility,
     allowDownloads: chapter.allow_downloads,
-    country: chapter.country ?? "",
+    country: getChapterCountries(chapter).length === 1 ? getChapterCountries(chapter)[0] : "",
+    countries: getChapterCountries(chapter).length === 1 ? getChapterCountries(chapter) : [],
     city: "",
     category: "",
     tag: "",
@@ -692,10 +700,12 @@ export default function ChapterBuilder({
       }
       if (payload.plan) {
         setLinkedTripPlan(payload.plan);
+        const syncedCountries = normalizeCountries(payload.plan.country);
         const syncedMeta: ChapterDetails = {
           ...savedDetails,
           title: payload.plan.title,
-          country: payload.plan.country ?? "",
+          country: serializeCountriesLegacy(syncedCountries) ?? "",
+          countries: syncedCountries,
           eventDate: payload.plan.start_date ?? savedDetails.eventDate,
           endDate:
             payload.plan.end_date ??
@@ -1624,6 +1634,10 @@ export default function ChapterBuilder({
           parentChapterId,
           title: newSubchapterDetails.title,
           subtitle: newSubchapterDetails.subtitle,
+          country: newSubchapterDetails.country || null,
+          countries: newSubchapterDetails.country
+            ? [newSubchapterDetails.country]
+            : [],
           city: newSubchapterDetails.city,
           category: newSubchapterDetails.category,
           tag: newSubchapterDetails.tag || null,
@@ -1658,7 +1672,8 @@ export default function ChapterBuilder({
         endDateCustomized: false,
         visibility: chapter.visibility,
         allowDownloads: details.allowDownloads,
-        country: chapter.country ?? "",
+        country: details.countries.length === 1 ? details.countries[0] : "",
+        countries: details.countries.length === 1 ? details.countries : [],
         city: "",
         category: "",
         tag: "",
@@ -2015,6 +2030,10 @@ export default function ChapterBuilder({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...subchapterDetails,
+            country: subchapterDetails.country || null,
+            countries: subchapterDetails.country
+              ? [subchapterDetails.country]
+              : [],
             tag: subchapterDetails.tag || null,
             eventDate: dateRange.start,
             endDate: dateRange.end,
@@ -2322,6 +2341,8 @@ export default function ChapterBuilder({
             <EditorialSubchapterForm
               details={newSubchapterDetails}
               onChange={setNewSubchapterDetails}
+              initialFavoriteCountries={initialFavoriteCountries}
+              parentCountries={details.countries}
               pending={subchapterPending}
               onSubmit={createSubchapter}
               onCancel={() => setIsCreatingSubchapter(false)}
@@ -2412,6 +2433,8 @@ export default function ChapterBuilder({
                   <SubchapterDetailsForm
                     details={subchapterDetails}
                     onChange={setSubchapterDetails}
+                    initialFavoriteCountries={initialFavoriteCountries}
+                    parentCountries={details.countries}
                   />
                   <div className="chapter-subdetails-footer">
                     <div className="chapter-subdetails-reorder">
@@ -2604,11 +2627,15 @@ export default function ChapterBuilder({
               />
             </label>
             <div className="chapter-settings-meta-grid">
-              <CountrySelect
-                value={details.country}
+              <CountryMultiSelect
+                value={details.countries}
                 initialFavoriteCountries={initialFavoriteCountries}
-                onChange={(country) => {
-                  setDetails((current) => ({ ...current, country }));
+                onChange={(countries) => {
+                  setDetails((current) => ({
+                    ...current,
+                    countries,
+                    country: serializeCountriesLegacy(countries) ?? "",
+                  }));
                   setMetadataStatus("idle");
                 }}
               />
@@ -3647,6 +3674,7 @@ function InfoTooltip({ align = "left" }: { align?: "left" | "right" }) {
 function toChapterDetails(chapter: ChapterRow): ChapterDetails {
   const eventDate = chapter.event_date ?? getLocalTodayDateString();
   const endDate = chapter.end_date ?? eventDate;
+  const countries = getChapterCountries(chapter);
   return {
     title: chapter.title,
     subtitle: chapter.subtitle ?? "",
@@ -3655,7 +3683,8 @@ function toChapterDetails(chapter: ChapterRow): ChapterDetails {
     endDateCustomized: Boolean(chapter.end_date && chapter.end_date !== eventDate),
     visibility: chapter.visibility,
     allowDownloads: chapter.allow_downloads,
-    country: chapter.country ?? "",
+    country: serializeCountriesLegacy(countries) ?? "",
+    countries,
     city: chapter.city ?? "",
     category: chapter.category ?? "",
     tag: chapter.tag ?? "",
@@ -3665,12 +3694,16 @@ function toChapterDetails(chapter: ChapterRow): ChapterDetails {
 function EditorialSubchapterForm({
   details,
   onChange,
+  initialFavoriteCountries,
+  parentCountries,
   pending,
   onSubmit,
   onCancel,
 }: {
   details: ChapterDetails;
   onChange: (details: ChapterDetails) => void;
+  initialFavoriteCountries: string[];
+  parentCountries: string[];
   pending: boolean;
   onSubmit: () => Promise<void>;
   onCancel: () => void;
@@ -3702,6 +3735,18 @@ function EditorialSubchapterForm({
         max={MAX_CHAPTER_SUBTITLE_LENGTH}
       />
       <div className="subchapter-metadata-grid">
+        <CountrySelect
+          value={details.country}
+          initialFavoriteCountries={initialFavoriteCountries}
+          suggestedCountries={parentCountries}
+          onChange={(country) =>
+            onChange({
+              ...details,
+              country,
+              countries: country ? [country] : [],
+            })
+          }
+        />
         <label>
           City
           <input
@@ -3762,9 +3807,13 @@ function EditorialSubchapterForm({
 function SubchapterDetailsForm({
   details,
   onChange,
+  initialFavoriteCountries,
+  parentCountries,
 }: {
   details: ChapterDetails;
   onChange: (details: ChapterDetails) => void;
+  initialFavoriteCountries: string[];
+  parentCountries: string[];
 }) {
   return (
     <div className="chapter-subdetails-form">
@@ -3797,6 +3846,18 @@ function SubchapterDetailsForm({
         />
       </label>
       <div className="subchapter-metadata-grid">
+        <CountrySelect
+          value={details.country}
+          initialFavoriteCountries={initialFavoriteCountries}
+          suggestedCountries={parentCountries}
+          onChange={(country) =>
+            onChange({
+              ...details,
+              country,
+              countries: country ? [country] : [],
+            })
+          }
+        />
         <label className="plan-field">
           <span>City</span>
           <input
@@ -4136,6 +4197,8 @@ function chapterDetailsEqual(left: ChapterDetails, right: ChapterDetails) {
     left.visibility === right.visibility &&
     left.allowDownloads === right.allowDownloads &&
     left.country === right.country &&
+    left.countries.length === right.countries.length &&
+    left.countries.every((item, idx) => item === right.countries[idx]) &&
     left.city === right.city &&
     left.category === right.category &&
     left.tag === right.tag

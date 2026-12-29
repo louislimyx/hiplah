@@ -15,6 +15,7 @@ import {
   buildBookStructure,
   type BookPlate,
 } from "@/lib/bookLayout";
+import { formatCountriesDisplay, getChapterCountries } from "@/lib/countries";
 import { HEART_REACTION } from "@/lib/reactions";
 import { formatVideoDuration } from "@/lib/videoUploadRules";
 import type { Chapter, GuestNote, Photo } from "@/types/chapter";
@@ -337,11 +338,15 @@ export default function ChapterBookView({
     }
   }
 
+  const coverCountries = formatCountriesDisplay(getChapterCountries(chapter), {
+    maxVisible: 3,
+    separator: " · ",
+  });
   const coverMetaParts = [
     chapter.dateRange && chapter.dateRange !== "UNDATED CHAPTER"
       ? chapter.dateRange
       : null,
-    [chapter.city, chapter.country].filter(Boolean).join(", ") || null,
+    [chapter.city, coverCountries].filter(Boolean).join(", ") || null,
     chapter.category || null,
   ].filter(Boolean);
 

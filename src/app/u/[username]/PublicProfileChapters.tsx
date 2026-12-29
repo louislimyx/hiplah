@@ -4,6 +4,12 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import {
+  extractUniqueFilterCountries,
+  formatCountriesDisplay,
+  getChapterCountries,
+  matchesCountryFilter,
+} from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { CHAPTER_CATEGORIES } from "@/lib/taxonomy";
 import BrandMark from "@/components/BrandMark";
@@ -24,6 +30,7 @@ export type PublicProfileChapter = {
   city: string | null;
   region: string | null;
   country: string | null;
+  countries?: string[] | null;
   category: string | null;
   event_date: string | null;
   end_date: string | null;
@@ -46,7 +53,7 @@ export default function PublicProfileChapters({
   const [countryFilter, setCountryFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
-  const countries = [...new Set(chapters.map((chapter) => chapter.country).filter(Boolean))].sort();
+  const countries = extractUniqueFilterCountries(chapters);
   const categories = CHAPTER_CATEGORIES;
   const activeFilterCount =
     Number(Boolean(searchQuery.trim())) +
@@ -55,10 +62,15 @@ export default function PublicProfileChapters({
   const filteredChapters = chapters
     .filter((chapter) => {
       if (!normalizedSearch) return true;
-      return [chapter.title, chapter.subtitle, chapter.country, chapter.category]
-        .some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
+      return [
+        chapter.title,
+        chapter.subtitle,
+        chapter.country,
+        ...getChapterCountries(chapter),
+        chapter.category,
+      ].some((value) => value?.toLocaleLowerCase().includes(normalizedSearch));
     })
-    .filter((chapter) => !countryFilter || chapter.country === countryFilter)
+    .filter((chapter) => matchesCountryFilter(chapter, countryFilter))
     .filter((chapter) => !categoryFilter || chapter.category === categoryFilter);
   const calendarChapters = filteredChapters.map((chapter) => ({
     id: chapter.id,
@@ -215,9 +227,16 @@ export default function PublicProfileChapters({
                 <h2>{chapter.title}</h2>
               </Link>
               {chapter.subtitle && <p>{chapter.subtitle}</p>}
-              {(chapter.country || chapter.category) && (
+              {(getChapterCountries(chapter).length > 0 || chapter.category) && (
                 <div className="chapter-taxonomy">
-                  {chapter.country && <span>{chapter.country}</span>}
+                  {getChapterCountries(chapter).length > 0 && (
+                    <span>
+                      {formatCountriesDisplay(getChapterCountries(chapter), {
+                        maxVisible: 2,
+                        separator: ", ",
+                      })}
+                    </span>
+                  )}
                   {chapter.category && <span>{chapter.category}</span>}
                 </div>
               )}

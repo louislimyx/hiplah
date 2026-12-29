@@ -60,12 +60,13 @@ export type UnifiedCompanionTripData = {
   link_id: string;
   title: string;
   country: string | null;
+  countries: string[];
   start_date: string | null;
   end_date: string | null;
   share_plan: boolean;
   share_finance: boolean;
   share_vault: boolean;
-  journal: { title: string; share_token: string } | null;
+  journal: { title: string; share_token: string; countries?: string[] } | null;
   plan: {
     plan: Pick<
       Plan,
@@ -193,12 +194,13 @@ export async function loadUnifiedCompanionTrip(
     link_id: string;
     title: string;
     country: string | null;
+    countries?: string[] | null;
     start_date: string | null;
     end_date: string | null;
     share_plan: boolean;
     share_finance: boolean;
     share_vault: boolean;
-    journal: { title: string; share_token: string } | null;
+    journal: { title: string; share_token: string; countries?: string[] } | null;
     plan: {
       plan: Pick<Plan, "id" | "title" | "country" | "start_date" | "end_date">;
       days: PlanDay[];
@@ -294,6 +296,7 @@ export async function loadUnifiedCompanionTrip(
     link_id: raw.link_id,
     title: raw.title,
     country: raw.country,
+    countries: Array.isArray(raw.countries) ? raw.countries : [],
     start_date: raw.start_date,
     end_date: raw.end_date,
     share_plan: raw.share_plan,

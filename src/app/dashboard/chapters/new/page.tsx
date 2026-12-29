@@ -54,6 +54,7 @@ export default async function NewChapterPage() {
     parent_chapter_id: null,
     sort_order: quota.topLevelChapterCount,
     country: null,
+    countries: [],
     region: null,
     city: null,
     category: null,

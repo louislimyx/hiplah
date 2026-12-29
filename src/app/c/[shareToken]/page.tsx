@@ -10,6 +10,7 @@ import {
   getAccessibleChapterScope,
   resolveChapterCover,
 } from "@/lib/data/chapters";
+import { formatCountriesDisplay, getChapterCountries } from "@/lib/countries";
 import { formatDateRange } from "@/lib/dates";
 import { generateMediaUrl } from "@/lib/r2";
 import { HEART_REACTION } from "@/lib/reactions";
@@ -56,9 +57,18 @@ export async function generateMetadata({
     throw new Error(`Unable to load chapter preview: ${photoError.message}`);
   }
 
+  const countriesDisplay = formatCountriesDisplay(
+    getChapterCountries(chapter),
+    { maxVisible: 3, separator: " · " },
+  );
   const description =
     chapter.subtitle?.trim().slice(0, 160) ||
-    "View this HD photo chapter on hiplah.";
+    (countriesDisplay
+      ? `${countriesDisplay} - View this HD photo chapter on hiplah.`
+      : "View this HD photo chapter on hiplah.");
+  const ogTitle = countriesDisplay
+    ? `${chapter.title} · ${countriesDisplay}`
+    : chapter.title;
   const imageUrl = photos && photos.length > 0
     ? `/c/${shareToken}/og-image`
     : undefined;
@@ -68,18 +78,18 @@ export async function generateMetadata({
     description,
     robots: { index: false, follow: false },
     openGraph: {
-      title: chapter.title,
+      title: ogTitle,
       description,
       type: "website",
       url: `/c/${shareToken}`,
       siteName: "hiplah",
       images: imageUrl
-        ? [{ url: imageUrl, width: 1200, height: 630, alt: chapter.title }]
+        ? [{ url: imageUrl, width: 1200, height: 630, alt: ogTitle }]
         : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title: chapter.title,
+      title: ogTitle,
       description,
       images: imageUrl ? [imageUrl] : undefined,
     },
@@ -378,6 +388,7 @@ async function toViewerChapter(
     ).toUpperCase(),
     location: "",
     country: chapter.country,
+    countries: getChapterCountries(chapter),
     city: chapter.city,
     category: chapter.category,
     tag: chapter.tag,
