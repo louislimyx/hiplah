@@ -218,13 +218,13 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
 | **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`), self-hosted `pdfjs-dist` worker (`public/pdf.worker.min.mjs`), and IndexedDB (`hiplah_offline_v1`) centralized Offline Packs (`/offline`) across Vault, Plan, and Finance |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `029`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `030`)
 
 ```
 auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
              │                           preferred_currency, quick_converter_currency)
              ├── 1:N ── public.chapters (parent_chapter_id self-FK, visibility, allow_downloads, share_token,
-             │                           country, region, city, category, event_date, end_date, view_count)
+             │                           country, countries[], region, city, category, event_date, end_date, view_count)
              │               └── 1:N ── public.photos (original_key, display_key, thumb_key, media_type ['photo'|'video'],
              │                                         video_key, video_mime_type, video_duration_seconds, video_size_bytes,
              │                                         is_cover [unique partial idx], file_size_bytes, file_hash [indexed],
