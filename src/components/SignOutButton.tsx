@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { clearAllOfflineData } from "@/lib/offline/db";
-import { createClient } from "@/lib/supabase/client";
 
 export default function SignOutButton({
   className,
@@ -29,6 +28,7 @@ export default function SignOutButton({
         throw new Error(payload?.error ?? "Unable to sign out.");
       }
 
+      const { createClient } = await import("@/lib/supabase/client");
       const supabase = createClient();
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) {

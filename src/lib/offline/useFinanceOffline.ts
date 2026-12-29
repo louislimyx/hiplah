@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeBalancesAndSettlements } from "@/lib/financeMath";
 import {
   deleteFinanceOutboxItem,
@@ -54,40 +54,73 @@ export function useFinanceOffline<
   const [savingOffline, setSavingOffline] = useState(false);
   const [outboxItems, setOutboxItems] = useState<FinanceOutboxItem[]>([]);
   const [syncingOutbox, setSyncingOutbox] = useState(false);
+  const detailRef = useRef(detail);
+  const onHydratedFromOfflineRef = useRef(onHydratedFromOffline);
 
-  // Load existing offline snapshot status & pending outbox items on mount
+  useEffect(() => {
+    detailRef.current = detail;
+  }, [detail]);
+
+  useEffect(() => {
+    onHydratedFromOfflineRef.current = onHydratedFromOffline;
+  }, [onHydratedFromOffline]);
+
+  // Load existing offline snapshot status & pending outbox items on mount/scope change
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      getFinanceSnapshot<TDetail>(scopeKey),
-      listFinanceOutboxForScope(scopeKey),
-    ]).then(([snap, items]) => {
-      if (!active) return;
-      if (snap) {
-        setSavedAt(snap.savedAt);
-        if (!navigator.onLine && !detail && onHydratedFromOffline) {
-          onHydratedFromOffline(snap.payload);
+    const load = () => {
+      void Promise.all([
+        getFinanceSnapshot<TDetail>(scopeKey),
+        listFinanceOutboxForScope(scopeKey),
+      ]).then(([snap, items]) => {
+        if (!active) return;
+        if (snap) {
+          setSavedAt(snap.savedAt);
+          if (!navigator.onLine && !detailRef.current && onHydratedFromOfflineRef.current) {
+            onHydratedFromOfflineRef.current(snap.payload);
+          }
         }
-      }
-      setOutboxItems(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-    });
+        setOutboxItems(items.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      });
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(load, { timeout: 1000 });
+      return () => {
+        active = false;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = window.setTimeout(load, 150);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [detail, onHydratedFromOffline, scopeKey]);
+  }, [scopeKey]);
 
   // Quietly refresh saved snapshot whenever detail changes while online
   useEffect(() => {
     if (!savedAt || !online || !detail) return;
-    const nowIso = new Date().toISOString();
-    void putFinanceSnapshot({
-      scopeKey,
-      trackerId,
-      mode,
-      title: detail.tracker.title,
-      savedAt: nowIso,
-      payload: detail,
-    });
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (!active) return;
+      const nowIso = new Date().toISOString();
+      void putFinanceSnapshot({
+        scopeKey,
+        trackerId,
+        mode,
+        title: detail.tracker.title,
+        savedAt: nowIso,
+        payload: detail,
+      });
+    }, 400);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [detail, mode, online, savedAt, scopeKey, trackerId]);
 
   const handleSaveOffline = useCallback(async () => {

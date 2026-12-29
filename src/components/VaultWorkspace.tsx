@@ -11,11 +11,11 @@ import DateRangeSelect from "@/components/DateRangeSelect";
 import { useOnlineStatus } from "@/components/OfflineProvider";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import VaultBookingCard from "@/components/VaultBookingCard";
-import VaultBookingDrawer from "@/components/VaultBookingDrawer";
 import {
   loadPushToFinanceModal,
   loadPushToPlanModal,
   loadVaultAiImportModal,
+  loadVaultBookingDrawer,
   loadVaultBookingModal,
   loadVaultDriverCardModal,
   loadVaultEmailViewerModal,
@@ -39,6 +39,7 @@ import {
   type VaultPlanDayOption,
 } from "@/lib/vault-types";
 
+const VaultBookingDrawer = dynamic(loadVaultBookingDrawer, { ssr: false });
 const VaultBookingModal = dynamic(loadVaultBookingModal, { ssr: false });
 const VaultAiImportModal = dynamic(loadVaultAiImportModal, { ssr: false });
 const VaultDriverCardModal = dynamic(loadVaultDriverCardModal, { ssr: false });
@@ -1332,33 +1333,35 @@ export default function VaultWorkspace({
         onConfirm={handleDeleteVault}
       />
 
-      <VaultBookingDrawer
-        vaultId={vault.id}
-        booking={drawerBooking}
-        linkedPlanId={vault.plan_id}
-        linkedFinanceId={vault.finance_tracker_id}
-        onClose={() => setDrawerBookingId(null)}
-        onEdit={openEditBooking}
-        onDelete={handleDeleteSingleBooking}
-        onOpenDriverCard={(b) => setDriverBooking(b)}
-        onOpenTicketViewer={(b, attachmentId) =>
-          setTicketViewerState({ booking: b, attachmentId })
-        }
-        onOpenEmail={(b) => setEmailViewerBooking(b)}
-        onReview={(b) => {
-          setDrawerBookingId(null);
-          setReviewBooking(b);
-        }}
-        onPushToPlan={(b) => {
-          setDrawerBookingId(null);
-          setPushPlanBooking(b);
-        }}
-        onPushToFinance={(b) => {
-          setDrawerBookingId(null);
-          setPushFinanceBooking(b);
-        }}
-        onBookingUpdated={handleBookingUpdated}
-      />
+      {drawerBooking && (
+        <VaultBookingDrawer
+          vaultId={vault.id}
+          booking={drawerBooking}
+          linkedPlanId={vault.plan_id}
+          linkedFinanceId={vault.finance_tracker_id}
+          onClose={() => setDrawerBookingId(null)}
+          onEdit={openEditBooking}
+          onDelete={handleDeleteSingleBooking}
+          onOpenDriverCard={(b) => setDriverBooking(b)}
+          onOpenTicketViewer={(b, attachmentId) =>
+            setTicketViewerState({ booking: b, attachmentId })
+          }
+          onOpenEmail={(b) => setEmailViewerBooking(b)}
+          onReview={(b) => {
+            setDrawerBookingId(null);
+            setReviewBooking(b);
+          }}
+          onPushToPlan={(b) => {
+            setDrawerBookingId(null);
+            setPushPlanBooking(b);
+          }}
+          onPushToFinance={(b) => {
+            setDrawerBookingId(null);
+            setPushFinanceBooking(b);
+          }}
+          onBookingUpdated={handleBookingUpdated}
+        />
+      )}
 
       {pushPlanBooking && vault.linked_plan && (
         <PushToPlanModal

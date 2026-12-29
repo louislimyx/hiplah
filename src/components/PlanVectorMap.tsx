@@ -401,9 +401,39 @@ export default function PlanVectorMap({
     };
   }, []);
 
+  const [isVisible, setIsVisible] = useState(
+    () => typeof IntersectionObserver === "undefined",
+  );
+  const shouldInitMap = isVisible || isMaximized;
+
+  // Defer WebGL initialization and OSRM fetching until map enters near-viewport or is maximized
+  useEffect(() => {
+    if (shouldInitMap || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 240 && rect.bottom > -240) {
+      queueMicrotask(() => setIsVisible(true));
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") {
+      queueMicrotask(() => setIsVisible(true));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [shouldInitMap]);
+
   // Fetch OSRM road/walking polyline in day mode (with 3s timeout, cache, and instant fallback)
   useEffect(() => {
-    if (!osrmKey) return;
+    if (!shouldInitMap || !osrmKey) return;
 
     const cached = readCachedOsrm(osrmKey);
     if (cached) {
@@ -445,11 +475,11 @@ export default function PlanVectorMap({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [osrmKey, stopPins, routeProfile]);
+  }, [shouldInitMap, osrmKey, stopPins, routeProfile]);
 
   // Mount & strictly dispose MapLibre GL JS instance
   useEffect(() => {
-    if (validPins.length === 0 || !containerRef.current) return;
+    if (!shouldInitMap || validPins.length === 0 || !containerRef.current) return;
 
     ensureMapLibreWorker();
 
@@ -531,9 +561,9 @@ export default function PlanVectorMap({
       map?.remove();
       mapRef.current = null;
     };
-    // Intentionally recreate map only when pin presence toggles or mode changes
+    // Intentionally recreate map only when visibility, pin presence, or mode changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [validPins.length === 0, mode]);
+  }, [shouldInitMap, validPins.length === 0, mode]);
 
   // Switch Bright / Dark basemap style ONLY when theme actually changes
   useEffect(() => {

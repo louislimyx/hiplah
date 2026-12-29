@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,7 +9,9 @@ import { convertHeicToJpeg, isHeicFile } from "@/lib/heic-client";
 import type { AccountQuotaUsage } from "@/lib/quotas";
 import { validateUsername } from "@/lib/username";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
-import ShareQrModal from "@/components/ShareQrModal";
+import { loadShareQrModal } from "@/lib/lazy-modals";
+
+const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 
 export type ProfileSettingsData = {
   username: string | null;
@@ -327,13 +330,15 @@ export default function ProfileSettings({
         </section>
       )}
       </div>
-      <ShareQrModal
-        isOpen={Boolean(profileQrUrl)}
-        onClose={() => setProfileQrUrl("")}
-        url={profileQrUrl}
-        title={displayName.trim() || `@${username}`}
-        linkCopied={profileLinkCopied}
-      />
+      {profileQrUrl && (
+        <ShareQrModal
+          isOpen={Boolean(profileQrUrl)}
+          onClose={() => setProfileQrUrl("")}
+          url={profileQrUrl}
+          title={displayName.trim() || `@${username}`}
+          linkCopied={profileLinkCopied}
+        />
+      )}
     </main>
   );
 }

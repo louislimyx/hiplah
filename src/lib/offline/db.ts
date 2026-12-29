@@ -58,6 +58,7 @@ export type VaultBlobRecord = {
   filename: string;
   mimeType: string;
   sizeBytes: number;
+  fileHash?: string | null;
   blob: Blob;
   savedAt: string;
 };

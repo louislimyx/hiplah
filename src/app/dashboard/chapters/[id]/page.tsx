@@ -90,12 +90,24 @@ async function ChapterWorkspaceContent({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: chapter, error: chapterError } = await supabase
-    .from("chapters")
-    .select(CHAPTER_COLUMNS)
-    .eq("id", id)
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const [
+    { data: chapter, error: chapterError },
+    { data: profile, error: profileError },
+    quotaUsage,
+  ] = await Promise.all([
+    supabase
+      .from("chapters")
+      .select(CHAPTER_COLUMNS)
+      .eq("id", id)
+      .eq("owner_id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("username, display_name, avatar_key, favorite_countries")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getUserQuotaUsage(supabase),
+  ]);
   if (chapterError) {
     throw new Error(`Unable to load chapter: ${chapterError.message}`);
   }
@@ -107,18 +119,11 @@ async function ChapterWorkspaceContent({
   }
 
   const [
-    { data: profile, error: profileError },
-    quotaUsage,
     { data: subchapters, error: subchapterError },
     { data: linkedTripPlan, error: linkedPlanError },
     { data: standaloneTripPlans, error: standalonePlanError },
+    profileAvatarUrl,
   ] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("username, display_name, avatar_key, favorite_countries")
-      .eq("id", user.id)
-      .maybeSingle(),
-    getUserQuotaUsage(supabase),
     supabase
       .from("chapters")
       .select(CHAPTER_COLUMNS)
@@ -144,6 +149,7 @@ async function ChapterWorkspaceContent({
           .is("chapter_id", null)
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    profile?.avatar_key ? generateMediaUrl(profile.avatar_key) : Promise.resolve(null),
   ]);
 
   const loadError =
@@ -186,9 +192,6 @@ async function ChapterWorkspaceContent({
     chapterVaults?.[0] ??
     null;
 
-  const profileAvatarUrl = profile?.avatar_key
-    ? await generateMediaUrl(profile.avatar_key)
-    : null;
   const profileDisplayName = profile?.display_name?.trim() || null;
   const profileUsername = profile?.username ?? null;
   const profileQuota = toAccountQuotaUsage(quotaUsage);
@@ -271,20 +274,17 @@ async function ChapterWorkspaceContent({
   }
 
   // Edit mode (?mode=edit): Chapter Builder
-  const { data: photos, error: photoError } = await supabase
-    .from("photos")
-    .select(BUILDER_PHOTO_COLUMNS)
-    .eq("chapter_id", id)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (photoError) {
-    throw new Error(`Unable to load chapter photos: ${photoError.message}`);
-  }
-
-  const signedPhotos = await signBuilderPhotos(photos ?? []);
-
-  const { data: subchapterPhotoRows, error: subPhotoError } =
-    await fetchRowsInChunks<BuilderPhotoRow>(
+  const [
+    { data: photos, error: photoError },
+    { data: subchapterPhotoRows, error: subPhotoError },
+  ] = await Promise.all([
+    supabase
+      .from("photos")
+      .select(BUILDER_PHOTO_COLUMNS)
+      .eq("chapter_id", id)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
+    fetchRowsInChunks<BuilderPhotoRow>(
       (subchapters ?? []).map((subchapter) => subchapter.id),
       (chunk, from, to) =>
         supabase
@@ -295,7 +295,11 @@ async function ChapterWorkspaceContent({
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, to),
-    );
+    ),
+  ]);
+  if (photoError) {
+    throw new Error(`Unable to load chapter photos: ${photoError.message}`);
+  }
   if (subPhotoError) {
     throw new Error(`Unable to load subchapter photos: ${subPhotoError.message}`);
   }
@@ -304,20 +308,27 @@ async function ChapterWorkspaceContent({
     (photo) => photo.chapter_id,
   );
 
-  const builderSubchapters: BuilderSubchapter[] = await Promise.all(
-    (subchapters ?? []).map(async (subchapter) => {
-      const subchapterPhotos = photosBySubchapter.get(subchapter.id) ?? [];
-      const cover = resolveChapterCover(subchapterPhotos);
-      return {
-        ...subchapter,
-        photoCount: subchapterPhotos.length,
-        photos: await signBuilderPhotos(subchapterPhotos),
-        coverUrl: cover?.thumb_key
-          ? await generateMediaUrl(cover.thumb_key)
-          : cover?.src ?? null,
-      };
-    }),
-  );
+  const [signedPhotos, builderSubchapters] = await Promise.all([
+    signBuilderPhotos(photos ?? []),
+    Promise.all(
+      (subchapters ?? []).map(async (subchapter): Promise<BuilderSubchapter> => {
+        const subchapterPhotos = photosBySubchapter.get(subchapter.id) ?? [];
+        const cover = resolveChapterCover(subchapterPhotos);
+        const [signedSubPhotos, coverUrl] = await Promise.all([
+          signBuilderPhotos(subchapterPhotos),
+          cover?.thumb_key
+            ? generateMediaUrl(cover.thumb_key)
+            : Promise.resolve(cover?.src ?? null),
+        ]);
+        return {
+          ...subchapter,
+          photoCount: subchapterPhotos.length,
+          photos: signedSubPhotos,
+          coverUrl,
+        };
+      }),
+    ),
+  ]);
 
   let linkedPlanDays: LinkedPlanDaySummary[] = [];
   if (linkedTripPlan) {
@@ -377,21 +388,23 @@ async function ChapterWorkspaceContent({
 
 function signBuilderPhotos(photos: BuilderPhotoRow[]): Promise<BuilderPhoto[]> {
   return Promise.all(
-    photos.map(async (photo) => ({
-      ...photo,
-      thumbUrl:
-        (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
-        (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
-        photo.src,
-      displayUrl:
-        (photo.display_key && (await generateMediaUrl(photo.display_key))) ||
-        (photo.thumb_key && (await generateMediaUrl(photo.thumb_key))) ||
-        photo.src,
-      videoUrl:
+    photos.map(async (photo) => {
+      const [thumbSigned, displaySigned, videoSigned] = await Promise.all([
+        photo.thumb_key ? generateMediaUrl(photo.thumb_key) : Promise.resolve(""),
+        photo.display_key
+          ? generateMediaUrl(photo.display_key)
+          : Promise.resolve(""),
         photo.media_type === "video" && photo.video_key
-          ? await generateMediaUrl(photo.video_key)
-          : undefined,
-    })),
+          ? generateMediaUrl(photo.video_key)
+          : Promise.resolve(undefined),
+      ]);
+      return {
+        ...photo,
+        thumbUrl: thumbSigned || displaySigned || photo.src,
+        displayUrl: displaySigned || thumbSigned || photo.src,
+        videoUrl: videoSigned,
+      };
+    }),
   );
 }
 
@@ -401,44 +414,50 @@ async function toViewerChapter(
 ): Promise<Chapter> {
   const resolvedCover = resolveChapterCover(photos);
   const viewerPhotos: Photo[] = await Promise.all(
-    photos.map(async (photo) => ({
-      id: photo.id,
-      src: photo.display_key
-        ? await generateMediaUrl(photo.display_key)
-        : photo.src,
-      thumbSrc: photo.thumb_key
-        ? await generateMediaUrl(photo.thumb_key)
-        : undefined,
-      downloadUrl:
-        photo.media_type === "video"
-          ? photo.video_key || photo.original_key
-            ? `/api/photos/${photo.id}/download`
-            : undefined
-          : photo.original_key
-            ? `/api/photos/${photo.id}/download`
-            : undefined,
-      mediaType: photo.media_type ?? "photo",
-      videoSrc:
+    photos.map(async (photo) => {
+      const [src, thumbSrc, videoSrc] = await Promise.all([
+        photo.display_key
+          ? generateMediaUrl(photo.display_key)
+          : Promise.resolve(photo.src),
+        photo.thumb_key
+          ? generateMediaUrl(photo.thumb_key)
+          : Promise.resolve(undefined),
         photo.media_type === "video" && photo.video_key
-          ? await generateMediaUrl(photo.video_key)
-          : undefined,
-      videoMimeType: photo.video_mime_type ?? null,
-      videoDurationSeconds: photo.video_duration_seconds ?? null,
-      alt: photo.alt,
-      aspectRatio: photo.aspect_ratio,
-      orientation: photo.orientation,
-      isCover: photo.is_cover,
-      caption: photo.caption ?? "",
-      exif: {
-        camera: photo.camera ?? "Camera unavailable",
-        lens: photo.lens ?? "Unavailable",
-        aperture: photo.aperture ?? "Unavailable",
-        shutterSpeed: photo.shutter_speed ?? null,
-        iso: photo.iso,
-        gpsLatitude: photo.gps_latitude ?? null,
-        gpsLongitude: photo.gps_longitude ?? null,
-      },
-    })),
+          ? generateMediaUrl(photo.video_key)
+          : Promise.resolve(undefined),
+      ]);
+      return {
+        id: photo.id,
+        src,
+        thumbSrc,
+        downloadUrl:
+          photo.media_type === "video"
+            ? photo.video_key || photo.original_key
+              ? `/api/photos/${photo.id}/download`
+              : undefined
+            : photo.original_key
+              ? `/api/photos/${photo.id}/download`
+              : undefined,
+        mediaType: photo.media_type ?? "photo",
+        videoSrc,
+        videoMimeType: photo.video_mime_type ?? null,
+        videoDurationSeconds: photo.video_duration_seconds ?? null,
+        alt: photo.alt,
+        aspectRatio: photo.aspect_ratio,
+        orientation: photo.orientation,
+        isCover: photo.is_cover,
+        caption: photo.caption ?? "",
+        exif: {
+          camera: photo.camera ?? "Camera unavailable",
+          lens: photo.lens ?? "Unavailable",
+          aperture: photo.aperture ?? "Unavailable",
+          shutterSpeed: photo.shutter_speed ?? null,
+          iso: photo.iso,
+          gpsLatitude: photo.gps_latitude ?? null,
+          gpsLongitude: photo.gps_longitude ?? null,
+        },
+      };
+    }),
   );
 
   const reactions: Reaction[] = viewerPhotos.map((photo) => ({

@@ -15,7 +15,7 @@ export async function GET() {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("*")
+    .select("username, display_name, bio, avatar_key")
     .eq("id", user.id)
     .maybeSingle();
   if (error) return apiErrorResponse("api/profile", error, "Request failed. Please try again.", 500);
@@ -130,7 +130,7 @@ export async function PATCH(request: Request) {
       },
       { onConflict: "id" },
     )
-    .select("*")
+    .select("username, display_name, bio, avatar_key")
     .single();
   if (error) {
     if (error.code === "23505") {

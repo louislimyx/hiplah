@@ -407,6 +407,7 @@ export default function PlansHub({
                     src={plan.coverThumbnailUrl}
                     alt=""
                     fill
+                    decoding="async"
                     unoptimized
                     onError={() =>
                       setFailedCovers((current) =>

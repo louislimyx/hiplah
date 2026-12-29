@@ -945,6 +945,8 @@ export type Database = {
           source_email_received_at: string | null;
           email_text_body: string | null;
           email_html_snapshot: string | null;
+          has_email_body: boolean;
+          has_email_html: boolean;
           sort_order: number;
           created_at: string;
           updated_at: string;
@@ -1385,6 +1387,10 @@ export type Database = {
           top_level_chapter_count: number;
           total_storage_bytes: number;
         }[];
+      };
+      get_dashboard_summary_counts: {
+        Args: Record<string, never>;
+        Returns: Json;
       };
       owner_set_finance_companion: {
         Args: {

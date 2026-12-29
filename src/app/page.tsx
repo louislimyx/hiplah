@@ -26,7 +26,7 @@ async function HomeContent() {
 
   return (
     <div className="landing-page min-h-screen flex flex-col">
-      <PublicHeader showBeta />
+      <PublicHeader isSignedIn={false} showBeta />
       <main className="landing-shell flex-1 flex flex-col justify-center">
         <section className="landing-hero" aria-labelledby="landing-title">
           <p className="chapter-kicker">YOUR MOMENTS, THOUGHTFULLY CURATED</p>

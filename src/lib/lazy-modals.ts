@@ -45,3 +45,11 @@ export const loadPushToFinanceModal = () =>
   import("@/components/PushToFinanceModal");
 export const loadVideoUploadModal = () =>
   import("@/components/VideoUploadModal");
+export const loadPlanAiImportModal = () =>
+  import("@/components/PlanAiImportModal");
+export const loadVaultBookingDrawer = () =>
+  import("@/components/VaultBookingDrawer");
+export const loadManageSubchaptersModal = () =>
+  import("@/components/ManageSubchaptersModal");
+export const loadDuplicateUploadModal = () =>
+  import("@/components/DuplicateUploadModal");

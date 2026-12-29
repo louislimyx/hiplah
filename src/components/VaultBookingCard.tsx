@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import {
   VAULT_CATEGORY_LABELS,
   VAULT_STATUS_LABELS,
@@ -40,7 +40,7 @@ function renderTitleWithArrows(text: string) {
   ));
 }
 
-export default function VaultBookingCard({
+function VaultBookingCard({
   booking,
   highlightLabel,
   nowMs,
@@ -277,3 +277,5 @@ export default function VaultBookingCard({
     </article>
   );
 }
+
+export default memo(VaultBookingCard);

@@ -135,8 +135,8 @@ function PhotoStage({
             height={imageDimensions.height}
             sizes={cinema ? "100vw" : "(min-width: 1024px) 72vw, 100vw"}
             priority={index === 0}
-            loading="eager"
-            decoding="sync"
+            loading={index === 0 ? "eager" : "lazy"}
+            decoding="async"
             unoptimized
           />
           {isVideo && (
@@ -1351,7 +1351,15 @@ export default function ChapterViewer({
                 aria-label={`View photo ${index + 1}: ${photo.caption}`}
                 aria-current={index === activeIndex ? "true" : undefined}
               >
-                <Image src={photo.thumbSrc ?? photo.src} alt="" fill sizes="120px" unoptimized />
+                <Image
+                  src={photo.thumbSrc ?? photo.src}
+                  alt=""
+                  fill
+                  sizes="120px"
+                  loading="lazy"
+                  decoding="async"
+                  unoptimized
+                />
                 {photo.mediaType === "video" && (
                   <b className="thumbnail-video-indicator" aria-hidden="true">
                     <svg viewBox="0 0 16 16">

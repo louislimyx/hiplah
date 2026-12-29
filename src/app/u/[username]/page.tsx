@@ -43,19 +43,22 @@ export default async function PublicProfilePage({ params }: ProfileParams) {
   const profileUsername = profile.username;
   if (!profileUsername) notFound();
 
-  const avatarUrl = profile.avatar_key
-    ? await generateMediaUrl(profile.avatar_key)
-    : null;
-  const { data: chapterRows, error: chapterError } = await supabase
-    .from("chapters")
-    .select(
-      "id, owner_id, title, subtitle, share_token, city, region, country, countries, category, event_date, end_date, sort_order, created_at",
-    )
-    .eq("owner_id", profile.id)
-    .eq("visibility", "profile")
-    .is("parent_chapter_id", null)
-    .order("event_date", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
+  const [avatarUrl, { data: chapterRows, error: chapterError }] =
+    await Promise.all([
+      profile.avatar_key
+        ? generateMediaUrl(profile.avatar_key)
+        : Promise.resolve(null),
+      supabase
+        .from("chapters")
+        .select(
+          "id, owner_id, title, subtitle, share_token, city, region, country, countries, category, event_date, end_date, sort_order, created_at",
+        )
+        .eq("owner_id", profile.id)
+        .eq("visibility", "profile")
+        .is("parent_chapter_id", null)
+        .order("event_date", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false }),
+    ]);
   if (chapterError) {
     throw new Error(`Unable to load profile chapters: ${chapterError.message}`);
   }

@@ -677,6 +677,7 @@ export default function DashboardClient({
                         alt=""
                         fill
                         sizes="(min-width: 1280px) 28vw, (min-width: 720px) 45vw, 112px"
+                        decoding="async"
                         unoptimized
                       />
                     ) : (

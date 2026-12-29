@@ -19,21 +19,20 @@ export async function GET(_request: Request, context: Context) {
   const owned = await getOwnedPlan(id);
   if (owned.response) return owned.response;
 
-  const contents = await getPlanContents(owned.supabase, [owned.plan.id]);
-  if (contents.error) {
-    return apiErrorResponse("api/plans/[id]", contents.error, "Unable to load plan.", 500);
-  }
   const linkedChapterId = owned.plan.chapter_id;
-  const linkedSubchapterIds = contents.days
-    .map((day) => day.linked_subchapter_id)
-    .filter((value): value is string => Boolean(value));
+  const serviceSupabase = createServiceClient();
+
   const [
+    contents,
     { data: linkedChapter, error: chapterError },
     { count: linkedSubchapterCount, error: subchapterCountError },
     { data: chapters, error: chaptersError },
-    { data: linkedSubchapters, error: subchapterError },
-    { data: photos, error: photoError },
+    { data: linkedPlans, error: linkedPlanError },
+    { data: companionAuth, error: companionError },
+    { data: financeTrackers, error: financeError },
+    { data: vaults, error: vaultError },
   ] = await Promise.all([
+    getPlanContents(owned.supabase, [owned.plan.id]),
     linkedChapterId
       ? owned.supabase
           .from("chapters")
@@ -59,49 +58,11 @@ export async function GET(_request: Request, context: Context) {
       .eq("owner_id", owned.user.id)
       .is("parent_chapter_id", null)
       .order("title", { ascending: true }),
-    linkedSubchapterIds.length
-      ? owned.supabase
-          .from("chapters")
-          .select("id, title, event_date, sort_order")
-          .in("id", linkedSubchapterIds)
-          .eq("owner_id", owned.user.id)
-      : Promise.resolve({ data: [], error: null }),
-    linkedSubchapterIds.length
-      ? fetchRowsInChunks<{ chapter_id: string }>(
-          linkedSubchapterIds,
-          (chunk, from, to) =>
-            owned.supabase
-              .from("photos")
-              .select("chapter_id", { count: "exact" })
-              .in("chapter_id", chunk)
-              .order("id", { ascending: true })
-              .range(from, to),
-        )
-      : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
-  ]);
-  const loadError =
-    chapterError ??
-    subchapterCountError ??
-    chaptersError ??
-    subchapterError ??
-    photoError;
-  if (loadError) {
-    return apiErrorResponse("api/plans/[id]", loadError, "Request failed. Please try again.", 500);
-  }
-  const { data: linkedPlans, error: linkedPlanError } = await owned.supabase
-    .from("trip_plans")
-    .select("chapter_id")
-    .eq("owner_id", owned.user.id)
-    .not("chapter_id", "is", null);
-  if (linkedPlanError) {
-    return apiErrorResponse("api/plans/[id]", linkedPlanError, "Request failed. Please try again.", 500);
-  }
-  const serviceSupabase = createServiceClient();
-  const [
-    { data: companionAuth, error: companionError },
-    { data: financeTrackers, error: financeError },
-    { data: vaults, error: vaultError },
-  ] = await Promise.all([
+    owned.supabase
+      .from("trip_plans")
+      .select("chapter_id")
+      .eq("owner_id", owned.user.id)
+      .not("chapter_id", "is", null),
     serviceSupabase.rpc("get_trip_plan_companion_auth", {
       p_share_token: owned.plan.share_token,
     }),
@@ -132,8 +93,51 @@ export async function GET(_request: Request, context: Context) {
           .eq("plan_id", owned.plan.id)
           .limit(1),
   ]);
-  if (companionError) {
-    return apiErrorResponse("api/plans/[id]", companionError, "Request failed. Please try again.", 500);
+
+  if (contents.error) {
+    return apiErrorResponse("api/plans/[id]", contents.error, "Unable to load plan.", 500);
+  }
+  const baseLoadError =
+    chapterError ??
+    subchapterCountError ??
+    chaptersError ??
+    linkedPlanError ??
+    companionError;
+  if (baseLoadError) {
+    return apiErrorResponse("api/plans/[id]", baseLoadError, "Request failed. Please try again.", 500);
+  }
+
+  const linkedSubchapterIds = contents.days
+    .map((day) => day.linked_subchapter_id)
+    .filter((value): value is string => Boolean(value));
+
+  const [
+    { data: linkedSubchapters, error: subchapterError },
+    { data: photos, error: photoError },
+  ] = await Promise.all([
+    linkedSubchapterIds.length
+      ? owned.supabase
+          .from("chapters")
+          .select("id, title, event_date, sort_order")
+          .in("id", linkedSubchapterIds)
+          .eq("owner_id", owned.user.id)
+      : Promise.resolve({ data: [], error: null }),
+    linkedSubchapterIds.length
+      ? fetchRowsInChunks<{ chapter_id: string }>(
+          linkedSubchapterIds,
+          (chunk, from, to) =>
+            owned.supabase
+              .from("photos")
+              .select("chapter_id", { count: "exact" })
+              .in("chapter_id", chunk)
+              .order("id", { ascending: true })
+              .range(from, to),
+        )
+      : Promise.resolve({ data: [] as { chapter_id: string }[], error: null }),
+  ]);
+  const subLoadError = subchapterError ?? photoError;
+  if (subLoadError) {
+    return apiErrorResponse("api/plans/[id]", subLoadError, "Request failed. Please try again.", 500);
   }
   const linkedFinanceRow = financeError
     ? null

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,7 +16,9 @@ import ChapterSelect from "@/components/ChapterSelect";
 import PlanDashboardHeader from "@/components/PlanDashboardHeader";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { AccountQuotaUsage } from "@/lib/quotas";
-import PlanAiImportModal from "@/components/PlanAiImportModal";
+import { loadPlanAiImportModal } from "@/lib/lazy-modals";
+
+const PlanAiImportModal = dynamic(loadPlanAiImportModal, { ssr: false });
 import { formatDateRange } from "@/lib/dates";
 import { computePlanSyncDiff } from "@/lib/planSync";
 import {

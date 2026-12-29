@@ -40,21 +40,27 @@ import {
 import DateRangeSelect from "@/components/DateRangeSelect";
 import BulkActionBar from "@/components/BulkActionBar";
 import BulkDeleteConfirmModal from "@/components/BulkDeleteConfirmModal";
-import ManageSubchaptersModal from "@/components/ManageSubchaptersModal";
 import UnifiedWorkspaceHeader from "@/components/UnifiedWorkspaceHeader";
 import type { Database } from "@/types/database";
 import type { ChapterVisibility } from "@/types/database";
-import { loadShareQrModal, loadVideoUploadModal } from "@/lib/lazy-modals";
+import {
+  loadDuplicateUploadModal,
+  loadManageSubchaptersModal,
+  loadShareQrModal,
+  loadVideoUploadModal,
+} from "@/lib/lazy-modals";
 import type { Plan } from "@/lib/plan-types";
-import DuplicateUploadModal, {
-  type DuplicateUploadCandidate,
-} from "@/components/DuplicateUploadModal";
+import type { DuplicateUploadCandidate } from "@/components/DuplicateUploadModal";
 import type { VideoUploadCompletion } from "@/components/VideoUploadModal";
 import PhotoDropzone, { type UploadStatus } from "./PhotoDropzone";
 import FailedUploadsPanel, { type FailedUpload } from "./FailedUploadsPanel";
 
 const ShareQrModal = dynamic(loadShareQrModal, { ssr: false });
 const VideoUploadModal = dynamic(loadVideoUploadModal, { ssr: false });
+const ManageSubchaptersModal = dynamic(loadManageSubchaptersModal, {
+  ssr: false,
+});
+const DuplicateUploadModal = dynamic(loadDuplicateUploadModal, { ssr: false });
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
 type PhotoRow = Database["public"]["Tables"]["photos"]["Row"];
@@ -3111,32 +3117,34 @@ export default function ChapterBuilder({
         onConfirm={() => void confirmBulkDeletePhotos()}
       />
 
-      <ManageSubchaptersModal
-        isOpen={manageSubchaptersOpen && !confirmSubDeleteOpen}
-        subchapters={subchapters.map((subchapter) => ({
-          id: subchapter.id,
-          title: subchapter.title,
-          eventDate: subchapter.event_date,
-          endDate: subchapter.end_date,
-          photoCount: subchapter.photos.length,
-          linkedDayNumber:
-            planDayBySubchapterId.get(subchapter.id)?.day_number ?? null,
-        }))}
-        selectedIds={selectedSubchapterIds}
-        busy={bulkDeletingSubchapters}
-        onToggle={toggleManageSubchapter}
-        onSelectAll={() =>
-          setSelectedSubchapterIds(
-            new Set(subchapters.map((subchapter) => subchapter.id)),
-          )
-        }
-        onClear={() => setSelectedSubchapterIds(new Set())}
-        onClose={closeManageSubchapters}
-        onDelete={() => {
-          setBulkSubDeleteError("");
-          setConfirmSubDeleteOpen(true);
-        }}
-      />
+      {manageSubchaptersOpen && !confirmSubDeleteOpen && (
+        <ManageSubchaptersModal
+          isOpen
+          subchapters={subchapters.map((subchapter) => ({
+            id: subchapter.id,
+            title: subchapter.title,
+            eventDate: subchapter.event_date,
+            endDate: subchapter.end_date,
+            photoCount: subchapter.photos.length,
+            linkedDayNumber:
+              planDayBySubchapterId.get(subchapter.id)?.day_number ?? null,
+          }))}
+          selectedIds={selectedSubchapterIds}
+          busy={bulkDeletingSubchapters}
+          onToggle={toggleManageSubchapter}
+          onSelectAll={() =>
+            setSelectedSubchapterIds(
+              new Set(subchapters.map((subchapter) => subchapter.id)),
+            )
+          }
+          onClear={() => setSelectedSubchapterIds(new Set())}
+          onClose={closeManageSubchapters}
+          onDelete={() => {
+            setBulkSubDeleteError("");
+            setConfirmSubDeleteOpen(true);
+          }}
+        />
+      )}
 
       <BulkDeleteConfirmModal
         isOpen={confirmSubDeleteOpen}

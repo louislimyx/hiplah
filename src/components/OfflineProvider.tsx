@@ -30,7 +30,21 @@ export function useOnlineStatus(): boolean {
 
 export default function OfflineProvider() {
   useEffect(() => {
-    void registerOfflineServiceWorker();
+    const run = () => {
+      void registerOfflineServiceWorker();
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(run, { timeout: 2500 });
+      return () => {
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = window.setTimeout(run, 1200);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return null;

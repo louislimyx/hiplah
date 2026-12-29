@@ -7,7 +7,6 @@ import {
   buildPlanDays,
   createShareToken,
   DAY_SELECT,
-  getPlanContents,
   isUuid,
   parseOptionalText,
   parsePlanDates,
@@ -33,32 +32,46 @@ export async function GET() {
     .order("created_at", { ascending: false });
   if (error) return apiErrorResponse("api/plans", error, "Request failed. Please try again.", 500);
 
-  const contents = await getPlanContents(
-    supabase,
-    (plans ?? []).map((plan) => plan.id),
-  );
-  if (contents.error) {
-    return apiErrorResponse("api/plans", contents.error, "Unable to load plans.", 500);
-  }
-  const linkedIds = (plans ?? [])
+  const planRows = plans ?? [];
+  const planIds = planRows.map((plan) => plan.id);
+  const linkedIds = planRows
     .map((plan) => plan.chapter_id)
     .filter((value): value is string => Boolean(value));
-  const { data: chapters, error: chapterError } = linkedIds.length
-    ? await supabase
-        .from("chapters")
-        .select(
-          "id, title, share_token, country, category, event_date, end_date",
-        )
-        .in("id", linkedIds)
-        .eq("owner_id", user.id)
-    : { data: [], error: null };
+
+  const [
+    { data: dayRows, error: dayError },
+    { data: chapters, error: chapterError },
+  ] = await Promise.all([
+    planIds.length
+      ? supabase
+          .from("trip_plan_days")
+          .select("plan_id")
+          .in("plan_id", planIds)
+      : Promise.resolve({ data: [] as Array<{ plan_id: string }>, error: null }),
+    linkedIds.length
+      ? supabase
+          .from("chapters")
+          .select(
+            "id, title, share_token, country, category, event_date, end_date",
+          )
+          .in("id", linkedIds)
+          .eq("owner_id", user.id)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (dayError) {
+    return apiErrorResponse("api/plans", dayError, "Unable to load plans.", 500);
+  }
   if (chapterError) {
     return apiErrorResponse("api/plans", chapterError, "Request failed. Please try again.", 500);
   }
+  const dayCountByPlan = new Map<string, number>();
+  for (const row of dayRows ?? []) {
+    dayCountByPlan.set(row.plan_id, (dayCountByPlan.get(row.plan_id) ?? 0) + 1);
+  }
   return Response.json({
-    plans: (plans ?? []).map((plan) => ({
+    plans: planRows.map((plan) => ({
       ...plan,
-      day_count: contents.days.filter((day) => day.plan_id === plan.id).length,
+      day_count: dayCountByPlan.get(plan.id) ?? 0,
       linked_chapter:
         chapters?.find((chapter) => chapter.id === plan.chapter_id) ?? null,
     })),

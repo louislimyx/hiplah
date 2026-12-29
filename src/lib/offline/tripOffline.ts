@@ -21,6 +21,22 @@ import {
 import { cacheOfflineUrls, evictSwUrl } from "@/lib/offline/registerSw";
 import type { VaultBooking } from "@/lib/vault-types";
 
+// Per-scope monotonic epoch guard (R7) so concurrent removals or newer saves
+// prevent an older in-flight write from resurrecting stale offline data.
+const scopeWriteEpoch = new Map<string, number>();
+
+function nextScopeEpoch(scopeKey: string): number {
+  const next = (scopeWriteEpoch.get(scopeKey) ?? 0) + 1;
+  scopeWriteEpoch.set(scopeKey, next);
+  return next;
+}
+
+function isCurrentScopeEpoch(scopeKey: string, epoch: number): boolean {
+  return scopeWriteEpoch.get(scopeKey) === epoch;
+}
+
+const MAX_CONCURRENT_ATTACHMENT_FETCHES = 3;
+
 export async function saveVaultOffline(params: {
   scopeKey: string;
   vaultId: string;
@@ -46,72 +62,102 @@ export async function saveVaultOffline(params: {
     onProgress,
   } = params;
 
+  const epoch = nextScopeEpoch(scopeKey);
   const allAttachments = bookings.flatMap((b) => b.attachments);
   const existingBlobs = await listVaultBlobsForScope(scopeKey);
+  if (!isCurrentScopeEpoch(scopeKey, epoch)) {
+    return { attachmentCount: 0, totalBytes: 0, failedCount: 0 };
+  }
   const existingById = new Map(existingBlobs.map((b) => [b.attachmentId, b]));
   const activeIds = new Set(allAttachments.map((a) => a.id));
 
   // Prune blobs that no longer exist on the vault
-  for (const oldBlob of existingBlobs) {
-    if (!activeIds.has(oldBlob.attachmentId)) {
-      await deleteVaultBlob(scopeKey, oldBlob.attachmentId);
-    }
+  await Promise.all(
+    existingBlobs
+      .filter((oldBlob) => !activeIds.has(oldBlob.attachmentId))
+      .map((oldBlob) => deleteVaultBlob(scopeKey, oldBlob.attachmentId)),
+  );
+  if (!isCurrentScopeEpoch(scopeKey, epoch)) {
+    return { attachmentCount: 0, totalBytes: 0, failedCount: 0 };
   }
 
   let done = 0;
-  let totalBytes = 0;
+  let storedCount = 0;
+  let storedBytes = 0;
   let failedCount = 0;
   const total = allAttachments.length;
   onProgress?.(0, total);
 
-  for (const att of allAttachments) {
-    if (!isOfflineCacheableMediaMime(att.mime_type)) {
-      done += 1;
-      onProgress?.(done, total);
-      continue;
-    }
-    const cached = existingById.get(att.id);
-    if (cached && cached.sizeBytes === att.file_size_bytes) {
-      totalBytes += cached.sizeBytes;
-      done += 1;
-      onProgress?.(done, total);
-      continue;
-    }
+  let cursor = 0;
+  async function worker() {
+    while (cursor < allAttachments.length) {
+      if (!isCurrentScopeEpoch(scopeKey, epoch)) return;
+      const att = allAttachments[cursor];
+      cursor += 1;
 
-    try {
-      const res = await fetchWithTimeout(
-        `${attachmentBaseUrl}/${att.id}/file`,
-        {
-          credentials: "include",
-          cache: "no-store",
-        },
-        BINARY_FETCH_TIMEOUT_MS,
-      );
-      if (!res.ok) {
-        failedCount += 1;
-      } else {
-        const blob = await res.blob();
-        await putVaultBlobStrict({
-          blobKey: `${scopeKey}:${att.id}`,
-          scopeKey,
-          attachmentId: att.id,
-          filename: att.original_filename,
-          mimeType: att.mime_type,
-          sizeBytes: blob.size || att.file_size_bytes,
-          blob,
-          savedAt: new Date().toISOString(),
-        });
-        totalBytes += blob.size || att.file_size_bytes;
+      if (!isOfflineCacheableMediaMime(att.mime_type)) {
+        done += 1;
+        onProgress?.(done, total);
+        continue;
       }
-    } catch {
-      failedCount += 1;
+
+      const cached = existingById.get(att.id);
+      const hashMatches = !att.file_hash || cached?.fileHash === att.file_hash;
+      if (cached && cached.sizeBytes === att.file_size_bytes && hashMatches) {
+        storedCount += 1;
+        storedBytes += cached.sizeBytes;
+        done += 1;
+        onProgress?.(done, total);
+        continue;
+      }
+
+      try {
+        const res = await fetchWithTimeout(
+          `${attachmentBaseUrl}/${att.id}/file`,
+          {
+            credentials: "include",
+            cache: "no-store",
+          },
+          BINARY_FETCH_TIMEOUT_MS,
+        );
+        if (!isCurrentScopeEpoch(scopeKey, epoch)) return;
+        if (!res.ok) {
+          failedCount += 1;
+        } else {
+          const blob = await res.blob();
+          if (!isCurrentScopeEpoch(scopeKey, epoch)) return;
+          const bytes = blob.size || att.file_size_bytes;
+          await putVaultBlobStrict({
+            blobKey: `${scopeKey}:${att.id}`,
+            scopeKey,
+            attachmentId: att.id,
+            filename: att.original_filename,
+            mimeType: att.mime_type,
+            sizeBytes: bytes,
+            fileHash: att.file_hash ?? null,
+            blob,
+            savedAt: new Date().toISOString(),
+          });
+          storedCount += 1;
+          storedBytes += bytes;
+        }
+      } catch {
+        failedCount += 1;
+      }
+      done += 1;
+      onProgress?.(done, total);
     }
-    done += 1;
-    onProgress?.(done, total);
   }
 
-  const finalBlobs = await listVaultBlobsForScope(scopeKey);
-  const storedBytes = finalBlobs.reduce((sum, b) => sum + b.sizeBytes, 0);
+  const workerCount = Math.min(
+    MAX_CONCURRENT_ATTACHMENT_FETCHES,
+    allAttachments.length,
+  );
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  if (!isCurrentScopeEpoch(scopeKey, epoch)) {
+    return { attachmentCount: 0, totalBytes: 0, failedCount: 0 };
+  }
 
   await putVaultSnapshotStrict({
     scopeKey,
@@ -120,37 +166,40 @@ export async function saveVaultOffline(params: {
     title,
     savedAt: new Date().toISOString(),
     payload,
-    attachmentCount: finalBlobs.length,
-    totalBytes: storedBytes || totalBytes,
+    attachmentCount: storedCount,
+    totalBytes: storedBytes,
   });
 
-  if (!skipSwWarm) {
+  if (!skipSwWarm && isCurrentScopeEpoch(scopeKey, epoch)) {
     await cacheOfflineUrls([routeUrl]).catch(() => false);
   }
   requestPersistentStorage();
 
   return {
-    attachmentCount: finalBlobs.length,
-    totalBytes: storedBytes || totalBytes,
+    attachmentCount: storedCount,
+    totalBytes: storedBytes,
     failedCount,
   };
 }
 
 export async function removeVaultOffline(scopeKey: string, routeUrl: string) {
+  nextScopeEpoch(scopeKey);
   await deleteVaultSnapshotAndBlobs(scopeKey);
   await evictSwUrl(routeUrl);
 }
 
 export async function savePlanOfflineById(planId: string): Promise<boolean> {
+  const scopeKey = `owner:${planId}`;
+  const epoch = nextScopeEpoch(scopeKey);
   try {
     const payload = await fetchJsonWithTimeout<{ plan?: { title?: string } }>(
       `/api/plans/${planId}`,
       { credentials: "include", cache: "no-store" },
       JSON_FETCH_TIMEOUT_MS,
     );
-    if (!payload.plan) return false;
+    if (!payload.plan || !isCurrentScopeEpoch(scopeKey, epoch)) return false;
     await putPlanSnapshot({
-      scopeKey: `owner:${planId}`,
+      scopeKey,
       planId,
       mode: "owner",
       title: payload.plan.title ?? "Plan",
@@ -168,15 +217,17 @@ export async function savePlanOfflineById(planId: string): Promise<boolean> {
 export async function saveFinanceOfflineById(
   trackerId: string,
 ): Promise<boolean> {
+  const scopeKey = `owner:${trackerId}`;
+  const epoch = nextScopeEpoch(scopeKey);
   try {
     const payload = await fetchJsonWithTimeout<{ tracker?: { title?: string } }>(
       `/api/finance/${trackerId}`,
       { credentials: "include", cache: "no-store" },
       JSON_FETCH_TIMEOUT_MS,
     );
-    if (!payload.tracker) return false;
+    if (!payload.tracker || !isCurrentScopeEpoch(scopeKey, epoch)) return false;
     await putFinanceSnapshot({
-      scopeKey: `owner:${trackerId}`,
+      scopeKey,
       trackerId,
       mode: "owner",
       title: payload.tracker.title ?? "Expense Tracker",

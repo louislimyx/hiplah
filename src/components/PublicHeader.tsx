@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import BrandMark from "@/components/BrandMark";
-import { createClient } from "@/lib/supabase/client";
 
 export default function PublicHeader({
   isSignedIn,
@@ -16,23 +15,29 @@ export default function PublicHeader({
   const needsClientCheck = isSignedIn === undefined;
 
   useEffect(() => {
-    const supabase = createClient();
+    if (!needsClientCheck) return;
     let active = true;
+    let unsubscribe: (() => void) | undefined;
 
-    if (needsClientCheck) {
+    void import("@/lib/supabase/client").then(({ createClient }) => {
+      if (!active) return;
+      const supabase = createClient();
+
       void supabase.auth.getUser().then(({ data: { user } }) => {
         if (active) setSignedIn(Boolean(user));
       });
-    }
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSignedIn(Boolean(session?.user));
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (active) setSignedIn(Boolean(session?.user));
+      });
+      unsubscribe = () => subscription.unsubscribe();
     });
 
     return () => {
       active = false;
-      subscription.unsubscribe();
+      unsubscribe?.();
     };
   }, [needsClientCheck]);
 

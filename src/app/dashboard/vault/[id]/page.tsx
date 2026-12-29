@@ -75,32 +75,39 @@ async function VaultWorkspaceContent({
   if (!detail) notFound();
 
   const effectivePlanId = detail.plan_id;
-  const [{ data: planDayRows }, { data: trackerRow }, { data: trackerMembers }] =
-    await Promise.all([
-      effectivePlanId
-        ? supabase
-            .from("trip_plan_days")
-            .select("id, day_number, plan_date, title, stay_name")
-            .eq("plan_id", effectivePlanId)
-            .order("day_number", { ascending: true })
-        : Promise.resolve({ data: [] }),
-      detail.finance_tracker_id
-        ? supabase
-            .from("expense_trackers")
-            .select("id, title, base_currency, fx_rates, plan_id")
-            .eq("id", detail.finance_tracker_id)
-            .eq("owner_id", user.id)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-      detail.finance_tracker_id
-        ? supabase
-            .from("expense_tracker_members")
-            .select("id, name, sort_order")
-            .eq("tracker_id", detail.finance_tracker_id)
-            .order("sort_order", { ascending: true })
-            .order("created_at", { ascending: true })
-        : Promise.resolve({ data: [] }),
-    ]);
+  const [
+    { data: planDayRows },
+    { data: trackerRow },
+    { data: trackerMembers },
+    avatarUrl,
+  ] = await Promise.all([
+    effectivePlanId
+      ? supabase
+          .from("trip_plan_days")
+          .select("id, day_number, plan_date, title, stay_name")
+          .eq("plan_id", effectivePlanId)
+          .order("day_number", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    detail.finance_tracker_id
+      ? supabase
+          .from("expense_trackers")
+          .select("id, title, base_currency, fx_rates, plan_id")
+          .eq("id", detail.finance_tracker_id)
+          .eq("owner_id", user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    detail.finance_tracker_id
+      ? supabase
+          .from("expense_tracker_members")
+          .select("id, name, sort_order")
+          .eq("tracker_id", detail.finance_tracker_id)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] }),
+    profile?.avatar_key
+      ? generateMediaUrl(profile.avatar_key)
+      : Promise.resolve(null),
+  ]);
 
   const linkedPlanDays: VaultPlanDayOption[] = (planDayRows ?? []).map((d) => ({
     id: d.id,
@@ -165,9 +172,7 @@ async function VaultWorkspaceContent({
       favoriteCountries={profile?.favorite_countries ?? []}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
-      avatarUrl={
-        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
-      }
+      avatarUrl={avatarUrl}
       email={user.email ?? null}
       quota={toAccountQuotaUsage(quotaUsage)}
     />

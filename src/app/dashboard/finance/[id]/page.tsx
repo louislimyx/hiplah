@@ -98,20 +98,25 @@ async function FinanceTrackerContent({
   }
   if (!trackerRow) notFound();
 
-  const detail = await loadTrackerDetail(supabase, user.id, {
-    ...trackerRow,
-    fx_rates: parseFxRatesMap(trackerRow.fx_rates),
-  });
-
   const vaultFilters = [`finance_tracker_id.eq.${trackerRow.id}`];
   if (trackerRow.plan_id) vaultFilters.push(`plan_id.eq.${trackerRow.plan_id}`);
   if (trackerRow.chapter_id) vaultFilters.push(`chapter_id.eq.${trackerRow.chapter_id}`);
-  const { data: vaultMatches } = await supabase
-    .from("trip_vaults")
-    .select("id, title, finance_tracker_id")
-    .eq("owner_id", user.id)
-    .or(vaultFilters.join(","))
-    .limit(3);
+
+  const [detail, { data: vaultMatches }, avatarUrl] = await Promise.all([
+    loadTrackerDetail(supabase, user.id, {
+      ...trackerRow,
+      fx_rates: parseFxRatesMap(trackerRow.fx_rates),
+    }),
+    supabase
+      .from("trip_vaults")
+      .select("id, title, finance_tracker_id")
+      .eq("owner_id", user.id)
+      .or(vaultFilters.join(","))
+      .limit(3),
+    profile?.avatar_key
+      ? generateMediaUrl(profile.avatar_key)
+      : Promise.resolve(null),
+  ]);
   const linkedVault =
     (vaultMatches ?? []).find((v) => v.finance_tracker_id === trackerRow.id) ??
     vaultMatches?.[0] ??
@@ -167,9 +172,7 @@ async function FinanceTrackerContent({
       initialQuickConverterCurrency={profile?.quick_converter_currency ?? null}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
-      avatarUrl={
-        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
-      }
+      avatarUrl={avatarUrl}
       email={user.email ?? null}
       quota={toAccountQuotaUsage(quotaUsage)}
     />

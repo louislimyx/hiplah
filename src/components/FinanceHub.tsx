@@ -467,6 +467,7 @@ export default function FinanceHub({
                       src={tracker.coverThumbnailUrl}
                       alt=""
                       fill
+                      decoding="async"
                       unoptimized
                       onError={() =>
                         setFailedCovers((current) =>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import ChapterViewer from "@/components/ChapterViewer";
 import Header from "@/components/Header";
 import {
@@ -26,6 +26,12 @@ type PhotoRow = Omit<
   "file_size_bytes" | "file_hash" | "original_filename"
 >;
 
+const getCachedChapterScope = cache(async (shareToken: string) => {
+  const supabase = await createClient();
+  const user = await getCachedUser();
+  return getAccessibleChapterScope(supabase, shareToken, user?.id);
+});
+
 export async function generateMetadata({
   params,
 }: {
@@ -33,12 +39,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { shareToken } = await params;
   const supabase = await createClient();
-  const user = await getCachedUser();
-  const { chapter, chapterIds } = await getAccessibleChapterScope(
-    supabase,
-    shareToken,
-    user?.id,
-  );
+  const { chapter, chapterIds } = await getCachedChapterScope(shareToken);
   if (!chapter || !isLinkAccessible(chapter.visibility)) {
     return {
       title: "Private Chapter",
@@ -50,8 +51,7 @@ export async function generateMetadata({
     .from("photos")
     .select("id")
     .in("chapter_id", chapterIds)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
+    .limit(1);
 
   if (photoError) {
     throw new Error(`Unable to load chapter preview: ${photoError.message}`);
@@ -131,15 +131,15 @@ async function SharedChapterContent({
     chapter: chapterRow,
     subchapters: subchapterRows,
     chapterIds,
-  } = await getAccessibleChapterScope(
-    supabase,
-    shareToken,
-    user?.id,
-  );
+  } = await getCachedChapterScope(shareToken);
   if (!chapterRow) notFound();
 
-  const { data: photoRows, error: photoError } =
-    await fetchRowsInChunks<PhotoRow>(chapterIds, (chunk, from, to) =>
+  const [
+    { data: photoRows, error: photoError },
+    parentLookup,
+    creatorProfilePromise,
+  ] = await Promise.all([
+    fetchRowsInChunks<PhotoRow>(chapterIds, (chunk, from, to) =>
       supabase
         .from("photos")
         .select(VIEWER_PHOTO_COLUMNS, { count: "exact" })
@@ -148,59 +148,88 @@ async function SharedChapterContent({
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .range(from, to),
-    );
+    ),
+    chapterRow.parent_chapter_id
+      ? supabase
+          .from("chapters")
+          .select(
+            "id, title, share_token, visibility, owner_id, allow_downloads",
+          )
+          .eq("id", chapterRow.parent_chapter_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    chapterRow.visibility === "profile"
+      ? getChapterCreatorProfile(supabase, chapterRow.owner_id)
+      : Promise.resolve(null),
+  ]);
 
   if (photoError) throw new Error(`Unable to load photos: ${photoError.message}`);
-
-  let effectiveAllowDownloads = Boolean(chapterRow.allow_downloads);
-  let topLevelChapterId = chapterRow.id;
-  let parentRow: Pick<
-    ChapterRow,
-    "id" | "title" | "share_token" | "visibility" | "owner_id" | "allow_downloads"
-  > | null = null;
-  if (chapterRow.parent_chapter_id) {
-    topLevelChapterId = chapterRow.parent_chapter_id;
-    const { data: parent, error: parentError } = await supabase
-      .from("chapters")
-      .select(
-        "id, title, share_token, visibility, owner_id, allow_downloads",
-      )
-      .eq("id", chapterRow.parent_chapter_id)
-      .maybeSingle();
-    if (parentError) {
-      throw new Error(`Unable to load parent chapter: ${parentError.message}`);
-    }
-    parentRow = parent;
-    effectiveAllowDownloads = parent?.allow_downloads ?? false;
+  if (parentLookup.error) {
+    throw new Error(`Unable to load parent chapter: ${parentLookup.error.message}`);
   }
+
+  const parentRow = parentLookup.data;
+  const effectiveAllowDownloads = chapterRow.parent_chapter_id
+    ? (parentRow?.allow_downloads ?? false)
+    : Boolean(chapterRow.allow_downloads);
+  const topLevelChapterId = chapterRow.parent_chapter_id ?? chapterRow.id;
   const isOwner =
     (parentRow?.owner_id ?? chapterRow.owner_id) === user?.id;
   const canDownload = isOwner || effectiveAllowDownloads;
   let ownerPlanHref: string | undefined;
   let publicItinerary: PublicItinerary | null = null;
-  if (isOwner) {
-    const { data: ownerPlan, error: ownerPlanError } = await supabase
-      .from("trip_plans")
-      .select("id")
-      .eq("chapter_id", topLevelChapterId)
-      .eq("owner_id", user?.id ?? "")
-      .maybeSingle();
-    if (ownerPlanError) {
-      throw new Error(`Unable to load linked plan: ${ownerPlanError.message}`);
-    }
-    if (ownerPlan) {
-      ownerPlanHref = `/dashboard/plans/${ownerPlan.id}`;
+
+  const [itineraryResult, viewerMain, viewerSubchapters] = await Promise.all([
+    isOwner
+      ? supabase
+          .from("trip_plans")
+          .select("id")
+          .eq("chapter_id", topLevelChapterId)
+          .eq("owner_id", user?.id ?? "")
+          .maybeSingle()
+          .then(({ data, error }) => {
+            if (error) {
+              throw new Error(`Unable to load linked plan: ${error.message}`);
+            }
+            return { kind: "owner" as const, ownerPlanId: data?.id ?? null };
+          })
+      : supabase
+          .rpc("get_public_chapter_trip_plan", {
+            p_chapter_id: topLevelChapterId,
+          })
+          .then(({ data, error }) => {
+            if (error) {
+              throw new Error(`Unable to load itinerary: ${error.message}`);
+            }
+            return {
+              kind: "public" as const,
+              itinerary: data as unknown as PublicItinerary | null,
+            };
+          }),
+    toViewerChapter(
+      chapterRow,
+      (photoRows ?? []).filter((photo) => photo.chapter_id === chapterRow.id),
+      canDownload,
+    ),
+    Promise.all(
+      subchapterRows.map((subchapter) =>
+        toViewerChapter(
+          subchapter,
+          (photoRows ?? []).filter((photo) => photo.chapter_id === subchapter.id),
+          canDownload,
+        ),
+      ),
+    ),
+  ]);
+
+  if (itineraryResult.kind === "owner") {
+    if (itineraryResult.ownerPlanId) {
+      ownerPlanHref = `/dashboard/plans/${itineraryResult.ownerPlanId}`;
     }
   } else {
-    const { data: itineraryData, error: itineraryError } = await supabase.rpc(
-      "get_public_chapter_trip_plan",
-      { p_chapter_id: topLevelChapterId },
-    );
-    if (itineraryError) {
-      throw new Error(`Unable to load itinerary: ${itineraryError.message}`);
-    }
-    publicItinerary = itineraryData as unknown as PublicItinerary | null;
+    publicItinerary = itineraryResult.itinerary;
   }
+
   if (publicItinerary?.days.length) {
     const visibleSubchapterIds = new Set(
       (subchapterRows ?? []).map((subchapter) => subchapter.id),
@@ -235,20 +264,10 @@ async function SharedChapterContent({
     };
   }
 
-  const viewerChapter = await toViewerChapter(
-    chapterRow,
-    (photoRows ?? []).filter((photo) => photo.chapter_id === chapterRow.id),
-    canDownload,
-  );
-  viewerChapter.subchapters = await Promise.all(
-    subchapterRows.map((subchapter) =>
-      toViewerChapter(
-        subchapter,
-        (photoRows ?? []).filter((photo) => photo.chapter_id === subchapter.id),
-        canDownload,
-      ),
-    ),
-  );
+  const viewerChapter: Chapter = {
+    ...viewerMain,
+    subchapters: viewerSubchapters,
+  };
 
   if (
     parentRow &&
@@ -266,10 +285,7 @@ async function SharedChapterContent({
       (total, subchapter) => total + subchapter.photos.length,
       0,
     );
-  const creatorProfile =
-    chapterRow.visibility === "profile"
-      ? await getChapterCreatorProfile(supabase, chapterRow.owner_id)
-      : null;
+  const creatorProfile = creatorProfilePromise;
 
   const canShareLink = isLinkAccessible(chapterRow.visibility);
 
@@ -332,39 +348,49 @@ async function toViewerChapter(
 ): Promise<Chapter> {
   const resolvedCover = resolveChapterCover(photos);
   const viewerPhotos: Photo[] = await Promise.all(
-    photos.map(async (photo) => ({
-      id: photo.id,
-      src: photo.display_key ? await generateMediaUrl(photo.display_key) : photo.src,
-      thumbSrc: photo.thumb_key ? await generateMediaUrl(photo.thumb_key) : undefined,
-      downloadUrl:
-        canDownload &&
-        (photo.media_type === "video"
-          ? Boolean(photo.video_key ?? photo.original_key)
-          : Boolean(photo.original_key))
-          ? `/api/photos/${photo.id}/download`
-          : undefined,
-      mediaType: photo.media_type ?? "photo",
-      videoSrc:
+    photos.map(async (photo) => {
+      const [src, thumbSrc, videoSrc] = await Promise.all([
+        photo.display_key
+          ? generateMediaUrl(photo.display_key)
+          : Promise.resolve(photo.src),
+        photo.thumb_key
+          ? generateMediaUrl(photo.thumb_key)
+          : Promise.resolve(undefined),
         photo.media_type === "video" && photo.video_key
-          ? await generateMediaUrl(photo.video_key)
-          : undefined,
-      videoMimeType: photo.video_mime_type ?? null,
-      videoDurationSeconds: photo.video_duration_seconds ?? null,
-      alt: photo.alt,
-      aspectRatio: photo.aspect_ratio,
-      orientation: photo.orientation,
-      isCover: photo.is_cover,
-      caption: photo.caption ?? "",
-      exif: {
-        camera: photo.camera ?? "Camera unavailable",
-        lens: photo.lens ?? "Unavailable",
-        aperture: photo.aperture ?? "Unavailable",
-        shutterSpeed: photo.shutter_speed ?? null,
-        iso: photo.iso,
-        gpsLatitude: photo.gps_latitude ?? null,
-        gpsLongitude: photo.gps_longitude ?? null,
-      },
-    })),
+          ? generateMediaUrl(photo.video_key)
+          : Promise.resolve(undefined),
+      ]);
+      return {
+        id: photo.id,
+        src,
+        thumbSrc,
+        downloadUrl:
+          canDownload &&
+          (photo.media_type === "video"
+            ? Boolean(photo.video_key ?? photo.original_key)
+            : Boolean(photo.original_key))
+            ? `/api/photos/${photo.id}/download`
+            : undefined,
+        mediaType: photo.media_type ?? "photo",
+        videoSrc,
+        videoMimeType: photo.video_mime_type ?? null,
+        videoDurationSeconds: photo.video_duration_seconds ?? null,
+        alt: photo.alt,
+        aspectRatio: photo.aspect_ratio,
+        orientation: photo.orientation,
+        isCover: photo.is_cover,
+        caption: photo.caption ?? "",
+        exif: {
+          camera: photo.camera ?? "Camera unavailable",
+          lens: photo.lens ?? "Unavailable",
+          aperture: photo.aperture ?? "Unavailable",
+          shutterSpeed: photo.shutter_speed ?? null,
+          iso: photo.iso,
+          gpsLatitude: photo.gps_latitude ?? null,
+          gpsLongitude: photo.gps_longitude ?? null,
+        },
+      };
+    }),
   );
 
   const reactions: Reaction[] = viewerPhotos.flatMap((photo) => {

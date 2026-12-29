@@ -1,12 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import {
-  CHAPTER_COLUMNS,
-  fetchRowsInChunks,
-  groupBy,
-  resolveChapterCover,
-} from "@/lib/data/chapters";
+import { CHAPTER_COLUMNS } from "@/lib/data/chapters";
 import {
   getChapterCountries,
   getPrimaryRegionForCountries,
@@ -24,6 +19,26 @@ import DashboardClient, {
 } from "./DashboardClient";
 
 type ChapterRow = Database["public"]["Tables"]["chapters"]["Row"];
+
+type DashboardSummaryCountsPayload = {
+  chapter_media?: Array<{
+    chapter_id: string;
+    photo_count: number;
+    subchapter_count: number;
+    cover_thumb_key: string | null;
+    cover_display_key: string | null;
+    cover_src: string | null;
+  }>;
+  plan_day_counts?: Array<{
+    plan_id: string;
+    day_count: number;
+  }>;
+  vault_booking_counts?: Array<{
+    vault_id: string;
+    booking_count: number;
+    review_count: number;
+  }>;
+};
 
 function normalizeModuleParam(raw?: string): ModuleFilterValue {
   if (raw === "journal" || raw === "chapter") return "chapter";
@@ -67,6 +82,7 @@ async function DashboardContent({
     { data: vaults, error: vaultsError },
     { data: profile, error: profileError },
     quotaUsage,
+    { data: summaryCountsRaw, error: summaryCountsError },
   ] = await Promise.all([
     supabase
       .from("chapters")
@@ -97,10 +113,16 @@ async function DashboardContent({
       .eq("id", user.id)
       .maybeSingle(),
     getUserQuotaUsage(supabase),
+    supabase.rpc("get_dashboard_summary_counts"),
   ]);
 
   const loadError =
-    chaptersError ?? plansError ?? trackersError ?? vaultsError ?? profileError;
+    chaptersError ??
+    plansError ??
+    trackersError ??
+    vaultsError ??
+    profileError ??
+    summaryCountsError;
   if (loadError) {
     throw new Error(`Unable to load home workspace: ${loadError.message}`);
   }
@@ -109,46 +131,50 @@ async function DashboardContent({
   const planRows = plans ?? [];
   const trackerRows = trackers ?? [];
   const vaultRows = vaults ?? [];
+  const summaryCounts =
+    (summaryCountsRaw as unknown as DashboardSummaryCountsPayload | null) ?? {};
 
-  const [
-    chapterMetaById,
-    { data: planDayRows },
-    { data: vaultBookingRows },
-  ] = await Promise.all([
-    loadChapterMediaMeta(supabase, user.id, chapterRows),
-    planRows.length > 0
-      ? supabase
-          .from("trip_plan_days")
-          .select("plan_id")
-          .in("plan_id", planRows.map((p) => p.id))
-      : Promise.resolve({ data: [] as Array<{ plan_id: string }> }),
-    vaultRows.length > 0
-      ? supabase
-          .from("vault_bookings")
-          .select("vault_id, needs_review")
-          .in("vault_id", vaultRows.map((v) => v.id))
-      : Promise.resolve({
-          data: [] as Array<{ vault_id: string; needs_review: boolean }>,
-        }),
+  const chapterMediaRows = summaryCounts.chapter_media ?? [];
+  const [avatarUrl, signedChapterMeta] = await Promise.all([
+    profile?.avatar_key ? generateMediaUrl(profile.avatar_key) : Promise.resolve(null),
+    Promise.all(
+      chapterMediaRows.map(async (row) => {
+        const hasCover = Boolean(
+          row.cover_thumb_key || row.cover_display_key || row.cover_src,
+        );
+        const coverUrl = hasCover
+          ? await resolveChapterCoverUrl({
+              thumb_key: row.cover_thumb_key,
+              display_key: row.cover_display_key,
+              src: row.cover_src ?? "",
+            })
+          : null;
+        return [
+          row.chapter_id,
+          {
+            photoCount: Number(row.photo_count) || 0,
+            subchapterCount: Number(row.subchapter_count) || 0,
+            coverUrl,
+          },
+        ] as const;
+      }),
+    ),
   ]);
 
+  const chapterMetaById = new Map<
+    string,
+    { photoCount: number; subchapterCount: number; coverUrl: string | null }
+  >(signedChapterMeta);
+
   const dayCountByPlan = new Map<string, number>();
-  for (const row of planDayRows ?? []) {
-    dayCountByPlan.set(row.plan_id, (dayCountByPlan.get(row.plan_id) ?? 0) + 1);
+  for (const row of summaryCounts.plan_day_counts ?? []) {
+    dayCountByPlan.set(row.plan_id, Number(row.day_count) || 0);
   }
   const bookingCountByVault = new Map<string, number>();
   const needsReviewByVault = new Map<string, number>();
-  for (const row of vaultBookingRows ?? []) {
-    bookingCountByVault.set(
-      row.vault_id,
-      (bookingCountByVault.get(row.vault_id) ?? 0) + 1,
-    );
-    if (row.needs_review) {
-      needsReviewByVault.set(
-        row.vault_id,
-        (needsReviewByVault.get(row.vault_id) ?? 0) + 1,
-      );
-    }
+  for (const row of summaryCounts.vault_booking_counts ?? []) {
+    bookingCountByVault.set(row.vault_id, Number(row.booking_count) || 0);
+    needsReviewByVault.set(row.vault_id, Number(row.review_count) || 0);
   }
 
   // Union-Find grouping across chapters, plans, vaults, and finance trackers
@@ -330,102 +356,11 @@ async function DashboardContent({
       initialStorageBytes={quotaUsage.totalStorageBytes}
       displayName={profile?.display_name?.trim() || null}
       username={profile?.username ?? null}
-      avatarUrl={
-        profile?.avatar_key ? await generateMediaUrl(profile.avatar_key) : null
-      }
+      avatarUrl={avatarUrl}
       email={user.email ?? null}
       preferredCurrency={profile?.preferred_currency || "SGD"}
       favoriteCountries={profile?.favorite_countries ?? []}
       standalonePlans={standalonePlans}
     />
   );
-}
-
-async function loadChapterMediaMeta(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  chapters: ChapterRow[],
-): Promise<
-  Map<
-    string,
-    { photoCount: number; subchapterCount: number; coverUrl: string | null }
-  >
-> {
-  const result = new Map<
-    string,
-    { photoCount: number; subchapterCount: number; coverUrl: string | null }
-  >();
-  if (chapters.length === 0) return result;
-
-  const { data: subchapterRows, error: subchapterError } = await supabase
-    .from("chapters")
-    .select("id, parent_chapter_id, sort_order, created_at")
-    .in(
-      "parent_chapter_id",
-      chapters.map((chapter) => chapter.id),
-    )
-    .eq("owner_id", userId)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true });
-  if (subchapterError) {
-    throw new Error(`Unable to load subchapters: ${subchapterError.message}`);
-  }
-  const subchaptersByParent = groupBy(
-    subchapterRows ?? [],
-    (subchapter) => subchapter.parent_chapter_id ?? "",
-  );
-
-  const { data: photoRows, error: photoError } = await fetchRowsInChunks(
-    [
-      ...chapters.map((chapter) => chapter.id),
-      ...(subchapterRows ?? []).map((subchapter) => subchapter.id),
-    ],
-    (chunk, from, to) =>
-      supabase
-        .from("photos")
-        .select(
-          "id, chapter_id, thumb_key, display_key, src, is_cover, sort_order, created_at",
-          { count: "exact" },
-        )
-        .in("chapter_id", chunk)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true })
-        .order("id", { ascending: true })
-        .range(from, to),
-  );
-  if (photoError) {
-    throw new Error(`Unable to load chapter photos: ${photoError.message}`);
-  }
-  const photosByChapter = groupBy(photoRows, (photo) => photo.chapter_id);
-
-  await Promise.all(
-    chapters.map(async (chapter) => {
-      const subchapters = (subchaptersByParent.get(chapter.id) ?? []).map(
-        (subchapter) => ({
-          ...subchapter,
-          photos: photosByChapter.get(subchapter.id) ?? [],
-        }),
-      );
-      const directPhotos = photosByChapter.get(chapter.id) ?? [];
-      const photoCount =
-        directPhotos.length +
-        subchapters.reduce(
-          (total, subchapter) => total + subchapter.photos.length,
-          0,
-        );
-
-      const coverPhoto = resolveChapterCover(directPhotos, subchapters);
-      const coverUrl = coverPhoto
-        ? await resolveChapterCoverUrl(coverPhoto)
-        : null;
-
-      result.set(chapter.id, {
-        photoCount,
-        subchapterCount: subchapters.length,
-        coverUrl,
-      });
-    }),
-  );
-
-  return result;
 }

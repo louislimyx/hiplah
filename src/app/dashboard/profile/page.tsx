@@ -17,13 +17,14 @@ export default async function ProfileSettingsPage({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const [{ data: profile, error }, quotaUsage] = await Promise.all([
+  const [{ data: profile, error }, quotaUsage, resolvedSearch] = await Promise.all([
     supabase
       .from("profiles")
-      .select("*")
+      .select("username, display_name, bio, avatar_key")
       .eq("id", user.id)
       .maybeSingle(),
     getUserQuotaUsage(supabase),
+    searchParams,
   ]);
   if (error) throw new Error(`Unable to load profile: ${error.message}`);
 
@@ -42,7 +43,7 @@ export default async function ProfileSettingsPage({
       email={user.email ?? null}
       quota={toAccountQuotaUsage(quotaUsage)}
       onboarding={
-        (await searchParams).onboarding === "1" || !isProfileComplete(profile)
+        resolvedSearch.onboarding === "1" || !isProfileComplete(profile)
       }
     />
   );

@@ -373,6 +373,7 @@ export default function VaultHub({
                       alt=""
                       fill
                       sizes="(max-width: 720px) 100vw, 420px"
+                      decoding="async"
                       unoptimized
                       onError={() =>
                         setFailedCovers((prev) => new Set(prev).add(vault.id))
