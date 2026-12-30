@@ -135,6 +135,7 @@ export default function UnifiedWorkspaceHeader({
   const [offlineError, setOfflineError] = useState("");
 
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [offlineMenuOpen, setOfflineMenuOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareMounted, setShareMounted] = useState(false);
   const [creatingModule, setCreatingModule] =
@@ -143,6 +144,7 @@ export default function UnifiedWorkspaceHeader({
   const desktopAddMenuRef = useRef<HTMLDivElement>(null);
   const mobileAddMenuRef = useRef<HTMLDivElement>(null);
   const overflowAddMenuRef = useRef<HTMLDivElement>(null);
+  const offlineMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!packId) return;
@@ -160,18 +162,25 @@ export default function UnifiedWorkspaceHeader({
   }, [packId]);
 
   useEffect(() => {
-    if (!addMenuOpen) return;
+    if (!addMenuOpen && !offlineMenuOpen) return;
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       const insideDesktop = desktopAddMenuRef.current?.contains(target);
       const insideMobile = mobileAddMenuRef.current?.contains(target);
       const insideOverflow = overflowAddMenuRef.current?.contains(target);
+      const insideOffline = offlineMenuRef.current?.contains(target);
       if (!insideDesktop && !insideMobile && !insideOverflow) {
         setAddMenuOpen(false);
       }
+      if (!insideOffline) {
+        setOfflineMenuOpen(false);
+      }
     };
     const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAddMenuOpen(false);
+      if (event.key === "Escape") {
+        setAddMenuOpen(false);
+        setOfflineMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleOutside);
     window.addEventListener("keydown", handleKey);
@@ -179,7 +188,7 @@ export default function UnifiedWorkspaceHeader({
       document.removeEventListener("mousedown", handleOutside);
       window.removeEventListener("keydown", handleKey);
     };
-  }, [addMenuOpen]);
+  }, [addMenuOpen, offlineMenuOpen]);
 
   const dateRangeLabel =
     startDate || endDate
@@ -455,6 +464,19 @@ export default function UnifiedWorkspaceHeader({
     }
   }
 
+  function getOfflineHref(targetModule?: WorkspaceModuleKey): string {
+    if (!packId) return "/offline";
+    const params = new URLSearchParams({ trip: packId });
+    if (
+      targetModule === "plan" ||
+      targetModule === "vault" ||
+      targetModule === "finance"
+    ) {
+      params.set("tab", targetModule);
+    }
+    return `/offline?${params.toString()}`;
+  }
+
   function renderModuleTabs() {
     return linkedModules.map((mod) => {
       const isActive = mod.key === activeModule;
@@ -469,6 +491,23 @@ export default function UnifiedWorkspaceHeader({
           >
             {mod.label}
           </span>
+        );
+      }
+      if (!isSample && !online && mod.key !== "chapter") {
+        const offlineHref = getOfflineHref(mod.key);
+        return (
+          <button
+            key={mod.key}
+            type="button"
+            role="tab"
+            aria-selected={false}
+            className="unified-ws-tab"
+            onClick={() => {
+              window.location.assign(offlineHref);
+            }}
+          >
+            {mod.label}
+          </button>
         );
       }
       if (onNavigate) {
@@ -500,11 +539,13 @@ export default function UnifiedWorkspaceHeader({
   }
 
   const offlineTooltip = !online
-    ? "Reconnect to refresh offline pack"
+    ? activeSavedPack
+      ? `Offline ready (${formatSyncedAge(activeSavedPack.savedAt)}) · Open Offline Mode`
+      : "Reconnect to save offline pack"
     : offlineSyncing
       ? offlineProgress || "Saving offline..."
       : activeSavedPack
-        ? `Offline ready (${formatSyncedAge(activeSavedPack.savedAt)}) · Tap to refresh`
+        ? `Offline ready (${formatSyncedAge(activeSavedPack.savedAt)}) · Offline options`
         : "Save Plan, Vault, and Finance for offline access";
 
   return (
@@ -634,32 +675,80 @@ export default function UnifiedWorkspaceHeader({
                 {extraActions}
 
                 {canSaveOffline && (
-                  <button
-                    type="button"
-                    className={`unified-ws-icon-btn ${activeSavedPack ? "is-ready" : ""} ${offlineSyncing ? "is-syncing" : ""}`}
-                    disabled={offlineSyncing || !online}
-                    aria-label={offlineTooltip}
-                    title={offlineTooltip}
-                    onClick={() => void handleSaveOffline()}
-                  >
-                    <svg
-                      viewBox="0 0 18 18"
-                      width="16"
-                      height="16"
-                      aria-hidden="true"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                  <div className="unified-ws-add-wrap" ref={offlineMenuRef}>
+                    <button
+                      type="button"
+                      className={`unified-ws-icon-btn ${activeSavedPack ? "is-ready" : ""} ${offlineSyncing ? "is-syncing" : ""} ${offlineMenuOpen ? "is-open" : ""}`}
+                      disabled={
+                        offlineSyncing || (!activeSavedPack && !online)
+                      }
+                      aria-label={offlineTooltip}
+                      aria-expanded={activeSavedPack ? offlineMenuOpen : undefined}
+                      aria-haspopup={activeSavedPack ? "menu" : undefined}
+                      title={offlineTooltip}
+                      onClick={() => {
+                        if (activeSavedPack) {
+                          setOfflineMenuOpen((open) => !open);
+                        } else {
+                          void handleSaveOffline();
+                        }
+                      }}
                     >
-                      {activeSavedPack ? (
-                        <path d="M3.5 9.5 7 13l7.5-8" />
-                      ) : (
-                        <path d="M9 3v8.5m0 0-3-3m3 3 3-3M3.5 14.5h11" />
-                      )}
-                    </svg>
-                  </button>
+                      <svg
+                        viewBox="0 0 18 18"
+                        width="16"
+                        height="16"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        {activeSavedPack ? (
+                          <path d="M3.5 9.5 7 13l7.5-8" />
+                        ) : (
+                          <path d="M9 3v8.5m0 0-3-3m3 3 3-3M3.5 14.5h11" />
+                        )}
+                      </svg>
+                    </button>
+
+                    {activeSavedPack && offlineMenuOpen && (
+                      <div
+                        className="unified-ws-add-menu unified-ws-offline-menu"
+                        role="menu"
+                        aria-label="Offline pack options"
+                      >
+                        <div className="unified-ws-offline-status">
+                          {formatSyncedAge(activeSavedPack.savedAt)}
+                        </div>
+                        <a
+                          href={getOfflineHref(activeModule)}
+                          role="menuitem"
+                          className="unified-ws-add-item"
+                          onClick={() => setOfflineMenuOpen(false)}
+                        >
+                          <span>Open Offline Mode</span>
+                        </a>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="unified-ws-add-item"
+                          disabled={offlineSyncing || !online}
+                          onClick={() => {
+                            setOfflineMenuOpen(false);
+                            void handleSaveOffline();
+                          }}
+                        >
+                          <span>
+                            {online
+                              ? "Refresh offline pack"
+                              : "Reconnect to refresh"}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {canShare && (

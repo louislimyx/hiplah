@@ -99,17 +99,34 @@ async function postMessageToSw(message: Record<string, unknown>): Promise<boolea
   return false;
 }
 
+const PAGES_CACHE_NAME = "hiplah-pages-v3";
+
 export async function cacheOfflineUrls(urls: string[]): Promise<boolean> {
   if (IS_DEV || urls.length === 0) return false;
   return postMessageToSw({ type: "CACHE_URLS", urls });
+}
+
+export async function warmOfflineAppShell(): Promise<boolean> {
+  if (IS_DEV) return false;
+  return postMessageToSw({ type: "WARM_OFFLINE_APP" });
 }
 
 export async function clearPrivateSwCaches(): Promise<void> {
   await postMessageToSw({ type: "CLEAR_PRIVATE_CACHES" });
   if (typeof window !== "undefined" && "caches" in window) {
     try {
-      await raceTimeout(window.caches.delete("hiplah-pages-v2"), SW_OP_TIMEOUT_MS, false);
-      await raceTimeout(window.caches.delete("hiplah-pages-v1"), SW_OP_TIMEOUT_MS, false);
+      const keys = await raceTimeout(
+        window.caches.keys(),
+        SW_OP_TIMEOUT_MS,
+        [] as string[],
+      );
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith("hiplah-pages-"))
+          .map((key) =>
+            raceTimeout(window.caches.delete(key), SW_OP_TIMEOUT_MS, false),
+          ),
+      );
     } catch {
       // ignore
     }
@@ -121,7 +138,7 @@ export async function evictSwUrl(url: string): Promise<void> {
   if (typeof window !== "undefined" && "caches" in window) {
     try {
       const cache = await raceTimeout(
-        window.caches.open("hiplah-pages-v2"),
+        window.caches.open(PAGES_CACHE_NAME),
         SW_OP_TIMEOUT_MS,
         null,
       );

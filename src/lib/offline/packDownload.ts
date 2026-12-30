@@ -17,7 +17,7 @@ import {
   OfflinePackStepError,
   fetchJsonWithTimeout,
 } from "@/lib/offline/fetchUtils";
-import { cacheOfflineUrls } from "@/lib/offline/registerSw";
+import { cacheOfflineUrls, warmOfflineAppShell } from "@/lib/offline/registerSw";
 import { saveVaultOffline } from "@/lib/offline/tripOffline";
 import type { VaultDetail } from "@/lib/vault-types";
 import type { AvailableOfflinePack } from "@/app/api/offline/packs/route";
@@ -151,9 +151,10 @@ export async function downloadTripPack(
     }
   }
 
-  // 4. Refresh FX rates cache (best-effort, bounded) & warm /offline + pdf.worker.min.mjs (best-effort, 3s bounded)
+  // 4. Refresh FX rates cache (best-effort, bounded) & warm /offline + its static JS/CSS chunks + pdf worker
   onProgress?.("Updating FX rates...");
   await fetchLiveFxRates(false).catch(() => null);
+  await warmOfflineAppShell().catch(() => false);
   await cacheOfflineUrls(["/offline", "/pdf.worker.min.mjs"]).catch(() => false);
 
   const savedRecord: TripPackRecord = {

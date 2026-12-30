@@ -24450,4 +24450,39 @@ a:focus-visible,
   contain-intrinsic-size: auto 560px;
 }
 
+.unified-ws-offline-menu {
+  min-width: 196px;
+}
+
+.unified-ws-offline-status {
+  padding: 8px 12px 6px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--paper-muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.offline-a2hs-tip {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.offline-a2hs-dismiss {
+  flex: 0 0 auto;
+  background: transparent;
+  border: 0;
+  color: var(--paper-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+
+.offline-a2hs-dismiss:hover {
+  color: var(--paper);
+}
+
+
 

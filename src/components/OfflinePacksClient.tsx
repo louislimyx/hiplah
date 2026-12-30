@@ -208,10 +208,20 @@ function OfflinePackErrorBox({
   );
 }
 
+const HOME_SCREEN_TIP_DISMISSED_KEY = "hiplah_offline_a2hs_tip_dismissed";
+
+function parseReaderTabParam(raw: string | null): ReaderTab | null {
+  if (raw === "plan" || raw === "vault" || raw === "finance" || raw === "fx") {
+    return raw;
+  }
+  return null;
+}
+
 export default function OfflinePacksClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tripPackId = searchParams.get("trip");
+  const tripPackId = searchParams.get("trip") ?? searchParams.get("pack");
+  const initialTab = parseReaderTabParam(searchParams.get("tab"));
   const online = useOnlineStatus();
 
   const [preferredCurrency, setPreferredCurrency] = useState<string>(() =>
@@ -220,14 +230,46 @@ export default function OfflinePacksClient() {
   const [quickForeignCurrency] = useState<string | null>(() =>
     readStoredQuickForeignCurrency(null),
   );
-  const showIosTip = isIosSafariNonStandalone();
+  const [showHomeScreenTip, setShowHomeScreenTip] = useState(false);
 
-  // Warm /offline + /pdf.worker.min.mjs whenever user opens /offline online
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const nav = navigator as Navigator & { standalone?: boolean };
+        const isStandalone =
+          Boolean(
+            window.matchMedia &&
+              window.matchMedia("(display-mode: standalone)").matches,
+          ) || nav.standalone === true;
+        const dismissed =
+          window.localStorage.getItem(HOME_SCREEN_TIP_DISMISSED_KEY) === "1";
+        setShowHomeScreenTip(!isStandalone && !dismissed);
+      } catch {
+        setShowHomeScreenTip(isIosSafariNonStandalone());
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Warm /offline + its static JS/CSS chunks + /pdf.worker.min.mjs whenever user opens /offline online
   useEffect(() => {
     if (online) {
       void cacheOfflineUrls(["/offline", "/pdf.worker.min.mjs"]);
     }
   }, [online]);
+
+  function handleDismissHomeScreenTip() {
+    setShowHomeScreenTip(false);
+    try {
+      window.localStorage.setItem(HOME_SCREEN_TIP_DISMISSED_KEY, "1");
+    } catch {
+      // ignore storage quota errors
+    }
+  }
 
   function handlePreferredCurrencyChange(next: string) {
     setPreferredCurrency(next);
@@ -238,6 +280,7 @@ export default function OfflinePacksClient() {
     return (
       <OfflineTripReader
         packId={tripPackId}
+        initialTab={initialTab}
         online={online}
         preferredCurrency={preferredCurrency}
         quickForeignCurrency={quickForeignCurrency}
@@ -251,7 +294,8 @@ export default function OfflinePacksClient() {
       online={online}
       preferredCurrency={preferredCurrency}
       quickForeignCurrency={quickForeignCurrency}
-      showIosTip={showIosTip}
+      showHomeScreenTip={showHomeScreenTip}
+      onDismissHomeScreenTip={handleDismissHomeScreenTip}
       onPreferredCurrencyChange={handlePreferredCurrencyChange}
       onOpenPack={(packId) =>
         router.push(`/offline?trip=${encodeURIComponent(packId)}`)
@@ -268,14 +312,16 @@ function OfflinePacksHub({
   online,
   preferredCurrency,
   quickForeignCurrency,
-  showIosTip,
+  showHomeScreenTip,
+  onDismissHomeScreenTip,
   onPreferredCurrencyChange,
   onOpenPack,
 }: {
   online: boolean;
   preferredCurrency: string;
   quickForeignCurrency: string | null;
-  showIosTip: boolean;
+  showHomeScreenTip: boolean;
+  onDismissHomeScreenTip: () => void;
   onPreferredCurrencyChange: (code: string) => void;
   onOpenPack: (packId: string) => void;
 }) {
@@ -700,11 +746,22 @@ function OfflinePacksHub({
           </div>
         )}
 
-        {showIosTip && (
-          <p className="offline-ios-tip">
-            Tip: Add hiplah to your Home Screen so iOS keeps offline packs saved
-            for longer trips. <Link href="/install">How to install</Link>
-          </p>
+        {showHomeScreenTip && (
+          <div className="offline-ios-tip offline-a2hs-tip" role="note">
+            <span>
+              Tip: Add hiplah to your Home Screen so you can open saved trips
+              even without signal.{" "}
+              <Link href="/install">How to install</Link>
+            </span>
+            <button
+              type="button"
+              className="offline-a2hs-dismiss"
+              aria-label="Dismiss tip"
+              onClick={onDismissHomeScreenTip}
+            >
+              ×
+            </button>
+          </div>
         )}
       </section>
 
@@ -816,12 +873,14 @@ type ReaderTab = "vault" | "plan" | "finance" | "fx";
 
 function OfflineTripReader({
   packId,
+  initialTab,
   online,
   preferredCurrency,
   quickForeignCurrency,
   onBack,
 }: {
   packId: string;
+  initialTab?: ReaderTab | null;
   online: boolean;
   preferredCurrency: string;
   quickForeignCurrency: string | null;
@@ -893,7 +952,11 @@ function OfflineTripReader({
         outbox.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
       );
 
-      if (vaultSnap?.payload) setActiveTab("vault");
+      if (initialTab === "vault" && vaultSnap?.payload) setActiveTab("vault");
+      else if (initialTab === "plan" && planSnap?.payload) setActiveTab("plan");
+      else if (initialTab === "finance" && finSnap?.payload) setActiveTab("finance");
+      else if (initialTab === "fx") setActiveTab("fx");
+      else if (vaultSnap?.payload) setActiveTab("vault");
       else if (planSnap?.payload) setActiveTab("plan");
       else if (finSnap?.payload) setActiveTab("finance");
       else setActiveTab("fx");
@@ -902,7 +965,7 @@ function OfflineTripReader({
     return () => {
       active = false;
     };
-  }, [packId]);
+  }, [initialTab, packId]);
 
   const financeScopeKey = pack?.trackerId ? `owner:${pack.trackerId}` : null;
 
