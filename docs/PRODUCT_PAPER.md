@@ -218,7 +218,7 @@ Live in beta via `WorkspaceMenu` (`hiplah Finance [BETA]`), `/dashboard/finance`
 | **Media & Client Utilities** | `sharp` `0.35.6` (server transcoding + OG image), `exifr` `7.1.3` (EXIF parsing), `heic-to` `1.6.7` (in-browser HEIC conversion), `client-zip` `2.6.0` (in-browser ZIP), `qrcode` `1.5.4`, `jsonrepair` `3.15.0`, `d3-geo` + `topojson-client` + `world-atlas` |
 | **Hosting & Delivery** | Vercel (`dev` branch -> staging; `main` branch -> `hiplah.com`), PWA Web App Manifest (`src/app/manifest.ts`), native Turbopack-safe Service Worker (`public/sw.js`), self-hosted `pdfjs-dist` worker (`public/pdf.worker.min.mjs`), and IndexedDB (`hiplah_offline_v1`) centralized Offline Packs (`/offline`) across Vault, Plan, and Finance |
 
-### 6.2 Core Relational Schema (`supabase/migrations/001` through `030`)
+### 6.2 Core Relational Schema (`supabase/migrations/001` through `031`)
 
 ```
 auth.users ──┬── 1:1 ── public.profiles (username, display_name, bio, avatar_key, favorite_countries[],
